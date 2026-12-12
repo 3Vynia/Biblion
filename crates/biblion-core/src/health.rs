@@ -15,7 +15,7 @@ use rusqlite::{params, Connection, Row};
 use serde::{Deserialize, Serialize};
 
 use crate::db::{parse_format, split_list};
-use crate::{BookId, Format, Page, Result};
+use crate::{formats, BookId, Format, Page, Result};
 
 /// Most groups returned for one kind of duplicate.
 pub const MAX_GROUPS: u32 = 500;
@@ -139,12 +139,13 @@ fn candidates(c: &Connection, kind: DuplicateKind) -> Result<Vec<Vec<HealthBook>
     };
     let extra = match kind {
         DuplicateKind::Identical => "",
-        DuplicateKind::SameBook => "AND b.sort_title <> '' AND b.author_sort <> ''",
+        // Having a book both to read and to listen to is not a duplicate.
+        DuplicateKind::SameBook => "AND b.sort_title <> '' AND b.author_sort <> '' AND b.format <> 'audio'",
     };
     let mut stmt = c.prepare(&format!(
         "WITH g AS (SELECT {key} AS k FROM books b WHERE b.missing = 0 {extra} GROUP BY k HAVING COUNT(*) > 1 LIMIT ?1)
          SELECT {COLS}, {key} FROM books b JOIN g ON g.k = {key} LEFT JOIN progress p ON p.book_id = b.id
-         WHERE b.missing = 0 ORDER BY {key}, b.added_at, b.id"
+         WHERE b.missing = 0 {extra} ORDER BY {key}, b.added_at, b.id"
     ))?;
     let mut groups: Vec<Vec<HealthBook>> = Vec::new();
     let mut last: Option<String> = None;
@@ -165,14 +166,18 @@ fn candidates(c: &Connection, kind: DuplicateKind) -> Result<Vec<Vec<HealthBook>
 pub type HashCache = std::sync::Mutex<HashMap<(String, u64, i64), String>>;
 
 fn full_hash(path: &Path) -> std::io::Result<String> {
-    let mut f = File::open(path)?;
     let mut h = blake3::Hasher::new();
     let mut buf = vec![0u8; 256 * 1024];
-    loop {
-        match f.read(&mut buf)? {
-            0 => break,
-            n => {
-                h.update(&buf[..n]);
+    // An audiobook can be a folder of files.
+    let files = if path.is_dir() { formats::audio::files(path).map_err(std::io::Error::other)? } else { vec![path.to_path_buf()] };
+    for file in files {
+        let mut f = File::open(file)?;
+        loop {
+            match f.read(&mut buf)? {
+                0 => break,
+                n => {
+                    h.update(&buf[..n]);
+                }
             }
         }
     }

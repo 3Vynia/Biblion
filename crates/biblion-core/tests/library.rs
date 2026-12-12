@@ -854,3 +854,88 @@ fn misspelled_searches_are_corrected_with_the_librarys_own_words() {
     lib.update_metadata(id, m).unwrap();
     assert_eq!(lib.correct_search("prometoe").unwrap().unwrap().text, "prometeo");
 }
+
+/// A second of silence per unit, tagged as a chapter of an album.
+fn write_wav(path: &Path, seconds: u32, tags: &[(lofty::tag::ItemKey, &str)]) {
+    use lofty::tag::{Tag, TagExt as _, TagType};
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let data = vec![0u8; (seconds * 8000) as usize * 2];
+    let mut f = std::fs::File::create(path).unwrap();
+    f.write_all(b"RIFF").unwrap();
+    f.write_all(&(36 + data.len() as u32).to_le_bytes()).unwrap();
+    f.write_all(b"WAVEfmt \x10\0\0\0\x01\0\x01\0").unwrap();
+    f.write_all(&8000u32.to_le_bytes()).unwrap();
+    f.write_all(&16000u32.to_le_bytes()).unwrap();
+    f.write_all(b"\x02\0\x10\0data").unwrap();
+    f.write_all(&(data.len() as u32).to_le_bytes()).unwrap();
+    f.write_all(&data).unwrap();
+    drop(f);
+    if !tags.is_empty() {
+        let mut tag = Tag::new(TagType::Id3v2);
+        for (key, value) in tags {
+            assert!(tag.insert_text(*key, (*value).to_owned()));
+        }
+        tag.save_to_path(path, lofty::config::WriteOptions::default()).unwrap();
+    }
+}
+
+#[test]
+fn audiobooks_are_folders_or_files_in_their_own_folders() {
+    use lofty::tag::ItemKey::{AlbumTitle, TrackArtist, TrackTitle};
+    let tmp = tempfile::tempdir().unwrap();
+    let (books, audio) = (tmp.path().join("books"), tmp.path().join("audio"));
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    write_epub(&books.join("a.epub"), "Marianela", "Benito Pérez Galdós", 1);
+    write_wav(&books.join("song.wav"), 1, &[]);
+    for (file, seconds, title) in [("1.wav", 2, "Uno"), ("2.wav", 3, "Dos"), ("10.wav", 1, "Diez")] {
+        write_wav(&audio.join("Theros").join(file), seconds, &[(AlbumTitle, "Marianela"), (TrackArtist, "Benito Pérez Galdós"), (TrackTitle, title)]);
+    }
+    std::fs::write(audio.join("Theros/cover.jpg"), cover_jpeg(9)).unwrap();
+    std::fs::create_dir_all(audio.join("Rubén Darío")).unwrap();
+    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/chapters.m4b"), audio.join("Rubén Darío/Azul.m4b")).unwrap();
+
+    let opts = ScanOptions { roots: vec![books.clone()], audio_roots: vec![audio.clone()], ..Default::default() };
+    let r = lib.scan(&opts, &|_| {}).unwrap();
+    assert_eq!((r.found, r.added, r.errors), (3, 3, 0), "music among the books is ignored: {r:?}");
+
+    let listen = BookQuery { format: Some(biblion_core::Format::Audio), ..Default::default() };
+    let page = lib.list_books(&listen).unwrap();
+    assert_eq!(page.total, 2);
+    let folder = page.items.iter().find(|b| b.title == "Marianela").unwrap();
+    assert_eq!(folder.authors, ["Benito Pérez Galdós"]);
+    assert!(folder.has_cover, "from cover.jpg");
+    let a = lib.audio_book(folder.id).unwrap();
+    assert_eq!(a.chapters.iter().map(|c| (c.title.as_str(), c.file)).collect::<Vec<_>>(), [("Uno", 0), ("Dos", 1), ("Diez", 2)]);
+    assert!((a.seconds - 6.0).abs() < 0.1, "{a:?}");
+    assert_eq!(lib.audio_files(folder.id).unwrap().len(), 3);
+
+    let single = page.items.iter().find(|b| b.id != folder.id).unwrap();
+    let a = lib.audio_book(single.id).unwrap();
+    assert_eq!(a.files, 1);
+    assert_eq!(a.chapters.iter().map(|c| (c.title.as_str(), c.start.round())).collect::<Vec<_>>(), [("El rey burgués", 0.0), ("La ninfa", 1.0), ("El fardo", 2.0)]);
+
+    let epub = find(&lib, "marianela").into_iter().find(|b| b.id != folder.id).unwrap();
+    assert!(lib.audio_book(epub.id).is_err(), "not an audiobook");
+    assert!(lib.duplicates(biblion_core::health::DuplicateKind::SameBook).unwrap().is_empty(), "reading and listening are not duplicates");
+
+    // Reading a folder again keeps it one book, with its progress.
+    lib.set_progress(folder.id, "audio:3.5", 0.5, false).unwrap();
+    let again = ScanOptions { audio_roots: vec![audio.join("Theros")], force: true, light: true, ..Default::default() };
+    let r = lib.scan(&again, &|_| {}).unwrap();
+    assert_eq!((r.found, r.added, r.updated, r.missing), (1, 0, 1, 0), "{r:?}");
+
+    // A new chapter is a change; a renamed folder is the same book.
+    write_wav(&audio.join("Theros/11.wav"), 1, &[]);
+    assert_eq!(lib.scan(&opts, &|_| {}).unwrap().updated, 1);
+    std::fs::rename(audio.join("Theros"), audio.join("Marianela")).unwrap();
+    let r = lib.scan(&opts, &|_| {}).unwrap();
+    assert_eq!((r.added, r.missing), (0, 0), "{r:?}");
+    let book = lib.get_book(folder.id).unwrap();
+    assert!(book.path.ends_with("Marianela"));
+    assert_eq!(book.progress.unwrap().percent, 0.5);
+
+    // Scanning only the books leaves the audiobooks alone.
+    assert_eq!(scan(&lib, &books).missing, 0);
+    std::fs::remove_dir_all(audio.join("Marianela")).unwrap();
+    assert_eq!(lib.scan(&opts, &|_| {}).unwrap().missing, 1);
+}

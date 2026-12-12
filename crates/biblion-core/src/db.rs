@@ -358,12 +358,14 @@ pub struct KnownFile {
     pub size: u64,
     pub mtime: i64,
     pub missing: bool,
+    /// Audiobooks have folders of their own.
+    pub audio: bool,
 }
 
 pub fn known_files(conn: &Connection) -> Result<std::collections::HashMap<String, KnownFile>> {
-    let mut stmt = conn.prepare("SELECT path, id, size, mtime, missing FROM books")?;
+    let mut stmt = conn.prepare("SELECT path, id, size, mtime, missing, format = 'audio' FROM books")?;
     let rows = stmt.query_map([], |r| {
-        Ok((r.get::<_, String>(0)?, KnownFile { id: r.get(1)?, size: r.get::<_, i64>(2)? as u64, mtime: r.get(3)?, missing: r.get(4)? }))
+        Ok((r.get::<_, String>(0)?, KnownFile { id: r.get(1)?, size: r.get::<_, i64>(2)? as u64, mtime: r.get(3)?, missing: r.get(4)?, audio: r.get(5)? }))
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }

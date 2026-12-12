@@ -3,6 +3,7 @@
 //! Every function is independent of the DB: it takes a path and returns
 //! [`Extracted`]. They run in parallel from the scanner.
 
+pub mod audio;
 pub mod comic;
 pub mod epub;
 pub mod mobi;
@@ -33,10 +34,11 @@ pub fn extract(path: &Path, format: Format) -> Result<Extracted> {
         Format::Cbz | Format::Cbr => comic::extract(path)?,
         Format::Mobi | Format::Azw3 => mobi::extract(path)?,
         Format::Pdf => pdf::extract(path)?,
+        Format::Audio => audio::extract(path)?,
     };
     if format.is_comic() {
         util::fill_comic_from_path(&mut out.metadata, path);
-    } else {
+    } else if format != Format::Audio {
         util::fill_from_path(&mut out.metadata, path);
     }
     util::normalize_metadata(&mut out.metadata);
@@ -44,9 +46,11 @@ pub fn extract(path: &Path, format: Format) -> Result<Extracted> {
 }
 
 /// Minimal metadata when the file cannot be read.
-pub fn fallback(path: &Path) -> Extracted {
+pub fn fallback(path: &Path, format: Format) -> Extracted {
     let mut out = Extracted::default();
-    if Format::from_path(path).is_some_and(Format::is_comic) {
+    if format == Format::Audio {
+        audio::fill_from_names(&mut out.metadata, path);
+    } else if format.is_comic() {
         util::fill_comic_from_path(&mut out.metadata, path);
     } else {
         util::fill_from_path(&mut out.metadata, path);

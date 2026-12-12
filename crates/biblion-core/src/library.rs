@@ -14,6 +14,7 @@ use crate::scanner::{self, ScanEvent, ScanOptions, ScanReport};
 use crate::spelling::{Correction, Speller};
 use crate::stats::{self, ReadingStats};
 use crate::{
+    AudioBook,
     db, formats, Annotation, AnnotationEntry, AnnotationQuery, AuthorEntry, NewAnnotation, Book, BookId, BookStats, BookQuery, BookSummary, Error, Format, LibraryStats, Metadata, Page, Result,
     Shelf, TagEntry,
 };
@@ -457,11 +458,38 @@ impl Library {
             Format::Cbz | Format::Cbr => {
                 formats::comic::list_pages(&path).map(|p| BookStats::new(0, 0, 0, p.len() as u32))
             }
+            Format::Audio => formats::audio::describe(&path).map(|a| BookStats {
+                words: 0,
+                characters: 0,
+                chapters: a.chapters.len() as u32,
+                images: 0,
+                // For an audiobook, the time it takes to hear it.
+                reading_minutes: (a.seconds / 60.0).ceil() as u32,
+            }),
             _ => Err(Error::UnsupportedFormat(format!("content analysis is not available for {}", format.as_str()))),
         })
         .map_err(|_| Error::corrupt("analysis", "panic while reading the file"))??;
         self.user_write(|c| db::put_stats(c, id, &book.fingerprint, &stats))?;
         Ok(stats)
+    }
+
+    // ── Audiobooks ────────────────────────────────────────────────────────
+
+    pub fn audio_book(&self, id: BookId) -> Result<AudioBook> {
+        formats::audio::describe(Path::new(&self.audio_path(id)?))
+    }
+
+    /// The files of an audiobook, in listening order.
+    pub fn audio_files(&self, id: BookId) -> Result<Vec<PathBuf>> {
+        formats::audio::files(Path::new(&self.audio_path(id)?))
+    }
+
+    fn audio_path(&self, id: BookId) -> Result<String> {
+        let book = self.get_book(id)?;
+        if book.format != Format::Audio {
+            return Err(Error::UnsupportedFormat(format!("{} is not an audiobook", book.format.as_str())));
+        }
+        Ok(book.path)
     }
 
     // ── Comics ────────────────────────────────────────────────────────────

@@ -36,6 +36,9 @@ enum Cmd {
     /// Scan one or more folders (incremental).
     Scan {
         roots: Vec<PathBuf>,
+        /// Folder with audiobooks (repeatable).
+        #[arg(long)]
+        audio: Vec<PathBuf>,
         #[arg(long)]
         force: bool,
         #[arg(long)]
@@ -157,9 +160,9 @@ fn main() -> Result<()> {
 
     let lib = Library::open(&cli.data)?;
     match cli.cmd {
-        Cmd::Scan { roots, force, threads } => {
-            let roots = roots.into_iter().map(|r| r.canonicalize()).collect::<std::io::Result<Vec<_>>>()?;
-            let opts = ScanOptions { roots, threads, force, light: false };
+        Cmd::Scan { roots, audio, force, threads } => {
+            let full = |dirs: Vec<PathBuf>| dirs.into_iter().map(|r| r.canonicalize()).collect::<std::io::Result<Vec<_>>>();
+            let opts = ScanOptions { roots: full(roots)?, audio_roots: full(audio)?, threads, force, ..Default::default() };
             let report = lib.scan(&opts, &|ev| match ev {
                 ScanEvent::Walking { found } => eprint!("\rWalking… {found} files   "),
                 ScanEvent::Processing { done, total } => eprint!("\rProcessing {done}/{total}   "),
@@ -196,7 +199,13 @@ fn main() -> Result<()> {
             let format = format.as_deref().and_then(Format::parse);
             print_page(&lib.list_books(&BookQuery { sort, offset, limit, format, ..Default::default() })?);
         }
-        Cmd::Show { id } => println!("{}", serde_json::to_string_pretty(&lib.get_book(id)?)?),
+        Cmd::Show { id } => {
+            let book = lib.get_book(id)?;
+            println!("{}", serde_json::to_string_pretty(&book)?);
+            if book.format == Format::Audio {
+                println!("{}", serde_json::to_string_pretty(&lib.audio_book(id)?)?);
+            }
+        }
         Cmd::Authors { prefix, limit } => {
             let page = lib.list_authors(prefix.as_deref(), 0, limit)?;
             println!("{} authors", page.total);

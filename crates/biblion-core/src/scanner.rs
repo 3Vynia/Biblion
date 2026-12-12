@@ -9,7 +9,7 @@
 //! Moves/renames are detected by fingerprint (BLAKE3 of size + first and
 //! last 64 KiB), so a book keeps its id and history.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -33,6 +33,10 @@ const SAMPLE: u64 = 64 * 1024;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ScanOptions {
     pub roots: Vec<PathBuf>,
+    /// Folders with audiobooks (or, to read them again, the books
+    /// themselves). Audio files anywhere else are ignored.
+    #[serde(default)]
+    pub audio_roots: Vec<PathBuf>,
     /// Extraction threads (default: number of CPUs).
     pub threads: Option<usize>,
     /// Reprocess everything even if unchanged.
@@ -88,6 +92,19 @@ pub fn fingerprint(path: &Path, size: u64) -> std::io::Result<String> {
     Ok(h.finalize().to_hex()[..32].to_owned())
 }
 
+/// A folder's fingerprint: its size, how many files, and the first and last
+/// of them. It survives moving or renaming the folder.
+fn folder_fingerprint(dir: &Path, size: u64) -> std::io::Result<String> {
+    let files = formats::audio::files(dir).map_err(std::io::Error::other)?;
+    let mut h = blake3::Hasher::new();
+    h.update(&size.to_le_bytes());
+    h.update(&(files.len() as u64).to_le_bytes());
+    for f in files.first().into_iter().chain(files.last()) {
+        h.update(fingerprint(f, f.metadata()?.len())?.as_bytes());
+    }
+    Ok(h.finalize().to_hex()[..32].to_owned())
+}
+
 fn read_full(f: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
     let mut n = 0;
     while n < buf.len() {
@@ -99,9 +116,9 @@ fn read_full(f: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(n)
 }
 
-fn walk(roots: &[PathBuf], cancel: &AtomicBool, on_event: &(dyn Fn(ScanEvent) + Sync)) -> Result<Vec<FileEntry>> {
+fn walk(opts: &ScanOptions, known: &HashMap<String, db::KnownFile>, cancel: &AtomicBool, on_event: &(dyn Fn(ScanEvent) + Sync)) -> Result<Vec<FileEntry>> {
     let mut out = Vec::new();
-    for root in roots {
+    for root in &opts.roots {
         let walker = WalkDir::new(root).follow_links(true).into_iter().filter_entry(|e| {
             // Skip hidden folders and macOS junk.
             e.depth() == 0 || !e.file_name().to_str().is_some_and(|n| n.starts_with('.') || n == "__MACOSX")
@@ -123,6 +140,14 @@ fn walk(roots: &[PathBuf], cancel: &AtomicBool, on_event: &(dyn Fn(ScanEvent) + 
             }
         }
     }
+    for root in &opts.audio_roots {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
+        let is_book = known.get(&path_string(root)).is_some_and(|k| k.audio);
+        let books = if is_book { formats::audio::found(root).into_iter().collect() } else { formats::audio::find(root) };
+        out.extend(books.into_iter().map(|b| FileEntry { path: b.path, format: Format::Audio, size: b.size, mtime: b.mtime }));
+    }
     on_event(ScanEvent::Walking { found: out.len() });
     Ok(out)
 }
@@ -135,12 +160,13 @@ fn path_string(p: &Path) -> String {
 /// errors are recorded in `ScannedBook::error`.
 fn process(entry: &FileEntry, covers: &CoverCache) -> (ScannedBook, bool) {
     let path_str = path_string(&entry.path);
-    let fingerprint = match fingerprint(&entry.path, entry.size) {
+    let print = if entry.path.is_dir() { folder_fingerprint(&entry.path, entry.size) } else { fingerprint(&entry.path, entry.size) };
+    let fingerprint = match print {
         Ok(f) => f,
         Err(e) => {
             // Without a fingerprint we cannot detect moves; hash the path instead.
             let fallback = blake3::hash(path_str.as_bytes()).to_hex()[..32].to_owned();
-            let ex = formats::fallback(&entry.path);
+            let ex = formats::fallback(&entry.path, entry.format);
             return (
                 ScannedBook { path: path_str, format: entry.format, size: entry.size, mtime: entry.mtime, fingerprint: fallback, metadata: ex.metadata, cover_key: None, error: Some(e.to_string()), added_at: None },
                 false,
@@ -151,8 +177,8 @@ fn process(entry: &FileEntry, covers: &CoverCache) -> (ScannedBook, bool) {
     let result = catch_unwind(AssertUnwindSafe(|| formats::extract(&entry.path, entry.format)));
     let (extracted, error) = match result {
         Ok(Ok(ex)) => (ex, None),
-        Ok(Err(e)) => (formats::fallback(&entry.path), Some(e.to_string())),
-        Err(_) => (formats::fallback(&entry.path), Some("panic while reading the file".to_owned())),
+        Ok(Err(e)) => (formats::fallback(&entry.path, entry.format), Some(e.to_string())),
+        Err(_) => (formats::fallback(&entry.path, entry.format), Some("panic while reading the file".to_owned())),
     };
 
     let mut cover_key = None;
@@ -187,11 +213,11 @@ pub fn scan(
     let mut report = ScanReport::default();
 
     // 1. Walk
-    let files = walk(&opts.roots, cancel, on_event)?;
+    let known = db::known_files(conn)?;
+    let files = walk(opts, &known, cancel, on_event)?;
     report.found = files.len();
 
     // 2. Diff against the DB
-    let known = db::known_files(conn)?;
     let first_import = known.is_empty();
     let mut seen: HashSet<&str> = HashSet::with_capacity(files.len());
     let mut todo: Vec<&FileEntry> = Vec::new();
@@ -213,10 +239,11 @@ pub fn scan(
     // 3. Missing files (only inside the scanned roots)
     // A path is inside the scan when one of its ancestors (or itself) is a
     // root; looked up in a set, since a re-read can pass thousands of files.
-    let roots: HashSet<&Path> = opts.roots.iter().map(PathBuf::as_path).collect();
+    let set = |roots: &'_ [PathBuf]| -> HashSet<PathBuf> { roots.iter().cloned().collect() };
+    let (roots, audio_roots) = (set(&opts.roots), set(&opts.audio_roots));
     let gone: Vec<i64> = known
         .iter()
-        .filter(|(p, k)| !k.missing && !seen.contains(p.as_str()) && Path::new(p.as_str()).ancestors().any(|a| roots.contains(a)))
+        .filter(|(p, k)| !k.missing && !seen.contains(p.as_str()) && Path::new(p.as_str()).ancestors().any(|a| if k.audio { &audio_roots } else { &roots }.contains(a)))
         .map(|(_, k)| k.id)
         .collect();
     report.missing = gone.len();
