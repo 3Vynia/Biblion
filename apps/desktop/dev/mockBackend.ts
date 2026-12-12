@@ -344,6 +344,7 @@ let autoBackup = true
 let musicFolder: string | null = null
 const MOCK_TRACKS = ['Morning light', 'Slow river', 'Reading by the window', 'Night garden'].map((title, index) => ({
   index,
+  url: `/dev/fixtures/music.wav?track=${index}`,
   title,
   folder: index < 2 ? 'Calm piano' : '',
 }))

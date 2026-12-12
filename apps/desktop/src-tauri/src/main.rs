@@ -3,8 +3,9 @@
 
 mod backup;
 mod commands;
-mod music;
 mod anilist;
+mod media;
+mod music;
 mod online;
 mod openlibrary;
 mod protocols;
@@ -51,13 +52,13 @@ fn main() {
         .register_asynchronous_uri_scheme_protocol("thumb", file_scheme(protocols::thumbnail))
         .register_asynchronous_uri_scheme_protocol("book", file_scheme(protocols::book_file))
         .register_asynchronous_uri_scheme_protocol("comic", file_scheme(protocols::comic_page))
-        .register_asynchronous_uri_scheme_protocol("music", |ctx, request, responder| {
-            // Only tracks of the last listing: the path never comes from the page.
-            let track = request.uri().path().trim_start_matches('/').parse::<usize>().ok().and_then(|i| {
-                ctx.app_handle().try_state::<AppState>().and_then(|s| s.music.lock().unwrap().get(i).cloned())
+        .register_asynchronous_uri_scheme_protocol("media", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let file = app.try_state::<AppState>().and_then(|s| s.media_file(request.uri().path().trim_start_matches('/')));
+                let range = request.headers().get(tauri::http::header::RANGE).and_then(|v| v.to_str().ok());
+                responder.respond(protocols::media_file(file.as_deref(), range));
             });
-            let range = request.headers().get(tauri::http::header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_owned);
-            tauri::async_runtime::spawn_blocking(move || responder.respond(protocols::music_track(track.as_deref(), range.as_deref())));
         })
         .setup(|app| {
             // BIBLION_DATA_DIR lets development and testing use a separate library.
@@ -83,7 +84,20 @@ fn main() {
                     Err(e) => tracing::warn!("automatic backup failed: {e}"),
                 });
             }
-            app.manage(AppState { lib, settings: Mutex::new(settings), settings_path, watcher, music: Mutex::new(Vec::new()), online: Arc::new(online::Sources::default()) });
+            let handle = app.handle().clone();
+            let media = media::start(Arc::new(move |name| handle.try_state::<AppState>()?.media_file(name))).unwrap_or_else(|e| {
+                tracing::warn!("audio will not play: {e}");
+                String::new()
+            });
+            app.manage(AppState {
+                lib,
+                settings: Mutex::new(settings),
+                settings_path,
+                watcher,
+                media,
+                music: Mutex::new(Vec::new()),
+                online: Arc::new(online::Sources::default()),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

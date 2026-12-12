@@ -186,9 +186,13 @@ apps/desktop/
   nothing is deleted, restoring twice changes nothing); the preview is the
   same restore run in a transaction that is rolled back. A daily automatic
   backup goes to `backups/` in the data folder (last 7 kept).
+- **Audio** (`media.rs`): WebKitGTK refuses media from custom schemes, so on
+  Linux a small HTTP server plays it. It listens on 127.0.0.1 only, on a
+  random port, behind a secret made at each start, and answers byte ranges,
+  so a huge file is never read whole. On Windows the `media://` scheme does
+  the same without a port.
 - **Your music** (`music.rs`, ambience): the backend lists the chosen folder
-  and keeps the paths; the page plays `music://localhost/<n>`, so it never
-  names a file. Tracks go through a `MediaElementAudioSourceNode` into the
+  and keeps the paths; the page only knows track numbers, never a file. Tracks go through a `MediaElementAudioSourceNode` into the
   ambience mix (master volume, warmth, limiter, sleep timer). Shuffle plays
   every track once before repeating; unplayable tracks are skipped.
 - **Licences** (About): `pnpm licences` writes `src/licences.json` from what

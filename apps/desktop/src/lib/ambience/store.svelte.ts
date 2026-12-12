@@ -1,7 +1,6 @@
 // The ambience as the interface sees it: settings (saved), whether it is
 // playing, scenes and the sleep timer. The engine does the sound.
 
-import { convertFileSrc } from '@tauri-apps/api/core'
 import { api } from '../api'
 import type { MusicLibrary, Track } from '../types'
 import { Playlist } from './playlist'
@@ -180,7 +179,7 @@ class AmbienceStore {
 
   #syncMusic() {
     const on = this.value.music.on && this.playing && !!this.track
-    const url = on && this.track ? convertFileSrc(String(this.track.index), 'music') : null
+    const url = on && this.track ? this.track.url : null
     this.#engine.music(url, this.value.music.volume, on)
   }
 

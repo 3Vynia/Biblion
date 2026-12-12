@@ -5,8 +5,8 @@
 //! - `book://localhost/<book_id>`: the book file itself, for the readers.
 //!   Supports `Range` requests, so pdf.js can read large PDFs piece by piece.
 //! - `comic://localhost/<book_id>/<page>`: one page image of a CBZ/CBR.
-//! - `music://localhost/<n>`: track n of the music folder's last listing
-//!   (see `music.rs`), for the ambience.
+//! - `media://localhost/…`: audio, where the web view can play it from a
+//!   scheme (see `media.rs`).
 //!
 //! On Windows the web view sees them as `http://thumb.localhost/…`; the
 //! request path is the same on every platform. Only database ids and
@@ -103,11 +103,11 @@ pub fn book_file(lib: &Library, path: &str, range: Option<&str>) -> HttpResponse
     serve_file(std::path::Path::new(&book.path), mime_type(book.format), range)
 }
 
-/// A track of the music folder (None: not in the current listing).
-pub fn music_track(path: Option<&std::path::Path>, range: Option<&str>) -> HttpResponse {
+/// An audio file (None: the address names nothing).
+pub fn media_file(path: Option<&std::path::Path>, range: Option<&str>) -> HttpResponse {
     match path {
-        Some(p) => serve_file(p, crate::music::audio_type(p).unwrap_or("application/octet-stream"), range),
-        None => plain(StatusCode::NOT_FOUND, "no such track"),
+        Some(p) => serve_file(p, crate::media::audio_type(p).unwrap_or("application/octet-stream"), range),
+        None => plain(StatusCode::NOT_FOUND, "no such file"),
     }
 }
 

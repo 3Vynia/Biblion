@@ -296,8 +296,10 @@ export interface AutoBackup {
 // ── Music folder (src-tauri/src/music.rs) ──
 
 export interface Track {
-  /** Position in the backend's listing; played from music://localhost/<index>. */
+  /** Position in the backend's listing. */
   index: number
+  /** Where an <audio> element plays it from. */
+  url: string
   title: string
   /** Sub-folder (an album, usually), relative to the music folder. */
   folder: string

@@ -38,9 +38,21 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub settings_path: PathBuf,
     pub watcher: FolderWatcher,
-    /// Tracks of the music folder's last listing (served by `music://`).
+    /// Start of every audio address (see `media.rs`).
+    pub media: String,
+    /// Tracks of the music folder's last listing.
     pub music: Mutex<Vec<PathBuf>>,
     pub online: Arc<Sources>,
+}
+
+impl AppState {
+    /// The file behind an audio address: `music/<track>`.
+    pub fn media_file(&self, name: &str) -> Option<PathBuf> {
+        match name.split_once('/')? {
+            ("music", n) => self.music.lock().unwrap().get(n.parse::<usize>().ok()?).cloned(),
+            _ => None,
+        }
+    }
 }
 
 /// Error sent to the UI: a stable `code` to branch on plus a readable message.
@@ -577,9 +589,10 @@ async fn list_music(state: &AppState, folder: Option<PathBuf>) -> CmdResult<Musi
         state.music.lock().unwrap().clear();
         return Ok(MusicLibrary::default());
     };
+    let media = state.media.clone();
     let (files, lib) = tauri::async_runtime::spawn_blocking(move || {
         let files = music::list(&folder);
-        let lib = music::describe(&folder, &files);
+        let lib = music::describe(&folder, &files, &media);
         (files, lib)
     })
     .await
