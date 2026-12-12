@@ -173,8 +173,15 @@ fn main() -> Result<()> {
         }
         Cmd::Search { text, limit } => {
             let t = Instant::now();
-            let page = lib.list_books(&BookQuery { text: Some(text), sort: SortBy::Relevance, limit, ..Default::default() })?;
-            print_page(&page);
+            let search = |text: String| lib.list_books(&BookQuery { text: Some(text), sort: SortBy::Relevance, limit, ..Default::default() });
+            let page = search(text.clone())?;
+            match lib.correct_search(&text)? {
+                Some(c) if page.total == 0 => {
+                    println!("Nothing for \"{text}\". Showing \"{}\":", c.text);
+                    print_page(&search(c.text)?);
+                }
+                _ => print_page(&page),
+            }
             println!("({:?})", t.elapsed());
         }
         Cmd::List { sort, offset, limit, format } => {
@@ -231,6 +238,14 @@ fn bench(lib: &Library) -> Result<()> {
     run("search 'shadow' (relevance)", BookQuery { text: Some("shadow".into()), sort: SortBy::Relevance, limit: 100, ..Default::default() })?;
     run("search 'gar' prefix (relevance)", BookQuery { text: Some("gar".into()), sort: SortBy::Relevance, limit: 100, ..Default::default() })?;
     run("search 'marquez night' without accents", BookQuery { text: Some("marquez night".into()), sort: SortBy::Relevance, limit: 100, ..Default::default() })?;
+    let t = Instant::now();
+    lib.correct_search("marqez")?;
+    println!("  {:<42} {:>8.2} ms", "first misspelled search (builds word list)", t.elapsed().as_secs_f64() * 1000.0);
+    for typo in ["marqez", "cervnates", "tolkein", "saramgo", "asimvo", "qijote", "allnde", "garcia marqez soledda"] {
+        let t = Instant::now();
+        let found = lib.correct_search(typo)?.map_or("-".into(), |c| format!("{} ({} results)", c.text, c.total));
+        println!("  {:<42} {:>8.2} ms   {found}", format!("misspelled '{typo}'"), t.elapsed().as_secs_f64() * 1000.0);
+    }
     run("filter format cbz", BookQuery { format: Some(Format::Cbz), limit: 100, ..Default::default() })?;
     run("search + epub filter, sorted by title", BookQuery { text: Some("light".into()), format: Some(Format::Epub), limit: 100, ..Default::default() })?;
     Ok(())

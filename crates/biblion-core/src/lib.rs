@@ -13,6 +13,7 @@ pub mod health;
 pub mod library;
 pub mod model;
 pub mod scanner;
+pub mod spelling;
 pub mod stats;
 
 pub use error::{Error, Result};

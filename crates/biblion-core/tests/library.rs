@@ -824,3 +824,33 @@ fn comics_are_named_from_their_files_and_folders() {
     let lib = Library::open(&data).unwrap();
     check(&lib);
 }
+
+#[test]
+fn misspelled_searches_are_corrected_with_the_librarys_own_words() {
+    let tmp = tempfile::tempdir().unwrap();
+    let books = tmp.path().join("books");
+    write_epub(&books.join("a.epub"), "Cien años de soledad", "Gabriel García Márquez", 1);
+    write_epub(&books.join("b.epub"), "El coronel no tiene quien le escriba", "Gabriel García Márquez", 2);
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    scan(&lib, &books);
+
+    assert!(find(&lib, "marqez").is_empty());
+    let c = lib.correct_search("garcia marqez").unwrap().unwrap();
+    assert_eq!((c.text.as_str(), c.total), ("garcia márquez", 2));
+    assert_eq!(find(&lib, &c.text).len(), 2);
+    assert_eq!(lib.correct_search("soledad").unwrap(), None);
+    assert_eq!(lib.correct_search("\" OR * NEAR(").unwrap(), None);
+    // Both words exist, but no book has the two: nothing better to offer.
+    assert_eq!(lib.correct_search("soledda escriba").unwrap(), None);
+
+    // New and edited books bring their words.
+    assert_eq!(lib.correct_search("frankenstien").unwrap(), None);
+    write_epub(&books.join("c.epub"), "Frankenstein", "Mary Shelley", 3);
+    scan(&lib, &books);
+    assert_eq!(lib.correct_search("frankenstien").unwrap().unwrap().text, "frankenstein");
+    let id = find(&lib, "frankenstein")[0].id;
+    let mut m = lib.get_book(id).unwrap().metadata;
+    m.title = Some("Prometeo".into());
+    lib.update_metadata(id, m).unwrap();
+    assert_eq!(lib.correct_search("prometoe").unwrap().unwrap().text, "prometeo");
+}

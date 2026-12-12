@@ -11,6 +11,7 @@ use crate::covers::CoverCache;
 use crate::dictionary::{self, Definition, Dictionary, DictionaryInfo};
 use crate::health::{self, DuplicateGroup, DuplicateKind, HashCache, HealthBook, HealthCounts, ProblemKind};
 use crate::scanner::{self, ScanEvent, ScanOptions, ScanReport};
+use crate::spelling::{Correction, Speller};
 use crate::stats::{self, ReadingStats};
 use crate::{
     db, formats, Annotation, AnnotationEntry, AnnotationQuery, AuthorEntry, NewAnnotation, Book, BookId, BookStats, BookQuery, BookSummary, Error, Format, LibraryStats, Metadata, Page, Result,
@@ -37,6 +38,9 @@ pub struct Library {
     dictionaries: Mutex<Option<std::sync::Arc<Vec<Dictionary>>>>,
     /// Full-content hashes for duplicate checks, by (path, size, mtime).
     hashes: HashCache,
+    /// Words of the library, for misspelled searches. Built when a search
+    /// first needs it and dropped when titles or authors change.
+    speller: Mutex<Option<std::sync::Arc<Speller>>>,
 }
 
 impl Library {
@@ -61,6 +65,7 @@ impl Library {
             cancel: AtomicBool::new(false),
             dictionaries: Mutex::new(None),
             hashes: HashCache::default(),
+            speller: Mutex::new(None),
         })
     }
 
@@ -104,6 +109,9 @@ impl Library {
         self.cancel.store(false, Ordering::SeqCst);
         let result = self.write(|conn| scanner::scan(conn, &self.covers, opts, &self.cancel, on_event));
         self.scanning.store(false, Ordering::SeqCst);
+        if !matches!(&result, Ok(r) if r.added + r.updated + r.missing == 0) {
+            self.forget_words();
+        }
         result
     }
 
@@ -119,6 +127,25 @@ impl Library {
 
     pub fn list_books(&self, q: &BookQuery) -> Result<Page<BookSummary>> {
         self.read(|c| db::list_books(c, q))
+    }
+
+    /// For a search that found little: the same words as the library spells
+    /// them, when that finds books. None when the spelling looks right.
+    pub fn correct_search(&self, text: &str) -> Result<Option<Correction>> {
+        let speller = {
+            let mut cached = self.speller.lock().unwrap();
+            match &*cached {
+                Some(s) => s.clone(),
+                None => cached.insert(std::sync::Arc::new(self.read(Speller::load)?)).clone(),
+            }
+        };
+        let Some(text) = speller.correct(text) else { return Ok(None) };
+        let total = self.list_books(&BookQuery { text: Some(text.clone()), limit: 1, ..Default::default() })?.total;
+        Ok((total > 0).then_some(Correction { text, total }))
+    }
+
+    fn forget_words(&self) {
+        *self.speller.lock().unwrap() = None;
     }
 
     /// The book at a path, if the library has it.
@@ -165,6 +192,9 @@ impl Library {
     pub fn restore_backup(&self, backup: &crate::backup::LibraryBackup, dry_run: bool) -> Result<crate::backup::RestoreReport> {
         use base64::Engine;
         let (report, covers) = self.user_write(|c| crate::backup::restore(c, backup, dry_run))?;
+        if !dry_run {
+            self.forget_words();
+        }
         // A preview only reports: no cover is written.
         for (id, i) in covers.into_iter().filter(|_| !dry_run) {
             let Some(cover) = backup.edits.get(i).and_then(|e| e.cover.as_deref()) else { continue };
@@ -204,7 +234,9 @@ impl Library {
     /// Removes books from the library (records, progress, notes). Their files
     /// are left alone.
     pub fn remove_books(&self, ids: &[BookId]) -> Result<usize> {
-        self.user_write(|c| health::remove(c, ids))
+        let removed = self.user_write(|c| health::remove(c, ids))?;
+        self.forget_words();
+        Ok(removed)
     }
 
     // ── Reading and user state ──────────────────────────────────────
@@ -235,7 +267,9 @@ impl Library {
     pub fn update_metadata(&self, id: BookId, m: Metadata) -> Result<()> {
         let mut m = m;
         formats::util::normalize_metadata(&mut m);
-        self.user_write(|c| db::update_metadata(c, id, &m))
+        self.user_write(|c| db::update_metadata(c, id, &m))?;
+        self.forget_words();
+        Ok(())
     }
 
     pub fn create_shelf(&self, name: &str) -> Result<i64> {
