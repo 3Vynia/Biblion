@@ -171,3 +171,18 @@ test('the index highlights the section you jumped to', async ({ page }) => {
     await expect(index.locator('[aria-current="true"]')).toHaveText(name)
   }
 })
+
+test('the licences of the software inside are listed in About', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('#about').getByRole('button', { name: 'View' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Licences' })
+  await sheet.getByRole('searchbox').fill('foliate-js')
+  await sheet.getByRole('button', { name: /^foliate-js/ }).click()
+  await expect(sheet.locator('pre')).toContainText('John Factotum')
+  await sheet.getByRole('searchbox').fill('zzz')
+  await expect(sheet).toContainText('Nothing matches “zzz”.')
+  // Esc closes the window and stays in Settings.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+})

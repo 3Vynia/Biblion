@@ -65,7 +65,7 @@
       title: 'Help',
       sections: [
         { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', keywords: 'shortcuts keys hotkeys' },
-        { id: 'about', label: 'About', icon: 'info', keywords: 'version data folder' },
+        { id: 'about', label: 'About', icon: 'info', keywords: 'version data folder licences licenses open source credits' },
       ],
     },
   ]
@@ -77,6 +77,7 @@
   let folderError = $state<string | null>(null)
   let dataDir = $state('')
   let copied = $state(false)
+  let licences = $state(false)
   let dictionaries = $state<DictionaryInfo[]>([])
   let dictError = $state<string | null>(null)
   let installing = $state(false)
@@ -696,10 +697,19 @@
         <SettingRow label="Library data" description={dataDir || '…'}>
           <button class="ghost" onclick={copyDataDir}><Icon name={copied ? 'check' : 'copy'} size={15} /> {copied ? 'Copied' : 'Copy path'}</button>
         </SettingRow>
+        <SettingRow label="Licences" description="The open-source software inside Biblion, with its authors and terms.">
+          <button onclick={() => (licences = true)}>View</button>
+        </SettingRow>
       </div>
     </section>
   </div>
 </div>
+
+{#if licences}
+  {#await import('../components/Licences.svelte') then { default: Licences }}
+    <Licences onclose={() => (licences = false)} />
+  {/await}
+{/if}
 
 <style>
   .settings {
