@@ -160,6 +160,8 @@ const cmp = (a: string | number | null, b: string | number | null) =>
 
 function query(q: BookQuery) {
   let list = rows.slice()
+  const rare = (window as unknown as { __rareTitle?: string }).__rareTitle
+  if (rare) list[0] = { ...list[0], title: rare }
   const text = q.text?.trim().toLowerCase()
   if (text) list = list.filter((r) => `${r.title} ${r.authors.join(' ')} ${r.series ?? ''}`.toLowerCase().includes(text))
   if (q.author_id) list = list.filter((r) => AUTHORS.indexOf(r.authors[0]) + 1 === q.author_id)
@@ -464,6 +466,11 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return null
     case 'list_books':
       return query(args.query as BookQuery)
+    case 'correct_search': {
+      // "abbyss" finds nothing; "rivre" is in a title, "river" in many.
+      const text = { abbyss: 'abyss', rivre: 'river' }[(args.text as string).toLowerCase()]
+      return text ? { text, total: query({ text, sort: 'title', offset: 0, limit: 1 } as BookQuery).total } : null
+    }
     case 'get_book':
       return book(args.id as number)
     case 'stats':

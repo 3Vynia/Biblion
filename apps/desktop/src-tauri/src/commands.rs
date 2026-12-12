@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use biblion_core::dictionary::{Definition, DictionaryInfo};
 use biblion_core::backup::RestoreReport;
+use biblion_core::spelling::Correction;
 use biblion_core::stats::ReadingStats;
 use biblion_core::health::{DuplicateGroup, DuplicateKind, HealthBook, HealthCounts, ProblemKind};
 use biblion_core::scanner::{ScanEvent, ScanOptions, ScanReport};
@@ -243,6 +244,13 @@ pub async fn list_books(state: State<'_, AppState>, mut query: BookQuery) -> Cmd
     query.limit = query.limit.clamp(1, MAX_PAGE);
     let lib = state.lib.clone();
     blocking(move || lib.list_books(&query)).await
+}
+
+/// For a search that found little: the likely intended words, if any.
+#[tauri::command]
+pub async fn correct_search(state: State<'_, AppState>, text: String) -> CmdResult<Option<Correction>> {
+    let lib = state.lib.clone();
+    blocking(move || lib.correct_search(&text)).await
 }
 
 #[tauri::command]

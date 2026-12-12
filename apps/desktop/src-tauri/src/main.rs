@@ -106,6 +106,7 @@ fn main() {
             commands::cancel_scan,
             commands::is_scanning,
             commands::list_books,
+            commands::correct_search,
             commands::get_book,
             commands::stats,
             commands::list_authors,

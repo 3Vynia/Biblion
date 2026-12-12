@@ -22,12 +22,14 @@
     sort?: SortBy
     /** Search text; when set, results are ranked by relevance by default. */
     text?: string
+    /** Searches for something else, such as a suggested spelling. */
+    onsearch?: (text: string) => void
     selectedId: number | null
     onselect: (book: BookSummary) => void
     onopen: (book: BookSummary) => void
   }
 
-  let { title, subtitle, filter, sort: initialSort, text = '', selectedId, onselect, onopen }: Props = $props()
+  let { title, subtitle, filter, sort: initialSort, text = '', onsearch, selectedId, onselect, onopen }: Props = $props()
 
   const SORTS: { value: SortBy; label: string }[] = [
     { value: 'title', label: 'Title' },
@@ -115,12 +117,22 @@
     if (ownShelf && (await deleteCollection(ownShelf))) nav.jump({ name: 'collections' })
   }
 
-  const effectiveSort = $derived<SortBy>(text.trim() && useRelevance ? 'relevance' : sort)
+  // ── Misspelled searches ──
+  /** With this many books or fewer, the spelling is worth a second look. */
+  const FEW = 5
+  let correction = $state<{ from: string; text: string; total: number; replaces: boolean } | null>(null)
+  let checked = $state('')
+  const typed = $derived(text.trim())
+  const fixed = $derived(correction?.from === typed ? correction : null)
+  /** What is really searched: the corrected words when the typed ones find nothing. */
+  const searched = $derived(fixed?.replaces ? fixed.text : typed)
+
+  const effectiveSort = $derived<SortBy>(typed && useRelevance ? 'relevance' : sort)
 
   function currentQuery() {
     // Only set extra filters apply, so they never switch off the screen's own.
     const set = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== null && v !== undefined && v !== false))
-    return { ...filter, ...set, text: text.trim() || null, sort: effectiveSort }
+    return { ...filter, ...set, text: searched || null, sort: effectiveSort }
   }
 
   function fetcher(): Fetcher<BookSummary> {
@@ -146,6 +158,21 @@
       grid?.scrollToTop()
     })
   })
+  // Filters can also leave a search with no books: that is not a typo.
+  const filtered = $derived(Object.values(extra).some(Boolean))
+  const suspicious = $derived(!!typed && !filtered && !fixed && total !== null && total <= FEW && checked !== typed)
+  $effect(() => {
+    if (!suspicious) return
+    const [from, found] = [typed, total]
+    api
+      .correctSearch(from)
+      .catch(() => null)
+      .then((c) => {
+        if (from !== typed) return
+        if (c) correction = { from, ...c, replaces: found === 0 }
+        checked = from
+      })
+  })
   let lastRevision = untrack(() => library.revision)
   $effect(() => {
     const r = library.revision
@@ -166,7 +193,7 @@
     <div class="heading">
       <div class="titles">
         {#if subtitle}<span class="subtitle">{subtitle}</span>{/if}
-        <h1>{text.trim() ? `Results for “${text.trim()}”` : title}</h1>
+        <h1>{searched ? `Results for “${searched}”` : title}</h1>
       </div>
       <span class="count">
         {#if total !== null}{formatCount(total)} {total === 1 ? 'book' : 'books'}{/if}
@@ -210,9 +237,22 @@
     </div>
   </header>
 
+  {#if fixed}
+    <p class="spelling" role="status" in:rise={{ y: 4, duration: 200 }}>
+      {#if fixed.replaces}
+        Nothing matches “{fixed.from}”. These are the results for <strong>{fixed.text}</strong>.
+      {:else}
+        Did you mean <button class="link" onclick={() => onsearch?.(fixed.text)}>{fixed.text}</button>? ({formatCount(fixed.total)}
+        {fixed.total === 1 ? 'book' : 'books'})
+      {/if}
+    </p>
+  {/if}
+
   <div class="content">
     {#if loadError && total === null}
       <div class="empty"><p class="error">Could not load books: {errorMessage(loadError)}</p></div>
+    {:else if total === 0 && suspicious}
+      <!-- Checking the spelling before saying there is nothing. -->
     {:else if total === 0}
       <div class="empty" in:rise>
         <Icon name={text.trim() ? 'search' : 'books'} size={34} strokeWidth={1.4} />
@@ -255,6 +295,25 @@
 </div>
 
 <style>
+  .spelling {
+    margin: -4px 28px 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .spelling strong {
+    color: var(--text);
+  }
+
+  .spelling .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
   .books {
     position: relative;
     display: flex;

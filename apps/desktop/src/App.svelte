@@ -263,6 +263,7 @@
                 title="Search"
                 filter={{}}
                 text={search}
+                onsearch={(t) => (searchInput = t)}
                 {selectedId}
                 onselect={(b) => (selectedId = b.id)}
                 onopen={openBook}

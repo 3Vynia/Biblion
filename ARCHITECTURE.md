@@ -47,6 +47,13 @@ a page without JOINs).
 3-character prefix indexes. User text is turned into quoted prefix terms
 (`"garc"*`), so it can never inject FTS syntax.
 
+**Misspelled searches** (`spelling.rs`). When a search finds five books or
+fewer, its words are compared with those of the library's own titles, authors
+and series (one or two letters added, dropped, changed or swapped). If nothing
+matched, the corrected search is shown and says so; if something did, it is only
+suggested. The word list is built on first use (~0.35 s for 150k books) and
+kept in memory until titles change. Nothing is downloaded.
+
 **Resilience to broken files.** Every extractor:
 - enforces size limits (against zip bombs);
 - checks magic bytes;
@@ -184,10 +191,12 @@ apps/desktop/
   names a file. Tracks go through a `MediaElementAudioSourceNode` into the
   ambience mix (master volume, warmth, limiter, sleep timer). Shuffle plays
   every track once before repeating; unplayable tracks are skipped.
+- **Licences** (About): `pnpm licences` writes `src/licences.json` from what
+  is really shipped (Cargo, npm and vendored code). A unit test fails when a
+  dependency changes and the list does not.
 - **Keyboard:** `?` or F1 lists every shortcut (`lib/shortcuts.svelte.ts`).
   The readers handle their own keys, since EPUB text lives in a frame.
 
 ## To do / ideas
 
 - Cursor (keyset) pagination if jumps beyond 1M rows are ever needed.
-- Optional online metadata (Open Library).

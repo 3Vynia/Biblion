@@ -85,3 +85,30 @@ test('going to another section ends the search', async ({ page }) => {
   await sidebar.getByRole('button', { name: /Authors/ }).click()
   await expect(box).toHaveValue('')
 })
+
+test('a misspelled search shows the results for the right word', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  const box = page.locator('#search')
+  await box.fill('abbyss')
+  await expect(page.getByRole('heading', { name: 'Results for “abyss”', level: 1 })).toBeVisible()
+  await expect(page.locator('.spelling')).toContainText('Nothing matches “abbyss”')
+  await expect(page.locator('.cell').first()).toBeVisible()
+  // What was typed stays in the box, and nothing close still says so.
+  await expect(box).toHaveValue('abbyss')
+  await box.fill('qwxyz')
+  await expect(page.getByText('No books match “qwxyz”.')).toBeVisible()
+  await expect(page.locator('.spelling')).toHaveCount(0)
+})
+
+test('a rare word only suggests the common one', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  // A title with the typo in it: the search finds it, and offers more.
+  await page.evaluate(() => ((window as unknown as { __rareTitle?: string }).__rareTitle = 'The Rivre Map'))
+  const box = page.locator('#search')
+  await box.fill('rivre')
+  await expect(page.locator('.spelling')).toContainText('Did you mean river?')
+  await expect(page.getByRole('heading', { name: 'Results for “rivre”', level: 1 })).toBeVisible()
+  await page.locator('.spelling').getByRole('button', { name: 'river' }).click()
+  await expect(box).toHaveValue('river')
+  await expect(page.getByRole('heading', { name: 'Results for “river”', level: 1 })).toBeVisible()
+})

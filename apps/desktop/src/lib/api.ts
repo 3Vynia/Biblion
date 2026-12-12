@@ -54,6 +54,7 @@ export const api = {
   isScanning: () => invoke<boolean>('is_scanning'),
 
   listBooks: (query: BookQuery) => invoke<Page<BookSummary>>('list_books', { query }),
+  correctSearch: (text: string) => invoke<{ text: string; total: number } | null>('correct_search', { text }),
   getBook: (id: BookId) => invoke<Book>('get_book', { id }),
   updateMetadata: (id: BookId, metadata: Metadata) => invoke<void>('update_metadata', { id, metadata }),
   readImage: (path: string) => invoke<ArrayBuffer>('read_image', { path }),
