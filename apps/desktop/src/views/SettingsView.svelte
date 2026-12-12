@@ -348,12 +348,12 @@
       .filter(Boolean)
       .join(' · '),
     reading: `${THEMES[r.theme].label} · ${FONTS[r.font].label} font · ${r.fontSize}% text`,
-    dictionaries: `${dictionaries.length} offline · online lookups ${onOff(ui.value.onlineDictionary)}`,
+    dictionaries: `${dictionaries.length} offline · online lookups ${onOff(ui.value.onlineWords)}`,
     ambience: ambience.playing ? `Playing · ${ambience.active?.name ?? 'your mix'}` : 'Not playing',
     backup: autoBackup
       ? `Automatic backups on${autoBackups[0] ? ` · last ${formatDate(autoBackups[0].created_at)}` : ''}`
       : 'Automatic backups off',
-    privacy: privacySummary(ui.value.onlineDictionary, onlineMetadata.enabled),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled),
     keyboard: 'Press ? anywhere to see them',
     about: 'Biblion 0.1.0',
   })
@@ -709,8 +709,8 @@
         <Switch
           label="Look words up online"
           description="When no offline dictionary knows a word, ask Wiktionary. Only the word is sent."
-          checked={ui.value.onlineDictionary}
-          onchange={(v) => ui.update({ onlineDictionary: v })}
+          checked={ui.value.onlineWords}
+          onchange={(v) => ui.update({ onlineWords: v })}
         />
         <Switch
           label="Find book details online"

@@ -665,7 +665,7 @@
         word={defining.word}
         x={defining.x}
         y={defining.y}
-        online={ui.value.onlineDictionary}
+        online={ui.value.onlineWords}
         bookLanguage={book.metadata.language}
         onclose={() => (defining = null)}
       />

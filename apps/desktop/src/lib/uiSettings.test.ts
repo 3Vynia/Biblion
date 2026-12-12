@@ -11,6 +11,11 @@ describe('normalizeUi', () => {
     expect([0.1, 1.15, 1.4999, 9, NaN, '2'].map((listenSpeed) => normalizeUi({ listenSpeed }).listenSpeed)).toEqual([0.5, 1.15, 1.5, 3, 1, 1])
   })
 
+  it('keeps online lookups off unless chosen', () => {
+    expect(normalizeUi({ onlineDictionary: true }).onlineWords).toBe(false)
+    expect(normalizeUi({ onlineWords: true }).onlineWords).toBe(true)
+  })
+
   it('keeps valid values', () => {
     const v = normalizeUi({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })
     expect(v).toMatchObject({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })

@@ -124,9 +124,21 @@ test('define a word: offline first, Wiktionary as a fallback', async ({ page }) 
   await page.keyboard.press('Escape')
   await expect(card).toHaveCount(0)
 
-  // "kept" is not in the offline dictionary: Wiktionary answers.
-  await selectText(frame, 15, 11)
-  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Define' }).click()
+  // "kept" is not in the offline dictionary, and nothing is asked online
+  // until it is turned on.
+  const define = async () => {
+    await selectText(frame, 15, 11)
+    await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Define' }).click()
+  }
+  await define()
+  await expect(page.getByRole('dialog', { name: 'Definition of kept' })).toContainText('or turn on online lookups in Privacy & online')
+  await page.keyboard.press('Escape')
+  await page.evaluate(async () => {
+    const path = '/src/lib/uiSettings.svelte.ts'
+    const { ui } = await import(path)
+    ui.update({ onlineWords: true })
+  })
+  await define()
   const online = page.getByRole('dialog', { name: 'Definition of kept' })
   await expect(online).toContainText('A test sense of kept.')
   await expect(online).toContainText('Wiktionary')

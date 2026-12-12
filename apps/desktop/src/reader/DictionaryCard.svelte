@@ -95,7 +95,7 @@
         <p class="hint">The online dictionary could not be reached ({result.error}).</p>
       {/if}
       <p class="hint">
-        Add offline dictionaries in Settings → Reading{online ? '' : ', or turn on online lookups there'}.
+        Add offline dictionaries in Settings → Dictionaries{online ? '' : ', or turn on online lookups in Privacy & online'}.
       </p>
     </div>
   {/if}

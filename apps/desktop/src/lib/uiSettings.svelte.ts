@@ -15,8 +15,11 @@ export interface UiSettings {
   coverSize: CoverSize
   showCaptions: boolean
   scanOnStartup: boolean
-  /** Ask Wiktionary when no offline dictionary knows a word. */
-  onlineDictionary: boolean
+  /**
+   * Ask Wiktionary when no offline dictionary knows a word. Anything online
+   * starts off; the old `onlineDictionary`, saved as on by default, is ignored.
+   */
+  onlineWords: boolean
   /** Books to finish this year (0: no goal). */
   readingGoal: number
   /** Speed of audiobooks (1: as recorded). */
@@ -31,7 +34,7 @@ export const DEFAULT_UI: UiSettings = {
   coverSize: 'medium',
   showCaptions: true,
   scanOnStartup: true,
-  onlineDictionary: true,
+  onlineWords: false,
   readingGoal: 0,
   listenSpeed: 1,
 }
@@ -63,7 +66,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),
     showCaptions: bool(r.showCaptions, d.showCaptions),
     scanOnStartup: bool(r.scanOnStartup, d.scanOnStartup),
-    onlineDictionary: bool(r.onlineDictionary, d.onlineDictionary),
+    onlineWords: bool(r.onlineWords, d.onlineWords),
     readingGoal:
       typeof r.readingGoal === 'number' && Number.isFinite(r.readingGoal) ? Math.min(1000, Math.max(0, Math.round(r.readingGoal))) : d.readingGoal,
     listenSpeed:

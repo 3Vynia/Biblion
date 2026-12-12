@@ -48,7 +48,7 @@ test('the book panel shows full metadata and stats', async ({ page }) => {
   await expect(page.getByRole('heading', { name: subject, level: 1 })).toBeVisible()
 })
 
-test('dictionaries are listed and removing one asks first; online lookups can be turned off', async ({ page }) => {
+test('dictionaries are listed and removing one asks first; online lookups start off', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const row = page.locator('.folder', { hasText: 'Test English Dictionary' })
   await expect(row).toBeVisible()
@@ -61,9 +61,9 @@ test('dictionaries are listed and removing one asks first; online lookups can be
   await expect(page.getByText('No offline dictionaries yet.')).toBeVisible()
 
   const online = page.getByRole('switch', { name: /Look words up online/ })
-  await expect(online).toBeChecked()
-  await page.getByText('Look words up online').click()
   await expect(online).not.toBeChecked()
+  await page.getByText('Look words up online').click()
+  await expect(online).toBeChecked()
 })
 
 test('folder watching can be turned off, and changes found by it show up', async ({ page }) => {
@@ -142,9 +142,9 @@ test('each section says what it is set to', async ({ page }) => {
   await expect(summary).toContainText('watching on')
   await page.getByText('Watch folders for changes').click()
   await expect(summary).toContainText('watching off')
-  await expect(page.locator('#privacy .summary')).toHaveText('Only single words go online, to Wiktionary')
-  await page.getByText('Look words up online').click()
   await expect(page.locator('#privacy .summary')).toHaveText('Nothing leaves this computer')
+  await page.getByText('Look words up online').click()
+  await expect(page.locator('#privacy .summary')).toHaveText('Only single words go online, to Wiktionary')
 })
 
 test('removing a library folder asks first', async ({ page }) => {
