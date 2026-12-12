@@ -6,7 +6,7 @@
   import ProgressRing from '../components/ProgressRing.svelte'
   import ShelfRow from '../components/ShelfRow.svelte'
   import { api } from '../lib/api'
-  import { FORMAT_LABEL, formatBytes, formatCount } from '../lib/format'
+  import { FORMAT_LABEL, formatBytes, formatCount, isAudio } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
   import { allBooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
@@ -80,7 +80,7 @@
     <div class="welcome" in:rise={{ delay: 80 }}>
       <Icon name="sparkle" size={28} />
       <h2>Your library is empty</h2>
-      <p>Add a folder with EPUB, PDF, MOBI, AZW3 or CBZ/CBR files. Subfolders are included.</p>
+      <p>Add a folder with EPUB, PDF, MOBI, AZW3 or CBZ/CBR files. Subfolders are included. Audiobook folders are added in Settings.</p>
       <button class="primary" onclick={onfolders}>Add a folder</button>
     </div>
   {/if}
@@ -94,7 +94,7 @@
         <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} />
       </div>
       <div class="hero-text">
-        <span class="label">Continue reading</span>
+        <span class="label">{isAudio(hero.format) ? 'Continue listening' : 'Continue reading'}</span>
         <span class="hero-title">{hero.title}</span>
         <span class="hero-author">{hero.authors.join(', ') || 'Unknown author'}</span>
         <div class="hero-progress">
@@ -121,7 +121,7 @@
               <span class="title">{book.title}</span>
               <span class="author">{book.authors[0] ?? 'Unknown author'}</span>
               <div class="bar"><div style:width="{(book.progress ?? 0) * 100}%"></div></div>
-              <span class="pct">{Math.round((book.progress ?? 0) * 100)}% read</span>
+              <span class="pct">{Math.round((book.progress ?? 0) * 100)}% {isAudio(book.format) ? 'heard' : 'read'}</span>
             </div>
           </button>
         {/each}

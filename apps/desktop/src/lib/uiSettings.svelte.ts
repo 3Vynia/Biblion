@@ -19,6 +19,8 @@ export interface UiSettings {
   onlineDictionary: boolean
   /** Books to finish this year (0: no goal). */
   readingGoal: number
+  /** Speed of audiobooks (1: as recorded). */
+  listenSpeed: number
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -31,6 +33,7 @@ export const DEFAULT_UI: UiSettings = {
   scanOnStartup: true,
   onlineDictionary: true,
   readingGoal: 0,
+  listenSpeed: 1,
 }
 
 /** Light / dark variants of each accent. */
@@ -63,6 +66,8 @@ export function normalizeUi(raw: unknown): UiSettings {
     onlineDictionary: bool(r.onlineDictionary, d.onlineDictionary),
     readingGoal:
       typeof r.readingGoal === 'number' && Number.isFinite(r.readingGoal) ? Math.min(1000, Math.max(0, Math.round(r.readingGoal))) : d.readingGoal,
+    listenSpeed:
+      typeof r.listenSpeed === 'number' && Number.isFinite(r.listenSpeed) ? Math.min(3, Math.max(0.5, Math.round(r.listenSpeed * 20) / 20)) : d.listenSpeed,
   }
 }
 

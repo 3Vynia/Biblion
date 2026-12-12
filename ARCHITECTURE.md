@@ -191,9 +191,19 @@ apps/desktop/
   random port, behind a secret made at each start, and answers byte ranges,
   so a huge file is never read whole. On Windows the `media://` scheme does
   the same without a port.
+- **Audiobooks**: `formats/audio.rs` finds them, only in the folders chosen
+  for them (`audio_roots`), so music is never taken for a book. An `.m4b` is
+  a book; so is a folder of audio files, with its "CD 1", "CD 2" folders.
+  They live in the `books` table like the rest, with format `audio` and the
+  folder as path. Tags and lengths come from `lofty`; the chapters inside an
+  `.m4b` (QuickTime text track or Nero list) are read by hand. In the UI,
+  `lib/listen` joins the files into one timeline and keeps a single player
+  for the whole app; places are saved as `audio:<file>:<seconds>`. Playing
+  M4B on Linux needs a GStreamer AAC decoder, which the AppImage lacks.
 - **Your music** (`music.rs`, ambience): the backend lists the chosen folder
-  and keeps the paths; the page only knows track numbers, never a file. Tracks go through a `MediaElementAudioSourceNode` into the
-  ambience mix (master volume, warmth, limiter, sleep timer). Shuffle plays
+  and keeps the paths; the page only knows track numbers, never a file.
+  Tracks go through a `MediaElementAudioSourceNode` into the ambience mix
+  (master volume, warmth, limiter, sleep timer). Shuffle plays
   every track once before repeating; unplayable tracks are skipped.
 - **Licences** (About): `pnpm licences` writes `src/licences.json` from what
   is really shipped (Cargo, npm and vendored code). A unit test fails when a

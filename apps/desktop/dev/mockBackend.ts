@@ -149,6 +149,65 @@ const rows: Row[] = SHOWCASE
     language: LANGUAGES[i % LANGUAGES.length],
   }
 })
+// `?audio` adds an audiobook, the newest of the library.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('audio'))
+  rows.push({
+    ...rows[0],
+    id: rows.length + 1,
+    title: SHOWCASE ? 'Frankenstein' : 'Tales by Ear',
+    authors: [SHOWCASE ? 'Mary Shelley' : 'Ana Paz'],
+    series: null,
+    series_index: null,
+    format: 'audio',
+    progress: null,
+    favorite: false,
+    added_at: NOW + 60,
+    read_at: null,
+    finished: false,
+    tags: ['Classics', 'Horror'],
+  })
+
+/** Three chapters in two files; the sample sound lasts three seconds. */
+function audioBook() {
+  if (SHOWCASE) {
+    // The chapters of Frankenstein, over silence.
+    const names = ['Letters', ...Array.from({ length: 24 }, (_, i) => `Chapter ${i + 1}`)]
+    const chapters = names.map((title, file) => ({ title, file, start: 0, seconds: file ? 780 + ((file * 397) % 900) : 1740 }))
+    return { files: names.length, chapters, seconds: chapters.reduce((s, c) => s + c.seconds, 0), urls: chapters.map((c) => silence(c.seconds)) }
+  }
+  const sound = (n: number) => `/dev/fixtures/music.wav?file=${n}`
+  return {
+    files: 2,
+    chapters: [
+      { title: 'The Well', file: 0, start: 0, seconds: 1.5 },
+      { title: 'The Rope', file: 0, start: 1.5, seconds: 1.5 },
+      { title: 'The Bucket', file: 1, start: 0, seconds: 3 },
+    ],
+    seconds: 6,
+    urls: (window as unknown as { __brokenAudio?: boolean }).__brokenAudio ? ['/dev/fixtures/sample.pdf', sound(1)] : [sound(0), sound(1)],
+  }
+}
+
+function silence(seconds: number): string {
+  const size = Math.round(seconds * 3000)
+  const header = new DataView(new ArrayBuffer(44))
+  const text = (at: number, s: string) => [...s].forEach((c, i) => header.setUint8(at + i, c.charCodeAt(0)))
+  text(0, 'RIFF')
+  header.setUint32(4, 36 + size, true)
+  text(8, 'WAVEfmt ')
+  header.setUint32(16, 16, true)
+  header.setUint16(20, 1, true)
+  header.setUint16(22, 1, true)
+  // 3000 samples a second (the least Chromium plays), of one byte.
+  header.setUint32(24, 3000, true)
+  header.setUint32(28, 3000, true)
+  header.setUint16(32, 1, true)
+  header.setUint16(34, 8, true)
+  text(36, 'data')
+  header.setUint32(40, size, true)
+  return URL.createObjectURL(new Blob([header, new Uint8Array(size).fill(128)], { type: 'audio/wav' }))
+}
+
 const shelves: Shelf[] = [{ id: 1, name: 'To read', book_count: 0 }]
 
 /** Format of a mock book, so the harness can serve the right sample file. */
@@ -241,7 +300,7 @@ function mockBook(r: Row, id: number): Book {
       rights: 'All rights reserved',
       source: null,
       modified: '2020-01-15T10:00:00Z',
-      format_version: 'EPUB 3.0',
+      format_version: r.format === 'audio' ? 'MP3' : 'EPUB 3.0',
     },
     has_cover: false,
     cover_key: null,
@@ -342,6 +401,7 @@ async function mockCover(id: number): Promise<ArrayBuffer> {
 }
 let autoBackup = true
 let musicFolder: string | null = null
+let audioRoots: string[] = []
 const MOCK_TRACKS = ['Morning light', 'Slow river', 'Reading by the window', 'Night garden'].map((title, index) => ({
   index,
   url: `/dev/fixtures/music.wav?track=${index}`,
@@ -459,6 +519,16 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'add_root':
     case 'remove_root':
       return ['/books']
+    case 'get_audio_roots':
+      return audioRoots
+    case 'add_audio_root':
+      audioRoots = [...audioRoots, args.path as string]
+      return audioRoots
+    case 'remove_audio_root':
+      audioRoots = audioRoots.filter((r) => r !== args.path)
+      return audioRoots
+    case 'audio_book':
+      return audioBook()
     case 'is_scanning':
       return false
     case 'scan':
@@ -482,7 +552,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
         series: new Set(rows.map((r) => r.series).filter(Boolean)).size,
         with_cover: 0,
         total_bytes: rows.length * 1_234_567,
-        by_format: (['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr'] as Format[]).map((f) => [f, count((r) => r.format === f)]),
+        by_format: (['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'audio'] as Format[]).map((f) => [f, count((r) => r.format === f)]),
       }
     case 'list_authors': {
       const prefix = ((args.prefix as string | null) ?? '').toLowerCase()
@@ -697,6 +767,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'annotation_counts':
       return [annotations.filter((a) => a.kind === 'highlight').length, annotations.filter((a) => a.kind === 'bookmark').length]
     case 'analyze_book':
+      if (formatOf(args.id as number) === 'audio') return { words: 0, characters: 0, chapters: audioBook().chapters.length, images: 0, reading_minutes: 518 }
       return { words: 98_765, characters: 512_000, chapters: 31, images: 4, reading_minutes: 396 }
     case 'data_dir':
       return '/home/reader/.local/share/io.github.3vynia.biblion'

@@ -6,6 +6,7 @@ import type {
   Annotation,
   AnnotationEntry,
   AnnotationQuery,
+  AudioBookInfo,
   AuthorEntry,
   Book,
   BookId,
@@ -44,6 +45,12 @@ export const api = {
   getRoots: () => invoke<string[]>('get_roots'),
   addRoot: (path: string) => invoke<string[]>('add_root', { path }),
   removeRoot: (path: string) => invoke<string[]>('remove_root', { path }),
+
+  /** Folders with audiobooks; audio anywhere else is not a book. */
+  getAudioRoots: () => invoke<string[]>('get_audio_roots'),
+  addAudioRoot: (path: string) => invoke<string[]>('add_audio_root', { path }),
+  removeAudioRoot: (path: string) => invoke<string[]>('remove_audio_root', { path }),
+  audioBook: (id: BookId) => invoke<AudioBookInfo>('audio_book', { id }),
 
   scan(force: boolean, onEvent: (e: ScanEvent) => void): Promise<ScanReport> {
     const channel = new Channel<ScanEvent>()

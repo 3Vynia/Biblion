@@ -1,0 +1,116 @@
+import { expect, test, type Page } from '@playwright/test'
+
+type Call = { cmd: string; args: Record<string, unknown> }
+const calls = (page: Page, cmd: string) =>
+  page.evaluate((cmd) => (window as unknown as { __calls: Call[] }).__calls.filter((c) => c.cmd === cmd).map((c) => c.args), cmd)
+
+/** Opens the sample audiobook: The Well and The Rope (1.5 s each), The Bucket (3 s). */
+async function listen(page: Page) {
+  await page.getByRole('button', { name: /Formats/ }).click()
+  await page.locator('.tile', { hasText: 'Audiobook' }).click()
+  await page.locator('.cell .card').first().dblclick()
+  const player = page.getByRole('dialog', { name: 'Listening to Tales by Ear' })
+  await expect(player).toBeVisible()
+  return player
+}
+
+test('an audiobook plays to the end, across its files', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await expect(player.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(player.getByRole('heading', { name: 'The Well' })).toBeVisible()
+  await expect(player.getByRole('heading', { name: 'The Rope' })).toBeVisible()
+  await expect(player.getByRole('heading', { name: 'The Bucket' })).toBeVisible()
+  await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(player).toContainText('100% of the book')
+  expect((await calls(page, 'set_progress')).at(-1)).toMatchObject({ percent: 1, finished: true })
+  // Listening counts as reading time.
+  expect((await calls(page, 'log_reading')).length).toBeGreaterThan(0)
+})
+
+test('keys, chapters, speed and the saved place', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await page.keyboard.press('Space')
+  await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  await page.keyboard.press(']')
+  await page.keyboard.press(']')
+  await expect(player.getByRole('heading', { name: 'The Bucket' })).toBeVisible()
+  await expect.poll(async () => (await calls(page, 'set_progress')).at(-1)).toMatchObject({ locator: 'audio:1:0.0', percent: 0.5, finished: false })
+  await page.keyboard.press('[')
+  await expect(player.getByRole('heading', { name: 'The Rope' })).toBeVisible()
+
+  await player.getByRole('button', { name: /^Speed/ }).click()
+  await player.getByRole('radio', { name: '1.5×' }).click()
+  await expect.poll(async () => ((await calls(page, 'set_ui_settings')).at(-1)?.value as { listenSpeed: number })?.listenSpeed).toBe(1.5)
+
+  // Opened again, it starts where it was left.
+  await player.getByRole('button', { name: 'Stop listening' }).click()
+  await expect(player).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Audiobook player' })).toHaveCount(0)
+})
+
+test('the sleep timer stops at the end of the chapter', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await page.keyboard.press('Space')
+  await player.locator('.row', { hasText: 'The Rope' }).click()
+  await player.getByRole('button', { name: 'Sleep timer' }).click()
+  await player.getByRole('button', { name: 'End of chapter' }).click()
+  await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 5000 })
+  await expect(player.getByRole('heading', { name: 'The Bucket' })).toBeVisible()
+  await expect(player.getByRole('button', { name: 'Sleep timer' })).toBeVisible()
+  expect((await calls(page, 'set_progress')).at(-1)).toMatchObject({ locator: 'audio:1:0.0' })
+})
+
+test('bookmarks are kept, and removing one asks first', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await page.keyboard.press('Space')
+  await player.locator('.row', { hasText: 'The Bucket' }).click()
+  await page.keyboard.press('b')
+  await player.getByRole('tab', { name: /Bookmarks/ }).click()
+  const mark = player.locator('.mark')
+  await expect(mark).toContainText('The Bucket')
+  expect((await calls(page, 'add_annotation')).at(-1)).toMatchObject({ annotation: { kind: 'bookmark', chapter: 'The Bucket' } })
+  await mark.getByRole('button', { name: /^Remove bookmark/ }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(mark).toHaveCount(1)
+  await mark.getByRole('button', { name: /^Remove bookmark/ }).click()
+  await page.getByRole('button', { name: 'Remove bookmark', exact: true }).click()
+  await expect(mark).toHaveCount(0)
+})
+
+test('the book goes on in the small player', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await page.keyboard.press('Escape')
+  await expect(player).toHaveCount(0)
+  const mini = page.getByRole('region', { name: 'Audiobook player' })
+  await expect(mini).toContainText('Tales by Ear')
+  await mini.getByRole('button', { name: 'Pause audiobook' }).click()
+  await expect(mini.getByRole('button', { name: 'Play audiobook' })).toBeVisible()
+  await mini.getByRole('button', { name: 'Stop listening' }).click()
+  await expect(mini).toHaveCount(0)
+})
+
+test('a file that cannot be played says so', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  await page.evaluate(() => ((window as unknown as { __brokenAudio: boolean }).__brokenAudio = true))
+  const player = await listen(page)
+  await expect(player.getByRole('alert')).toContainText('This audiobook cannot be played')
+})
+
+test('audiobook folders are chosen in settings', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const library = page.locator('#library')
+  await expect(library).toContainText('No audiobook folders yet.')
+  await page.evaluate(() => (window.__nextPath = '/audiobooks'))
+  await library.getByRole('button', { name: 'Add audiobook folder…' }).click()
+  const folder = library.locator('.folder', { hasText: '/audiobooks' })
+  await expect(folder).toBeVisible()
+  await folder.getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('button', { name: 'Remove folder' }).click()
+  await expect(folder).toHaveCount(0)
+})

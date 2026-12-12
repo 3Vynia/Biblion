@@ -6,8 +6,8 @@
 
 <p align="center">
   <b>Your library, on your computer.</b><br>
-  A fast, private reader and library manager for your books and comics:<br>
-  EPUB, MOBI, AZW3, PDF and CBZ/CBR, all in one place.
+  A fast, private reader and library manager for your books, comics and audiobooks:<br>
+  EPUB, MOBI, AZW3, PDF, CBZ/CBR, M4B and MP3, all in one place.
 </p>
 
 <p align="center">
@@ -42,6 +42,13 @@ are reading or have finished, and search everything at once.
 - **Comics and manga**: single pages, spreads, right-to-left, or a long strip.
 
 ![Reading Frankenstein in the sepia theme](docs/screenshots/reader.png)
+
+### Audiobooks
+
+Choose the folder where you keep them in *Settings → Library*. An M4B file is
+a book, and so is a folder of MP3 files. The player has chapters, speed, a
+sleep timer and bookmarks, remembers where you were, and goes on in a small
+bar while you browse your library. Music outside that folder is left alone.
 
 ### Book details, when you ask
 
@@ -97,7 +104,8 @@ are on the [releases page](https://github.com/3Vynia/Biblion/releases).
 > warning the first time: choose *More info → Run anyway*.
 
 On Linux, the ambience sounds use GStreamer (`gst-plugins-base` and
-`gst-plugins-good`, installed with the `.deb` and `.rpm` packages).
+`gst-plugins-good`, installed with the `.deb` and `.rpm` packages). M4B
+audiobooks also need an AAC decoder, such as the one in `gst-libav`.
 
 ## Build from source
 

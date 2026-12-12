@@ -1,0 +1,108 @@
+<script lang="ts">
+  // The audiobook being played, while its own screen is closed.
+  import BookCover from './BookCover.svelte'
+  import Icon from './Icon.svelte'
+  import { BACK_SECONDS, FORWARD_SECONDS, player } from '../lib/listen/player.svelte'
+  import { timeLeft } from '../lib/listen/timeline'
+  import { rise } from '../lib/motion'
+  import type { Book } from '../lib/types'
+
+  let { onopen }: { onopen: (book: Book) => void } = $props()
+
+  const t = $derived(player.timeline)
+</script>
+
+{#if player.book}
+  <section class="mini" aria-label="Audiobook player" in:rise={{ y: 20 }}>
+    <div class="line"><div style:width="{t ? (player.position / t.seconds) * 100 : 0}%"></div></div>
+    <button class="what" onclick={() => player.book && onopen(player.book)} title="Open the player">
+      <span class="cover"><BookCover title={player.title} coverKey={player.book.cover_key} bare /></span>
+      <span class="names">
+        <span class="chapter">{player.status === 'error' ? 'This audiobook cannot be played' : (player.chapter?.title ?? 'Opening…')}</span>
+        <span class="book">{player.title}{t ? ` · ${timeLeft((t.seconds - player.position) / player.speed)} left` : ''}</span>
+      </span>
+    </button>
+    <button class="ghost" onclick={() => player.skip(-BACK_SECONDS)} disabled={!t} title="Back {BACK_SECONDS} seconds" aria-label="Back {BACK_SECONDS} seconds"><Icon name="rewind" size={20} /></button>
+    <button class="primary" onclick={() => player.toggle()} disabled={player.status !== 'ready'} aria-label={player.playing ? 'Pause audiobook' : 'Play audiobook'}
+      ><Icon name={player.playing ? 'pause' : 'play'} size={18} filled /></button
+    >
+    <button class="ghost" onclick={() => player.skip(FORWARD_SECONDS)} disabled={!t} title="Forward {FORWARD_SECONDS} seconds" aria-label="Forward {FORWARD_SECONDS} seconds"><Icon name="forward" size={20} /></button>
+    <button class="ghost" onclick={() => player.close()} title="Save the place and stop" aria-label="Stop listening"><Icon name="close" size={16} /></button>
+  </section>
+{/if}
+
+<style>
+  .mini {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .line {
+    position: absolute;
+    inset: -2px 0 auto;
+    height: 3px;
+    background: var(--border);
+  }
+
+  .line div {
+    height: 100%;
+    background: var(--accent);
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    border-radius: 50%;
+  }
+
+  .what {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 2px 8px 2px 2px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    text-align: left;
+  }
+
+  .cover {
+    flex: 0 0 32px;
+    height: 44px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .names {
+    display: grid;
+    min-width: 0;
+  }
+
+  .names span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chapter {
+    font-weight: 600;
+  }
+
+  .book {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .primary {
+    width: 40px;
+    height: 40px;
+  }
+</style>

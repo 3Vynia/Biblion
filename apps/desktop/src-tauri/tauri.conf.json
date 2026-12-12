@@ -45,21 +45,23 @@
     ],
     "publisher": "Crystal",
     "copyright": "© 2026 Crystal. All rights reserved.",
-    "longDescription": "Biblion organises and reads very large local libraries: EPUB, MOBI, AZW3, PDF, CBZ and CBR. A fast cover grid, authors, series and collections, highlights and notes, a dictionary, reading statistics, a generative reading ambience, backups, and book details from Open Library and AniList when you ask. Everything stays on your computer.",
+    "longDescription": "Biblion organises and reads very large local libraries: EPUB, MOBI, AZW3, PDF, CBZ and CBR, and audiobooks. A fast cover grid, authors, series and collections, highlights and notes, a dictionary, reading statistics, a generative reading ambience, backups, and book details from Open Library and AniList when you ask. Everything stays on your computer.",
     "linux": {
       "deb": {
         "depends": [
           "libwebkit2gtk-4.1-0",
           "gstreamer1.0-plugins-base",
           "gstreamer1.0-plugins-good"
-        ]
+        ],
+        "recommends": ["gstreamer1.0-libav"]
       },
       "rpm": {
         "depends": [
           "webkit2gtk4.1",
           "gstreamer1-plugins-base",
           "gstreamer1-plugins-good"
-        ]
+        ],
+        "recommends": ["gstreamer1-plugin-libav"]
       },
       "appimage": {
         "bundleMediaFramework": true

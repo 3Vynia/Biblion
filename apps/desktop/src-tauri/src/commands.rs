@@ -15,7 +15,7 @@ use biblion_core::stats::ReadingStats;
 use biblion_core::health::{DuplicateGroup, DuplicateKind, HealthBook, HealthCounts, ProblemKind};
 use biblion_core::scanner::{ScanEvent, ScanOptions, ScanReport};
 use biblion_core::{
-    Annotation, AnnotationEntry, AnnotationQuery, AuthorEntry, Book, BookId, BookQuery, BookStats, Format, BookSummary,
+    Annotation, AnnotationEntry, AnnotationQuery, AudioBook, AuthorEntry, Book, BookId, BookQuery, BookStats, Format, BookSummary,
     Library, LibraryStats, Metadata, NewAnnotation, Page, Shelf, TagEntry,
 };
 use serde::Serialize;
@@ -46,10 +46,16 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// The file behind an audio address: `music/<track>`.
+    /// The file behind an audio address: `music/<track>` or
+    /// `book/<id>/<file>`.
     pub fn media_file(&self, name: &str) -> Option<PathBuf> {
         match name.split_once('/')? {
             ("music", n) => self.music.lock().unwrap().get(n.parse::<usize>().ok()?).cloned(),
+            ("book", rest) => {
+                let (id, n) = rest.split_once('/')?;
+                let files = self.lib.audio_files(id.parse().ok()?).ok()?;
+                files.into_iter().nth(n.parse().ok()?)
+            }
             _ => None,
         }
     }
@@ -140,6 +146,26 @@ pub fn remove_root(state: State<'_, AppState>, path: PathBuf) -> CmdResult<Vec<P
 }
 
 #[tauri::command]
+pub fn get_audio_roots(state: State<'_, AppState>) -> Vec<PathBuf> {
+    state.settings.lock().unwrap().audio_roots.clone()
+}
+
+#[tauri::command]
+pub fn add_audio_root(state: State<'_, AppState>, path: PathBuf) -> CmdResult<Vec<PathBuf>> {
+    update_settings(&state, |s| s.add_audio_root(&path))?;
+    Ok(get_audio_roots(state))
+}
+
+#[tauri::command]
+pub fn remove_audio_root(state: State<'_, AppState>, path: PathBuf) -> CmdResult<Vec<PathBuf>> {
+    update_settings(&state, |s| {
+        s.remove_audio_root(&path);
+        Ok(())
+    })?;
+    Ok(get_audio_roots(state))
+}
+
+#[tauri::command]
 pub fn get_reader_settings(state: State<'_, AppState>) -> Option<serde_json::Value> {
     state.settings.lock().unwrap().reader.clone()
 }
@@ -200,8 +226,11 @@ pub fn data_dir(state: State<'_, AppState>) -> PathBuf {
 
 #[tauri::command]
 pub async fn scan(state: State<'_, AppState>, force: bool, on_event: Channel<ScanEvent>) -> CmdResult<ScanReport> {
-    let roots = state.settings.lock().unwrap().roots.clone();
-    if roots.is_empty() {
+    let (roots, audio_roots) = {
+        let s = state.settings.lock().unwrap();
+        (s.roots.clone(), s.audio_roots.clone())
+    };
+    if roots.is_empty() && audio_roots.is_empty() {
         return Err(CmdError::new("no_folders", "Add a library folder before scanning"));
     }
     let lib = state.lib.clone();
@@ -223,7 +252,7 @@ pub async fn scan(state: State<'_, AppState>, force: bool, on_event: Channel<Sca
                 let _ = on_event.send(ev);
             }
         };
-        let report = lib.scan(&ScanOptions { roots, force, threads: None, light: false }, &on_event)?;
+        let report = lib.scan(&ScanOptions { roots, audio_roots, force, ..Default::default() }, &on_event)?;
         tracing::info!(
             found = report.found,
             added = report.added,
@@ -601,6 +630,25 @@ async fn list_music(state: &AppState, folder: Option<PathBuf>) -> CmdResult<Musi
     Ok(lib)
 }
 
+/// An audiobook's chapters, and where to play each of its files from.
+#[derive(Serialize)]
+pub struct AudioBookInfo {
+    #[serde(flatten)]
+    book: AudioBook,
+    urls: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn audio_book(state: State<'_, AppState>, id: BookId) -> CmdResult<AudioBookInfo> {
+    let (lib, media) = (state.lib.clone(), state.media.clone());
+    blocking(move || {
+        let book = lib.audio_book(id)?;
+        let urls = (0..book.files).map(|n| format!("{media}/book/{id}/{n}")).collect();
+        Ok(AudioBookInfo { book, urls })
+    })
+    .await
+}
+
 /// Lists the music folder (again: files may have changed since).
 #[tauri::command]
 pub async fn get_music(state: State<'_, AppState>) -> CmdResult<MusicLibrary> {
@@ -845,8 +893,13 @@ pub async fn reread_books(state: State<'_, AppState>, ids: Option<Vec<BookId>>) 
             Some(ids) => ids,
             None => lib.problem_ids(ProblemKind::Unreadable)?,
         };
-        let roots = ids.iter().map(|&id| lib.get_book(id).map(|b| PathBuf::from(b.path))).collect::<biblion_core::Result<Vec<_>>>()?;
-        lib.scan(&ScanOptions { roots, force: true, light: true, threads: None }, &|_| {})
+        let mut opts = ScanOptions { force: true, light: true, ..Default::default() };
+        for id in ids {
+            let book = lib.get_book(id)?;
+            let roots = if book.format == Format::Audio { &mut opts.audio_roots } else { &mut opts.roots };
+            roots.push(PathBuf::from(book.path));
+        }
+        lib.scan(&opts, &|_| {})
     })
     .await
 }

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use biblion_core::scanner::{ScanOptions, ScanReport};
+use biblion_core::formats::audio::is_audio;
 use biblion_core::{Format, Library};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
 
@@ -23,7 +24,8 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 const MAX_DIRS: usize = 64;
 
 enum Msg {
-    Roots(Vec<PathBuf>),
+    /// Folders with books, and with audiobooks.
+    Roots(Vec<PathBuf>, Vec<PathBuf>),
     Changed(Vec<PathBuf>),
 }
 
@@ -46,8 +48,8 @@ impl FolderWatcher {
     }
 
     /// Watches these folders instead (empty to stop watching).
-    pub fn set_roots(&self, roots: Vec<PathBuf>) {
-        let _ = self.tx.send(Msg::Roots(roots));
+    pub fn set_roots(&self, (roots, audio): (Vec<PathBuf>, Vec<PathBuf>)) {
+        let _ = self.tx.send(Msg::Roots(roots, audio));
     }
 }
 
@@ -55,22 +57,23 @@ fn run(lib: Arc<Library>, rx: mpsc::Receiver<Msg>, events: Sender<Msg>, notify: 
     // Holds the watches; replacing it drops the old ones.
     let mut _watcher: Option<RecommendedWatcher> = None;
     let mut roots: Vec<PathBuf> = Vec::new();
+    let mut audio_roots: Vec<PathBuf> = Vec::new();
     let mut dirty: BTreeSet<PathBuf> = BTreeSet::new();
     let mut first: Option<Instant> = None;
     let mut last = Instant::now();
     loop {
         match rx.recv_timeout(Duration::from_secs(1)) {
-            Ok(Msg::Roots(next)) => {
+            Ok(Msg::Roots(next, next_audio)) => {
                 _watcher = None; // drop the old watches first
                 dirty.clear();
                 first = None;
-                roots = next;
-                if !roots.is_empty() {
-                    _watcher = watch(&roots, events.clone());
+                (roots, audio_roots) = (next, next_audio);
+                if !roots.is_empty() || !audio_roots.is_empty() {
+                    _watcher = watch(&[roots.as_slice(), audio_roots.as_slice()].concat(), events.clone());
                 }
             }
             Ok(Msg::Changed(paths)) => {
-                let paths: Vec<PathBuf> = paths.into_iter().filter(|p| relevant(p)).collect();
+                let paths: Vec<PathBuf> = paths.into_iter().filter(|p| relevant(p) || (is_audio(p) && under(p, &audio_roots).is_some())).collect();
                 if !paths.is_empty() {
                     dirty.extend(paths);
                     first.get_or_insert_with(Instant::now);
@@ -84,14 +87,18 @@ fn run(lib: Arc<Library>, rx: mpsc::Receiver<Msg>, events: Sender<Msg>, notify: 
         if (last.elapsed() < QUIET && since.elapsed() < MAX_WAIT) || lib.is_scanning() {
             continue;
         }
-        let dirs = folders_to_scan(&dirty, &roots);
-        if dirs.is_empty() {
+        let books = dirty.iter().filter(|p| !is_audio(p)).cloned().collect();
+        let dirs = folders_to_scan(&books, &roots);
+        // A chapter only makes sense with the rest of its book, so audiobook
+        // folders are scanned whole (there are few files to look at).
+        let audio: BTreeSet<PathBuf> = dirty.iter().filter_map(|p| under(p, &audio_roots)).cloned().collect();
+        if dirs.is_empty() && audio.is_empty() {
             dirty.clear();
             first = None;
             continue;
         }
-        tracing::info!("watched folders changed, scanning {} folder(s)", dirs.len());
-        let opts = ScanOptions { roots: dirs, light: true, ..Default::default() };
+        tracing::info!("watched folders changed, scanning {} folder(s)", dirs.len() + audio.len());
+        let opts = ScanOptions { roots: dirs, audio_roots: audio.into_iter().collect(), light: true, ..Default::default() };
         match lib.scan(&opts, &|_| {}) {
             Ok(report) => {
                 dirty.clear();
@@ -134,6 +141,11 @@ fn watch(roots: &[PathBuf], events: Sender<Msg>) -> Option<RecommendedWatcher> {
 /// `.!qB`…) are not books, so they are skipped.
 fn relevant(path: &Path) -> bool {
     Format::from_path(path).is_some() || path.extension().is_none() || path.is_dir()
+}
+
+/// The folder this path is in, unless it is hidden there.
+fn under<'a>(path: &Path, roots: &'a [PathBuf]) -> Option<&'a PathBuf> {
+    roots.iter().find(|r| path.starts_with(r) && !hidden_below(path, r))
 }
 
 /// Whether the path is inside a hidden file or folder below `root` (the
@@ -222,12 +234,23 @@ mod tests {
         let w = FolderWatcher::start(lib.clone(), move |r| {
             let _ = tx.send(r);
         });
-        w.set_roots(vec![books.canonicalize().unwrap()]);
+        let audio = tmp.path().join("audio");
+        std::fs::create_dir_all(&audio).unwrap();
+        w.set_roots((vec![books.canonicalize().unwrap()], vec![audio.canonicalize().unwrap()]));
         std::thread::sleep(Duration::from_millis(500));
         std::fs::create_dir_all(books.join("Frank_Caudett")).unwrap();
         std::fs::write(books.join("Frank_Caudett/Contra_Andromeda.epub"), vec![0u8; 1024]).unwrap();
         let report = rx.recv_timeout(Duration::from_secs(20)).expect("a scan after the change");
         assert_eq!(report.added, 1);
         assert_eq!(lib.stats().unwrap().books, 1);
+
+        // Two chapters, one audiobook; music among the books is not one.
+        std::fs::write(books.join("song.mp3"), [0u8; 64]).unwrap();
+        std::fs::create_dir_all(audio.join("Tales")).unwrap();
+        for n in ["1.mp3", "2.mp3"] {
+            std::fs::write(audio.join("Tales").join(n), [0u8; 64]).unwrap();
+        }
+        let report = rx.recv_timeout(Duration::from_secs(20)).expect("a scan after the change");
+        assert_eq!((report.found, report.added), (1, 1));
     }
 }

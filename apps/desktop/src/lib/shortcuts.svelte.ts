@@ -75,6 +75,17 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: k('Esc'), label: 'Close a panel, then the book' },
     ],
   },
+  {
+    title: 'Listening',
+    items: [
+      { keys: k('Space'), label: 'Play or pause' },
+      { keys: k('←', '→'), label: 'Back 15 or forward 30 seconds' },
+      { keys: k('[', ']'), label: 'Previous or next chapter' },
+      { keys: k('-', '+'), label: 'Slower or faster' },
+      { keys: k('B'), label: 'Bookmark this moment' },
+      { keys: k('Esc'), label: 'Back to the library (the book keeps playing)' },
+    ],
+  },
 ]
 
 /** True while typing in a field: single-key shortcuts must not fire. */

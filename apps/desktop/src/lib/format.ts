@@ -9,10 +9,14 @@ export const FORMAT_LABEL: Record<Format, string> = {
   azw3: 'AZW3',
   cbz: 'CBZ',
   cbr: 'CBR',
+  audio: 'Audiobook',
 }
 
 /** Formats the built-in reader can open in this version. */
-export const READABLE: ReadonlySet<Format> = new Set(['epub', 'mobi', 'azw3', 'pdf', 'cbz', 'cbr'])
+export const READABLE: ReadonlySet<Format> = new Set(['epub', 'mobi', 'azw3', 'pdf', 'cbz', 'cbr', 'audio'])
+
+/** Audiobooks are listened to, the rest is read. */
+export const isAudio = (f: Format) => f === 'audio'
 
 /** Comics open in the comic reader, the rest in the text reader. */
 export const isComic = (f: Format) => f === 'cbz' || f === 'cbr'

@@ -19,7 +19,7 @@
   let { base, value, onchange }: Props = $props()
 
   type Status = 'any' | 'reading' | 'finished' | 'favorites'
-  const FORMATS: Format[] = ['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr']
+  const FORMATS: Format[] = ['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'audio']
 
   let open = $state(false)
   let root: HTMLDivElement

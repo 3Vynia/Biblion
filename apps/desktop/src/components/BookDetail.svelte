@@ -14,6 +14,7 @@
     formatMinutesShort,
     formatPublished,
     identifierLabel,
+    isAudio,
     languageName,
     plainText,
     plural,
@@ -41,7 +42,7 @@
   let statsState = $state<'idle' | 'loading' | 'done' | 'unavailable'>('idle')
   let copiedId = $state<string | null>(null)
 
-  const ANALYZABLE = new Set(['epub', 'cbz', 'cbr'])
+  const ANALYZABLE = new Set(['epub', 'cbz', 'cbr', 'audio'])
 
   async function analyze(b: Book) {
     stats = null
@@ -75,6 +76,7 @@
       items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: 'to read' })
       items.push({ icon: 'text', value: formatCount(stats.words), label: plural(stats.words, 'word') })
     }
+    if (isAudio(book.format)) items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: 'to hear' })
     if (stats.chapters > 0) items.push({ icon: 'reading', value: formatCount(stats.chapters), label: plural(stats.chapters, 'chapter') })
     if (stats.images > 0)
       items.push({ icon: 'image', value: formatCount(stats.images), label: comic ? plural(stats.images, 'page') : plural(stats.images, 'image') })
@@ -245,7 +247,11 @@
     <div class="actions">
       <button class="primary read" disabled={!canRead} onclick={() => book && onread(book)}>
         <Icon name="play" size={14} filled />
-        {started ? 'Continue reading' : book.progress?.finished ? 'Read again' : 'Read'}
+        {#if isAudio(book.format)}
+          {started ? 'Continue listening' : book.progress?.finished ? 'Listen again' : 'Listen'}
+        {:else}
+          {started ? 'Continue reading' : book.progress?.finished ? 'Read again' : 'Read'}
+        {/if}
       </button>
       <button
         class="icon-btn heart"
@@ -321,7 +327,7 @@
     <dl>
       <dt>Format</dt>
       <dd>{FORMAT_LABEL[book.format]} · {formatBytes(book.size)}</dd>
-      {#if m.format_version}<dt>Edition</dt><dd>{m.format_version}</dd>{/if}
+      {#if m.format_version}<dt>{isAudio(book.format) ? 'Audio' : 'Edition'}</dt><dd>{m.format_version}</dd>{/if}
       {#if m.publisher}<dt>Publisher</dt><dd>{m.publisher}</dd>{/if}
       {#if m.published}<dt>Published</dt><dd>{formatPublished(m.published)}</dd>{/if}
       {#if m.language}<dt>Language</dt><dd>{languageName(m.language)}</dd>{/if}

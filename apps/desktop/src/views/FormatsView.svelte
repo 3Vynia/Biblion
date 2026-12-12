@@ -1,6 +1,6 @@
 <script lang="ts">
   import CollectionTile from '../components/CollectionTile.svelte'
-  import { FORMAT_LABEL } from '../lib/format'
+  import { FORMAT_LABEL, isAudio } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import { formatRoute, nav } from '../lib/nav.svelte'
@@ -13,6 +13,7 @@
     azw3: '#c2410c',
     cbz: '#1d4ed8',
     cbr: '#be185d',
+    audio: '#a16207',
   }
 
   const formats = $derived([...(library.stats?.by_format ?? [])].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]))
@@ -28,7 +29,7 @@
       <div in:rise={{ delay: 40 + i * 50 }}>
         <CollectionTile
           name={FORMAT_LABEL[format]}
-          icon="file"
+          icon={isAudio(format) ? 'headphones' : 'file'}
           count={n}
           query={{ format, sort: 'added_desc' }}
           tint={TINT[format]}

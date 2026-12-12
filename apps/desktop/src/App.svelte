@@ -6,7 +6,9 @@
   import Icon from './components/Icon.svelte'
   // The readers (and pdf.js) load when a book opens, not at startup.
   const loadReader = (format: Format) =>
-    isComic(format)
+    isAudio(format)
+      ? import('./reader/AudioPlayer.svelte')
+      : isComic(format)
       ? import('./reader/ComicReader.svelte')
       : format === 'pdf'
         ? import('./reader/PdfReader.svelte')
@@ -22,11 +24,12 @@
   import SettingsView from './views/SettingsView.svelte'
   import SubjectsView from './views/SubjectsView.svelte'
   import NotesView from './views/NotesView.svelte'
+  import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
   import { api, errorMessage } from './lib/api'
-  import { READABLE, formatCount, isComic } from './lib/format'
+  import { READABLE, formatCount, isAudio, isComic } from './lib/format'
   import { library } from './lib/library.svelte'
   import { rise } from './lib/motion'
   import { allBooks, favorites, nav, readingNow, routeKey, type Route } from './lib/nav.svelte'
@@ -130,7 +133,8 @@
       await ui.load()
       roots = await api.getRoots()
       await library.refresh()
-      if (roots.length === 0) showScan = true
+      const folders = roots.length + (await api.getAudioRoots()).length
+      if (folders === 0) showScan = true
       else if (ui.value.scanOnStartup && !(await api.isScanning())) scan.start() // cheap incremental rescan
       else setTimeout(() => pdfCovers.run(), 3000)
     } catch (e) {
@@ -303,17 +307,18 @@
         {/key}
       {/if}
     </main>
+    <MiniPlayer onopen={(b) => ((readingAt = undefined), (reading = b))} />
   </div>
 
   {#if showDetail && selectedId !== null && !detailFloats}
-    <BookDetail id={selectedId} onread={(b) => (reading = b)} onclose={() => (selectedId = null)} />
+    <BookDetail id={selectedId} onread={(b) => ((readingAt = undefined), (reading = b))} onclose={() => (selectedId = null)} />
   {/if}
 </div>
 
 {#if showDetail && selectedId !== null && detailFloats}
   <div class="scrim" role="presentation" onclick={() => (selectedId = null)}></div>
   <div class="drawer">
-    <BookDetail id={selectedId} onread={(b) => (reading = b)} onclose={() => (selectedId = null)} />
+    <BookDetail id={selectedId} onread={(b) => ((readingAt = undefined), (reading = b))} onclose={() => (selectedId = null)} />
   </div>
 {/if}
 

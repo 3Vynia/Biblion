@@ -43,7 +43,7 @@
       title: 'General',
       sections: [
         { id: 'appearance', label: 'Appearance', icon: 'sparkle', keywords: 'theme dark light system accent colour color cover size titles captions animations motion sidebar compact' },
-        { id: 'library', label: 'Library', icon: 'folder', keywords: 'folders scan rescan watch startup new books health duplicates' },
+        { id: 'library', label: 'Library', icon: 'folder', keywords: 'folders audiobooks audio listen mp3 m4b scan rescan watch startup new books health duplicates' },
       ],
     },
     {
@@ -75,6 +75,8 @@
   let current = $state('appearance')
   let query = $state('')
   let folderError = $state<string | null>(null)
+  let audioRoots = $state<string[]>([])
+  let audioError = $state<string | null>(null)
   let dataDir = $state('')
   let copied = $state(false)
   let licences = $state(false)
@@ -200,6 +202,7 @@
     api.getWatchFolders().then((v) => (watchFolders = v)).catch(() => {})
     api.getAutoBackup().then((v) => (autoBackup = v)).catch(() => {})
     api.listAutoBackups().then((v) => (autoBackups = v)).catch(() => {})
+    api.getAudioRoots().then((v) => (audioRoots = v)).catch(() => {})
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     api.listDictionaries().then((d) => (dictionaries = d)).catch(() => {})
     onlineMetadata.load()
@@ -271,6 +274,34 @@
       onrootschange(await api.removeRoot(path))
     } catch (e) {
       folderError = errorMessage(e)
+    }
+  }
+
+  async function addAudioFolder() {
+    audioError = null
+    const picked = await open({ directory: true, multiple: false, title: 'Choose a folder with audiobooks' })
+    if (typeof picked !== 'string') return
+    try {
+      audioRoots = await api.addAudioRoot(picked)
+      scan.start()
+    } catch (e) {
+      audioError = errorMessage(e)
+    }
+  }
+
+  async function removeAudioFolder(path: string) {
+    audioError = null
+    const ok = await confirm({
+      title: 'Stop using this folder?',
+      message: `Biblion stops looking for audiobooks in ${path}. The files themselves are not touched, and you can add the folder again later.`,
+      confirmLabel: 'Remove folder',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      audioRoots = await api.removeAudioRoot(path)
+    } catch (e) {
+      audioError = errorMessage(e)
     }
   }
 
@@ -463,8 +494,8 @@
           {#if scan.running}
             <button onclick={() => scan.cancel()}>Cancel scan</button>
           {:else}
-            <button disabled={roots.length === 0} onclick={() => scan.start(true)} title="Read every file again">Full rescan</button>
-            <button class="primary" disabled={roots.length === 0} onclick={() => scan.start()}>Scan now</button>
+            <button disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start(true)} title="Read every file again">Full rescan</button>
+            <button class="primary" disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start()}>Scan now</button>
           {/if}
         </div>
         {#if scan.running}
@@ -475,6 +506,27 @@
               : `Reading ${formatCount(scan.done)} of ${formatCount(scan.total)}…`}
           </p>
         {/if}
+      </div>
+
+      <h3>Audiobooks</h3>
+      <div class="card">
+        <p class="hint">
+          Choose where your audiobooks are. An M4B file is a book, and so is a folder of MP3 or other audio files, one per chapter. Audio outside these folders is left
+          alone, so your music never mixes with your books.
+        </p>
+        {#each audioRoots as root (root)}
+          <div class="folder" in:rise={{ y: 4, duration: 200 }}>
+            <Icon name="headphones" size={17} />
+            <span class="path" title={root}>{root}</span>
+            <button class="ghost" disabled={scan.running} onclick={() => removeAudioFolder(root)}>Remove</button>
+          </div>
+        {:else}
+          <p class="muted">No audiobook folders yet.</p>
+        {/each}
+        {#if audioError}<p class="error">{audioError}</p>{/if}
+        <div class="buttons">
+          <button onclick={addAudioFolder} disabled={scan.running}><Icon name="plus" size={15} /> Add audiobook folder…</button>
+        </div>
       </div>
 
       <h3>Keeping up to date</h3>

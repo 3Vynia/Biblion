@@ -65,6 +65,8 @@ pub fn mime_type(format: Format) -> &'static str {
         Format::Azw3 => "application/vnd.amazon.ebook",
         Format::Cbz => "application/vnd.comicbook+zip",
         Format::Cbr => "application/vnd.comicbook-rar",
+        // Played through `media.rs`, file by file.
+        Format::Audio => "application/octet-stream",
     }
 }
 

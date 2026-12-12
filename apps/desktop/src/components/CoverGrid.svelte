@@ -173,7 +173,7 @@
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>
               {/if}
-              <span class="badge">{book.format.toUpperCase()}</span>
+              <span class="badge">{book.format === 'audio' ? 'AUDIOBOOK' : book.format.toUpperCase()}</span>
             </div>
             {#if captions}
               <div class="caption">

@@ -13,6 +13,9 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     /// Library folders, canonicalised and never nested inside each other.
     pub roots: Vec<PathBuf>,
+    /// Folders with audiobooks, kept like `roots` but apart from them: audio
+    /// is only taken for a book in these.
+    pub audio_roots: Vec<PathBuf>,
     /// Reader preferences (theme, font…). Owned and validated by the UI;
     /// stored as-is so new options don't need a backend change.
     pub reader: Option<serde_json::Value>,
@@ -35,9 +38,9 @@ impl Settings {
         self.watch_folders.unwrap_or(true)
     }
 
-    /// The folders the watcher should follow.
-    pub fn watched_roots(&self) -> Vec<PathBuf> {
-        if self.watching() { self.roots.clone() } else { Vec::new() }
+    /// The folders the watcher should follow: books, audiobooks.
+    pub fn watched_roots(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        if self.watching() { (self.roots.clone(), self.audio_roots.clone()) } else { Default::default() }
     }
 }
 
@@ -67,26 +70,42 @@ impl Settings {
     /// folder contains existing roots, they are replaced by it, so no file is
     /// ever walked twice.
     pub fn add_root(&mut self, path: &Path) -> Result<PathBuf, String> {
-        let path = path
-            .canonicalize()
-            .map_err(|e| format!("Cannot open folder {}: {e}", path.display()))?;
-        if !path.is_dir() {
-            return Err(format!("{} is not a folder", path.display()));
-        }
-        if let Some(parent) = self.roots.iter().find(|r| path.starts_with(r)) {
-            return Err(format!("{} is already part of the library ({})", path.display(), parent.display()));
-        }
-        self.roots.retain(|r| !r.starts_with(&path));
-        self.roots.push(path.clone());
-        self.roots.sort();
-        Ok(path)
+        add_folder(&mut self.roots, path)
     }
 
     pub fn remove_root(&mut self, path: &Path) -> bool {
-        let before = self.roots.len();
-        self.roots.retain(|r| r != path);
-        self.roots.len() != before
+        remove_folder(&mut self.roots, path)
     }
+
+    pub fn add_audio_root(&mut self, path: &Path) -> Result<PathBuf, String> {
+        add_folder(&mut self.audio_roots, path)
+    }
+
+    pub fn remove_audio_root(&mut self, path: &Path) -> bool {
+        remove_folder(&mut self.audio_roots, path)
+    }
+}
+
+fn add_folder(folders: &mut Vec<PathBuf>, path: &Path) -> Result<PathBuf, String> {
+    let path = path
+        .canonicalize()
+        .map_err(|e| format!("Cannot open folder {}: {e}", path.display()))?;
+    if !path.is_dir() {
+        return Err(format!("{} is not a folder", path.display()));
+    }
+    if let Some(parent) = folders.iter().find(|r| path.starts_with(r)) {
+        return Err(format!("{} is already part of the library ({})", path.display(), parent.display()));
+    }
+    folders.retain(|r| !r.starts_with(&path));
+    folders.push(path.clone());
+    folders.sort();
+    Ok(path)
+}
+
+fn remove_folder(folders: &mut Vec<PathBuf>, path: &Path) -> bool {
+    let before = folders.len();
+    folders.retain(|r| r != path);
+    folders.len() != before
 }
 
 #[cfg(test)]
@@ -115,6 +134,12 @@ mod tests {
         assert!(s.add_root(&tmp.path().join("f.epub")).is_err());
         assert!(s.add_root(&tmp.path().join("nope")).is_err());
 
+        // Audiobook folders are a list of their own: one may be inside a root.
+        let audio = s.add_audio_root(&a_sub).unwrap();
+        assert!(s.add_audio_root(&a_sub).is_err());
+        assert_eq!((s.roots.len(), s.audio_roots.len()), (2, 1));
+        assert!(s.remove_audio_root(&audio) && s.audio_roots.is_empty());
+
         assert!(s.remove_root(&b.canonicalize().unwrap()));
         assert!(!s.remove_root(&b));
         assert_eq!(s.roots.len(), 1);
@@ -126,7 +151,7 @@ mod tests {
         let path = tmp.path().join("settings.json");
         assert_eq!(Settings::load(&path), Settings::default());
 
-        let s = Settings { roots: vec![PathBuf::from("/books")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), ambience: Some(serde_json::json!({ "master": 0.5 })) };
+        let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), ambience: Some(serde_json::json!({ "master": 0.5 })) };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
 

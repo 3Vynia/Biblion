@@ -2,7 +2,7 @@
 
 export type BookId = number
 
-export type Format = 'epub' | 'pdf' | 'cbz' | 'cbr' | 'mobi' | 'azw3'
+export type Format = 'epub' | 'pdf' | 'cbz' | 'cbr' | 'mobi' | 'azw3' | 'audio'
 
 export type SortBy = 'title' | 'author' | 'series' | 'added_desc' | 'recently_read' | 'relevance'
 
@@ -147,6 +147,14 @@ export interface CmdError {
 }
 
 export type AnnotationKind = 'highlight' | 'bookmark'
+
+/** An audiobook: chapters as stretches of its files, and the files' addresses. */
+export interface AudioBookInfo {
+  files: number
+  chapters: { title: string; file: number; start: number; seconds: number }[]
+  seconds: number
+  urls: string[]
+}
 
 export interface Annotation {
   id: number
