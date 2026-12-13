@@ -20,6 +20,7 @@ tauri-plugin-opener = "2"
 notify = "8"
 trash = "5"
 ureq = "3"
+sha2 = "0.10"
 walkdir.workspace = true
 roxmltree.workspace = true
 serde.workspace = true

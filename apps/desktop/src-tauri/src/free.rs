@@ -215,7 +215,7 @@ fn store(
 }
 
 /// Copies one answer to a file, checking it is not a web page in disguise.
-fn fetch(mut body: Body, path: &Path, magic: &[u8], source: &'static str, cancel: &AtomicBool, done: &mut u64, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
+pub fn fetch(mut body: Body, path: &Path, magic: &[u8], source: &'static str, cancel: &AtomicBool, done: &mut u64, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
     let mut out = fs::File::create(path)?;
     let mut buf = vec![0; 64 * 1024];
     let mut size = 0u64;
@@ -229,7 +229,7 @@ fn fetch(mut body: Body, path: &Path, magic: &[u8], source: &'static str, cancel
             Err(e) => return Err(NetError::Offline(source, e.to_string()).into()),
         };
         if size == 0 && (n == 0 || !buf[..n].starts_with(magic) || buf[0] == b'<') {
-            return Err(NetError::Invalid(source, "this is not the book".into()).into());
+            return Err(NetError::Invalid(source, "this is not the file".into()).into());
         }
         if n == 0 {
             break;

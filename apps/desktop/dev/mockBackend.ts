@@ -323,7 +323,23 @@ const annotations: Annotation[] = []
 let nextAnnotation = 1
 let clock = NOW
 
-let dictionaries = [{ id: 'en/test.ifo', name: 'Test English Dictionary', word_count: 2 }]
+let dictionaries: { id: string; name: string; word_count: number; about: string | null }[] = [
+  { id: 'en/test.ifo', name: 'Test English Dictionary', word_count: 2, about: 'Made by <b>Someone</b>.<br>Licence: CC BY-SA' },
+  { id: 'freedict-cat-spa-2025.11.23.stardict/cat-spa.ifo', name: 'Català-español', word_count: 27177, about: null },
+]
+let onlineDictionaries = false
+let dictionaryStop = false
+const DICTIONARY_OFFERS = (
+  [
+    ['eng-spa', 68800, 3163560, '2026.12.07', 'CC BY-SA'],
+    ['fra-spa', 55747, 1760752, '2026.12.07', 'CC BY-SA'],
+    ['cat-spa', 27585, 904752, '2026.12.07', 'CC BY-SA'],
+    ['spa-eng', 4502, 94784, '0.3.1', 'GNU GPL'],
+    ['deu-eng', 517534, 36436044, '1.9-fd1', 'GNU GPL'],
+    ['fra-eng', 8505, 130000, '0.4.1', 'GNU GPL'],
+    ['jpn-eng', 173747, 6113204, '0.1', 'CC BY-SA'],
+  ] as const
+).map(([id, words, size, edition, licence]) => ({ id, from: id.slice(0, 3), to: id.slice(4), words, size, edition, licence }))
 const DEFINITIONS: Record<string, string> = {
   logbook:
     '<div>/<font color="gray">x</font>/<br><div>noun</div></div>A book of records.<div>diario</div><ol><li>First sense.<ol><li><div>bitácora</div></li></ol></li><li><div>registro</div></li></ol>',
@@ -541,6 +557,19 @@ declare global {
   }
 }
 window.__calls = []
+
+async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], progress: { onmessage: (n: number) => void }) {
+  dictionaryStop = false
+  for (let i = 1; i <= 5; i++) {
+    await new Promise((r) => setTimeout(r, 150))
+    if (dictionaryStop) throw { code: 'cancelled', message: 'Cancelled' }
+    progress.onmessage((offer.size * i) / 5)
+  }
+  dictionaries = dictionaries
+    .filter((d) => !d.id.startsWith(`freedict-${offer.id}-`))
+    .concat({ id: `freedict-${offer.id}-${offer.edition}/${offer.id}.ifo`, name: `FreeDict ${offer.id}`, word_count: offer.words, about: null })
+  return dictionaries
+}
 
 export function handle(cmd: string, args: Record<string, unknown>): unknown {
   window.__calls.push({ cmd, args })
@@ -824,8 +853,23 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return body ? [{ dictionary: dictionaries[0].name, word, body, markup: body.startsWith('<') }] : []
     }
     case 'install_dictionary':
-      dictionaries = [...dictionaries, { id: 'new/new.ifo', name: 'Installed Dictionary', word_count: 1000 }]
+      dictionaries = [...dictionaries, { id: 'new/new.ifo', name: 'Installed Dictionary', word_count: 1000, about: null }]
       return dictionaries
+    case 'get_online_dictionaries':
+      return onlineDictionaries
+    case 'set_online_dictionaries':
+      onlineDictionaries = args.on as boolean
+      return null
+    case 'dictionary_offers':
+    case 'download_dictionary': {
+      if (!onlineDictionaries) throw { code: 'disabled', message: 'Downloading dictionaries is turned off in Settings' }
+      if (cmd === 'dictionary_offers') return DICTIONARY_OFFERS
+      const offer = DICTIONARY_OFFERS.find((o) => o.id === args.id)!
+      return downloadDictionary(offer, args.onProgress as { onmessage: (n: number) => void })
+    }
+    case 'cancel_dictionary':
+      dictionaryStop = true
+      return null
     case 'remove_dictionary':
       dictionaries = dictionaries.filter((d) => d.id !== args.id)
       return dictionaries

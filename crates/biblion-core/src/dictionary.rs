@@ -27,6 +27,8 @@ pub struct DictionaryInfo {
     pub id: String,
     pub name: String,
     pub word_count: u64,
+    /// What its authors say about it: credits and licence. May be markup.
+    pub about: Option<String>,
 }
 
 /// One definition found for a word.
@@ -116,7 +118,8 @@ impl Dictionary {
         };
 
         let word_count = index.len() as u64;
-        Ok(Self { info: DictionaryInfo { id, name, word_count }, index, data, types })
+        let about = field("description").filter(|s| !s.is_empty());
+        Ok(Self { info: DictionaryInfo { id, name, word_count, about }, index, data, types })
     }
 
     fn read(&self, offset: u64, size: u32) -> Result<Vec<u8>> {
@@ -393,11 +396,13 @@ pub fn open_all(dir: &Path) -> Vec<Dictionary> {
 }
 
 const DICT_FILES: [&str; 6] = [".ifo", ".idx", ".idx.gz", ".dict", ".dict.dz", ".syn"];
+const LICENCE_FILE: &str = "COPYING";
 const MAX_INSTALL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 fn is_dict_file(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    DICT_FILES.iter().any(|ext| lower.ends_with(ext)) || lower.ends_with(".dict.gz")
+    // The terms stay with the copy they came with.
+    DICT_FILES.iter().any(|ext| lower.ends_with(ext)) || lower.ends_with(".dict.gz") || name == LICENCE_FILE
 }
 
 /// Plain file name only, so archive entries can't write outside the folder.
@@ -503,6 +508,9 @@ pub fn remove(dir: &Path, id: &str) -> Result<()> {
         }
     }
     if let Some(parent) = ifo.parent().filter(|p| *p != dir) {
+        if open_all(parent).is_empty() {
+            let _ = fs::remove_file(parent.join(LICENCE_FILE));
+        }
         if fs::read_dir(parent).map(|mut d| d.next().is_none()).unwrap_or(false) {
             let _ = fs::remove_dir(parent);
         }
@@ -627,8 +635,10 @@ mod tests {
             zip.start_file(format!("nested/dir/{f}"), zip::write::SimpleFileOptions::default()).unwrap();
             zip.write_all(&fs::read(src.join(f)).unwrap()).unwrap();
         }
+        zip.start_file("nested/dir/COPYING", zip::write::SimpleFileOptions::default()).unwrap();
         zip.finish().unwrap();
-        install(&dicts, &zip_path).unwrap();
+        let with_terms = install(&dicts, &zip_path).unwrap();
+        assert!(with_terms.join("COPYING").exists());
         // From a .tar.gz.
         let tgz = tmp.path().join("pack.tar.gz");
         let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(File::create(&tgz).unwrap(), flate2::Compression::fast()));
@@ -663,8 +673,9 @@ mod tests {
         assert!(!dicts.join("empty").exists());
 
         // Removing deletes the files and the emptied folder; ids can't escape.
-        let id = all[0].info.id.clone();
+        let id = all.iter().find(|d| d.info.id.starts_with("bundle/")).unwrap().info.id.clone();
         remove(&dicts, &id).unwrap();
+        assert!(!with_terms.exists());
         assert_eq!(open_all(&dicts).len(), 3);
         assert!(remove(&dicts, "../src/es-en.ifo").is_err());
         assert!(src.join("es-en.ifo").exists());

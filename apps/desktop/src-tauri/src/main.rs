@@ -7,6 +7,7 @@ mod anilist;
 mod media;
 mod music;
 mod free;
+mod freedict;
 mod gutenberg;
 mod librivox;
 mod online;
@@ -102,6 +103,8 @@ fn main() {
                 online: Arc::new(online::Sources::default()),
                 free: Default::default(),
                 downloads: Default::default(),
+                freedict: Default::default(),
+                dictionary_download: Default::default(),
             });
             Ok(())
         })
@@ -169,6 +172,11 @@ fn main() {
             commands::define,
             commands::install_dictionary,
             commands::remove_dictionary,
+            commands::get_online_dictionaries,
+            commands::set_online_dictionaries,
+            commands::dictionary_offers,
+            commands::download_dictionary,
+            commands::cancel_dictionary,
             commands::add_annotation,
             commands::update_annotation,
             commands::delete_annotation,

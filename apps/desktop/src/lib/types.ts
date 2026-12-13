@@ -199,6 +199,20 @@ export interface DictionaryInfo {
   id: string
   name: string
   word_count: number
+  /** Credits and licence, as its authors wrote them. May be markup. */
+  about: string | null
+}
+
+/** A dictionary FreeDict offers (apps/desktop/src-tauri/src/freedict.rs). */
+export interface DictionaryOffer {
+  id: string
+  /** Three-letter language codes. */
+  from: string
+  to: string
+  words: number
+  size: number
+  edition: string
+  licence: string | null
 }
 
 export interface Definition {

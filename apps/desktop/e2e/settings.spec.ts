@@ -59,6 +59,9 @@ test('dictionaries are listed and removing one asks first; online lookups start 
   await expect(row).toBeVisible()
   await row.getByRole('button', { name: 'Remove' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dictionary' }).click()
+  await expect(row).toHaveCount(0)
+  await page.locator('.folder', { hasText: 'Català-español' }).getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dictionary' }).click()
   await expect(page.getByText('No offline dictionaries yet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Privacy & online' }).last().click()

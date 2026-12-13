@@ -177,6 +177,11 @@ apps/desktop/
   demand and shown by the comic reader. There is no text selection or search.
 - **CB7**: a 7z is one long run, so the comic being read is unpacked once and
   kept in memory (up to 400 MB).
+- **Dictionary downloads** (`src-tauri/src/freedict.rs`): off until turned on.
+  The list is FreeDict's own `freedict-database.json`, made for programs like
+  this one. Only StarDict files with a checksum and a known licence are offered;
+  each file must match its SHA-512 before it is installed, and its `COPYING`
+  stays with it. Biblion ships no dictionaries.
 - **Free books** (`src-tauri/src/{free,gutenberg,librivox}.rs`): Project
   Gutenberg through its OPDS feed, whose terms ask for a contact page in the
   user agent and no more requests than a person would make (one page per

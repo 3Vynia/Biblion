@@ -42,7 +42,8 @@ are reading or have finished, and search everything at once.
   choice of font, size, spacing and margins, and one or two pages.
 - **Highlights, notes and bookmarks**, all gathered in a Notes screen and
   exportable to Markdown.
-- **A dictionary**: offline StarDict dictionaries, and Wiktionary if you allow it.
+- **A dictionary**: offline StarDict dictionaries, downloaded from FreeDict with
+  one click or added from a file, and Wiktionary if you allow it.
 - **Text documents** too: FB2, TXT, DOCX, ODT and RTF open as books, with their
   chapters, notes and pictures, and everything above works in them.
 - **PDF** with zoom, contents, search and a night mode.
@@ -112,7 +113,8 @@ things can reach the internet, and all stay off until you turn them on in
   author and ISBN you search for are sent),
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask, and
-- searching and downloading LibriVox audiobooks, kept at archive.org.
+- searching and downloading LibriVox audiobooks, kept at archive.org;
+- listing and downloading dictionaries from FreeDict.
 
 Biblion is not affiliated with any of these services.
 

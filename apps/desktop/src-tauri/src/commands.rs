@@ -27,6 +27,7 @@ use tauri::State;
 use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
+use crate::freedict;
 use crate::music::{self, MusicLibrary};
 use crate::online::{Details, NetError, SourceResults, Sources};
 use crate::watcher::FolderWatcher;
@@ -49,6 +50,9 @@ pub struct AppState {
     pub free: Arc<FreeSources>,
     /// Downloads under way, to stop them.
     pub downloads: Arc<Mutex<HashMap<(Source, String), Arc<AtomicBool>>>>,
+    pub freedict: Arc<freedict::Client>,
+    /// The dictionary being downloaded, one at a time, to stop it.
+    pub dictionary_download: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -938,6 +942,90 @@ pub async fn install_dictionary(state: State<'_, AppState>, path: PathBuf) -> Cm
 pub async fn remove_dictionary(state: State<'_, AppState>, id: String) -> CmdResult<Vec<DictionaryInfo>> {
     let lib = state.lib.clone();
     blocking(move || lib.remove_dictionary(&id)).await
+}
+
+#[tauri::command]
+pub fn get_online_dictionaries(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_dictionaries.unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn set_online_dictionaries(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_dictionaries = Some(on);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Runs a request on the blocking pool, only when the user allowed it.
+async fn freedict<T, F>(state: &AppState, f: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&freedict::Client) -> Result<T, CmdError> + Send + 'static,
+{
+    if !state.settings.lock().unwrap().online_dictionaries.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Downloading dictionaries is turned off in Settings"));
+    }
+    let client = state.freedict.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&client))
+        .await
+        .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+#[tauri::command]
+pub async fn dictionary_offers(state: State<'_, AppState>) -> CmdResult<Vec<freedict::Offer>> {
+    freedict(&state, |c| Ok(c.offers()?)).await
+}
+
+/// Downloads and installs a dictionary. An older edition of the same one is
+/// removed once the new one is in place.
+#[tauri::command]
+pub async fn download_dictionary(state: State<'_, AppState>, id: String, on_progress: Channel<u64>) -> CmdResult<Vec<DictionaryInfo>> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = state.dictionary_download.lock().unwrap();
+        if running.is_some() {
+            return Err(CmdError::new("busy", "Another dictionary is being downloaded"));
+        }
+        *running = Some(cancel.clone());
+    }
+    let lib = state.lib.clone();
+    let result = freedict(&state, move |c| {
+        // Next to the dictionaries: same disk, and cleaned up every time.
+        let dir = lib.dictionaries_dir().join(".download");
+        let run = || {
+            std::fs::create_dir_all(&dir).map_err(FreeError::from)?;
+            let last = Mutex::new(Instant::now());
+            let file = c.download(&id, &dir, &cancel, &|done| {
+                let mut last = last.lock().unwrap();
+                if last.elapsed() >= EVENT_INTERVAL {
+                    *last = Instant::now();
+                    let _ = on_progress.send(done);
+                }
+            })?;
+            let prefix = freedict::folder_prefix(&id);
+            let older: Vec<_> = lib.list_dictionaries().into_iter().filter(|d| d.id.starts_with(&prefix)).collect();
+            let mut installed = lib.install_dictionary(&file)?;
+            for d in older {
+                installed = lib.remove_dictionary(&d.id)?;
+            }
+            Ok(installed)
+        };
+        let result = run();
+        let _ = std::fs::remove_dir_all(&dir);
+        result
+    })
+    .await;
+    *state.dictionary_download.lock().unwrap() = None;
+    result
+}
+
+#[tauri::command]
+pub fn cancel_dictionary(state: State<'_, AppState>) {
+    if let Some(cancel) = &*state.dictionary_download.lock().unwrap() {
+        cancel.store(true, Ordering::Relaxed);
+    }
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────

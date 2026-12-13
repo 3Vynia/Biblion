@@ -17,6 +17,7 @@ import type {
   CmdError,
   Definition,
   DictionaryInfo,
+  DictionaryOffer,
   Format,
   FreeBook,
   FreeDetails,
@@ -126,6 +127,15 @@ export const api = {
   listDictionaries: () => invoke<DictionaryInfo[]>('list_dictionaries'),
   define: (word: string) => invoke<Definition[]>('define', { word }),
   installDictionary: (path: string) => invoke<DictionaryInfo[]>('install_dictionary', { path }),
+  getOnlineDictionaries: () => invoke<boolean>('get_online_dictionaries'),
+  setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
+  dictionaryOffers: () => invoke<DictionaryOffer[]>('dictionary_offers'),
+  downloadDictionary(id: string, onProgress: (done: number) => void): Promise<DictionaryInfo[]> {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<DictionaryInfo[]>('download_dictionary', { id, onProgress: channel })
+  },
+  cancelDictionary: () => invoke<void>('cancel_dictionary'),
   removeDictionary: (id: string) => invoke<DictionaryInfo[]>('remove_dictionary', { id }),
 
   analyzeBook: (id: BookId) => invoke<BookStats>('analyze_book', { id }),
@@ -193,6 +203,8 @@ const BACKEND = [
   msg('{site} asks to slow down. Try again in a minute.'),
   msg('{site} answered with an error ({code})'),
   msg('{site} sent something unexpected: {reason}'),
+  msg('Another dictionary is being downloaded'),
+  msg('Downloading dictionaries is turned off in Settings'),
   msg('This file is too big to be a Biblion backup.'),
   msg('This is not a Biblion backup.'),
   msg('This backup comes from a newer Biblion. Update the app to restore it.'),

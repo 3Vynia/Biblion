@@ -11,6 +11,9 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import { confirm } from '../lib/dialog.svelte'
+  import { dictionaries } from '../lib/dictionaries.svelte'
+  import { markupToText } from '../lib/dictionary'
+  import DictionaryStore from '../components/DictionaryStore.svelte'
   import type { AutoBackup, DictionaryInfo } from '../lib/types'
   import { backUpNow, describe, exportNotes, pickBackupFile, restoreFrom } from '../lib/backup'
   import { sceneName } from '../lib/ambience/settings'
@@ -62,7 +65,7 @@
       title: msg('While you read'),
       sections: [
         { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction audiobooks speed yearly goal') },
-        { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup') },
+        { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup download languages') },
         { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
       ],
     },
@@ -92,9 +95,10 @@
   let dataDir = $state('')
   let copied = $state(false)
   let licences = $state(false)
-  let dictionaries = $state<DictionaryInfo[]>([])
   let dictError = $state<string | null>(null)
   let installing = $state(false)
+  /** The dictionary whose credits are open. */
+  let credits = $state<string | null>(null)
 
   const terms = $derived(query.trim().toLowerCase().split(/\s+/).filter(Boolean))
   const matches = (s: Section) => terms.every((t) => `${tr(s.label)} ${tr(s.keywords)} ${s.label} ${s.keywords}`.toLowerCase().includes(t))
@@ -125,7 +129,7 @@
     if (typeof picked !== 'string') return
     installing = true
     try {
-      dictionaries = await api.installDictionary(picked)
+      dictionaries.installed = await api.installDictionary(picked)
     } catch (e) {
       dictError = errorMessage(e)
     } finally {
@@ -142,7 +146,7 @@
     })
     if (!ok) return
     try {
-      dictionaries = await api.removeDictionary(d.id)
+      dictionaries.installed = await api.removeDictionary(d.id)
     } catch (e) {
       dictError = errorMessage(e)
     }
@@ -238,7 +242,7 @@
     api.listAutoBackups().then((v) => (autoBackups = v)).catch(() => {})
     api.getAudioRoots().then((v) => (audioRoots = v)).catch(() => {})
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
-    api.listDictionaries().then((d) => (dictionaries = d)).catch(() => {})
+    dictionaries.load()
     onlineMetadata.load()
     free.load()
   })
@@ -362,14 +366,14 @@
       .filter(Boolean)
       .join(' · '),
     reading: `${tr(THEMES[r.theme].label)} · ${tr('{font} font', { font: tr(FONTS[r.font].label) })} · ${tr('{percent}% text', { percent: r.fontSize })}`,
-    dictionaries: `${tr('{n} offline', { n: dictionaries.length })} · ${ui.value.onlineWords ? tr('online lookups on') : tr('online lookups off')}`,
+    dictionaries: `${tr('{n} offline', { n: dictionaries.installed.length })} · ${ui.value.onlineWords ? tr('online lookups on') : tr('online lookups off')}`,
     ambience: ambience.playing ? tr('Playing · {name}', { name: ambience.active ? sceneName(ambience.active) : tr('your mix') }) : tr('Not playing'),
     backup: autoBackup
       ? autoBackups[0]
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(dictionaries.enabled ? ['FreeDict'] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: 'Biblion 0.1.1',
   })
@@ -407,13 +411,12 @@
   <div class="scroller" bind:this={scroller}>
     {#snippet head(id: string, title: string)}
       {@const icon = SECTIONS.find((s) => s.id === id)!.icon}
-      <header style:--cloth={ACCENTS[ui.value.accent].light}>
-        <span class="stamp" aria-hidden="true"><Icon name={icon} size={24} /></span>
+      <header>
+        <span class="stamp" aria-hidden="true"><Icon name={icon} size={22} /></span>
         <div class="titles">
           <h2>{title}</h2>
           <p class="summary">{summary[id]}</p>
         </div>
-        <span class="emboss" aria-hidden="true"><Icon name={icon} size={150} strokeWidth={1} /></span>
       </header>
     {/snippet}
 
@@ -678,18 +681,20 @@
     <!-- Dictionaries -->
     <section id="dictionaries" hidden={!visible('dictionaries')}>
       {@render head('dictionaries', tr('Dictionaries'))}
-      <p class="hint">
-        {tr('Select a word while reading and choose')} <em>{tr('Define')}</em>{tr('. Offline dictionaries in StarDict format are searched first; free ones for many languages are available from')}
-        <button class="text-link" onclick={() => openUrl('https://freedict.org/downloads/')}>FreeDict</button>.
-      </p>
+      <p class="hint">{tr('While reading, select a word and choose “Define”. Your dictionaries are asked first, and they work offline.')}</p>
+      <h3>{tr('Your dictionaries')}</h3>
       <div class="card">
-        {#each dictionaries as d (d.id)}
+        {#each dictionaries.installed as d (d.id)}
           <div class="folder" in:rise={{ y: 4, duration: 200 }}>
             <span class="chip"><Icon name="define" size={16} /></span>
             <span class="dict-name">{d.name}</span>
             <span class="muted dict-count">{trn(d.word_count, '{n} word', '{n} words')}</span>
+            {#if d.about}
+              <button class="ghost" aria-expanded={credits === d.id} onclick={() => (credits = credits === d.id ? null : d.id)}>{tr('Credits')}</button>
+            {/if}
             <button class="ghost" onclick={() => removeDictionary(d)}>{tr('Remove')}</button>
           </div>
+          {#if credits === d.id && d.about}<p class="credits">{markupToText(d.about)}</p>{/if}
         {:else}
           <p class="muted">{tr('No offline dictionaries yet.')}</p>
         {/each}
@@ -702,6 +707,10 @@
           <span class="hint inline">.ifo, .zip, .tar.gz, .tar.xz</span>
         </div>
       </div>
+
+      <h3>{tr('Download dictionaries')}</h3>
+      <div class="card"><DictionaryStore /></div>
+
       <h3>{tr('When a word is not found')}</h3>
       <div class="card">
         <SettingRow label={tr('Online lookups')} description={ui.value.onlineWords ? tr('On: Wiktionary is asked.') : tr('Off: nothing is asked online.')}>
@@ -798,6 +807,12 @@
           description={tr('When no offline dictionary knows a word, ask Wiktionary. Only the word is sent.')}
           checked={ui.value.onlineWords}
           onchange={(v) => ui.update({ onlineWords: v })}
+        />
+        <Switch
+          label={tr('Download dictionaries from FreeDict')}
+          description={tr('Shows the free dictionaries of freedict.org and installs the ones you choose. Only the name of the dictionary is asked for.')}
+          checked={dictionaries.enabled}
+          onchange={(v) => dictionaries.set(v).catch(() => {})}
         />
       </div>
 
@@ -1002,67 +1017,32 @@
     }
   }
 
-  /* Each panel opens like a cloth-bound cover: woven texture, a gilt fillet
-     and its sign stamped on it, in the colour the user chose. */
   header {
-    --gilt: #f0d9a4;
-    position: relative;
     display: flex;
     align-items: center;
-    gap: 18px;
-    min-height: 112px;
-    margin-bottom: 20px;
-    padding: 24px 30px 24px 40px;
-    overflow: hidden;
-    border-radius: 5px 14px 14px 5px;
-    color: #fdf6e6;
-    background:
-      linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.1) 12px, rgb(0 0 0 / 0.22) 16px, transparent 26px),
-      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px),
-      color-mix(in srgb, var(--cloth) 62%, #22140c);
-    box-shadow: var(--shadow);
-  }
-
-  header::after {
-    content: '';
-    position: absolute;
-    inset: 9px 9px 9px 25px;
-    border: 1px solid color-mix(in srgb, var(--gilt) 50%, transparent);
-    border-radius: 3px 8px 8px 3px;
-    pointer-events: none;
+    gap: 14px;
+    margin-bottom: 18px;
   }
 
   .stamp {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    border: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent);
-    border-radius: 50%;
-    color: var(--gilt);
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 
   .titles {
-    position: relative;
-    z-index: 1;
     min-width: 0;
-  }
-
-  .emboss {
-    position: absolute;
-    right: 18px;
-    top: 50%;
-    translate: 0 -50%;
-    line-height: 0;
-    color: rgb(0 0 0 / 0.2);
   }
 
   h2 {
     margin: 0 0 3px;
     font-family: var(--serif);
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 600;
     line-height: 1.15;
   }
@@ -1070,7 +1050,7 @@
   .summary {
     margin: 0;
     font-size: 13px;
-    color: color-mix(in srgb, var(--gilt) 82%, white);
+    color: var(--muted);
   }
 
   h3 {
@@ -1506,6 +1486,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .credits {
+    max-height: 240px;
+    margin: 0;
+    padding: 12px 0 12px 42px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+    line-height: 1.55;
+    white-space: pre-line;
+    color: var(--muted);
+    user-select: text;
   }
 
   .dict-count {
