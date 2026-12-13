@@ -37,6 +37,7 @@
         { section: 'home', label: 'Home', icon: 'home', route: () => ({ name: 'home' }) },
         { section: 'all', label: 'Books', icon: 'books', route: allBooks, count: library.stats && library.books },
         { section: 'audiobooks', label: 'Audiobooks', icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
+        { section: 'free', label: 'Free books', icon: 'sparkle', route: () => ({ name: 'free' }) },
       ],
     },
     {

@@ -50,6 +50,13 @@ a book, and so is a folder of MP3 files. The player has chapters, speed, a
 sleep timer and bookmarks, remembers where you were, and goes on in a small
 bar while you browse your library. Music outside that folder is left alone.
 
+### Free books, when you ask
+
+Turn on **Project Gutenberg** (classic books) or **LibriVox** (classics read
+aloud by volunteers), search, and add what you like to your library with one
+click. Their rights are checked for the United States; elsewhere, check your
+country's law.
+
 ### Book details, when you ask
 
 Comics are named from their files ("Superman 012.cbr" is issue 12 of
@@ -87,13 +94,18 @@ Time read per day and month, streaks, the books you finished and a yearly goal.
 
 ## Privacy
 
-Biblion works offline. It has no account and sends no usage data. Only two
-things can reach the internet, and both stay off until you turn them on in
+Biblion works offline. It has no account and sends no usage data. Only these
+things can reach the internet, and all stay off until you turn them on in
 *Settings → Privacy & online*:
 
-- looking up a word on Wiktionary (only that word is sent), and
+- looking up a word on Wiktionary (only that word is sent),
 - searching Open Library and AniList for a book you choose (only the title,
-  author and ISBN you search for are sent).
+  author and ISBN you search for are sent),
+- searching and downloading from Project Gutenberg, which is also told the name
+  and web page of Biblion, as its rules ask, and
+- searching and downloading LibriVox audiobooks, kept at archive.org.
+
+Biblion is not affiliated with any of these services.
 
 ## Download
 

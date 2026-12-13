@@ -329,6 +329,31 @@ let uiSettings: unknown = null
 let ambienceSettings: unknown = null
 let watchFolders = true
 let onlineMetadata = false
+let freeSources: string[] = []
+const freeOwned = new Map<string, number>()
+let freeStop = false
+
+async function freeDownload(key: string, progress: { onmessage: (n: number) => void }) {
+  freeStop = false
+  for (let i = 1; i <= 10; i++) {
+    await new Promise((r) => setTimeout(r, 60))
+    if (freeStop) throw { code: 'cancelled', message: 'Download cancelled' }
+    progress.onmessage(i * 400_000)
+  }
+  freeOwned.set(key, rows[0].id)
+  return rows[0].id
+}
+
+function freeBooks(source: string, text: string, page: number) {
+  const all = Array.from({ length: 30 }, (_, i) => ({
+    id: String(100 + i),
+    title: ['Frankenstein', 'Dracula', 'Emma', 'Middlemarch', 'Marianela', 'Trafalgar'][i % 6] + (i < 6 ? '' : `, part ${Math.floor(i / 6) + 1}`),
+    authors: [['Mary Shelley', 'Bram Stoker', 'Jane Austen', 'George Eliot', 'Benito Pérez Galdós', 'Benito Pérez Galdós'][i % 6]],
+    language: i % 6 > 3 ? 'es' : 'en',
+    duration: source === 'librivox' ? 3600 * (i + 2) : null,
+  })).filter((b) => `${b.title} ${b.authors[0]}`.toLowerCase().includes(text.toLowerCase()))
+  return { items: all.slice(page * 25, page * 25 + 25), more: all.length > (page + 1) * 25 }
+}
 const editedMetadata = new Map<number, Metadata>()
 const chosenCovers = new Map<number, string>()
 
@@ -681,6 +706,39 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'cover_from_file':
       chosenCovers.set(args.id as number, 'user-cover')
       return 'user-cover'
+    case 'get_free_sources':
+      return freeSources
+    case 'set_free_source':
+      freeSources = freeSources.filter((s) => s !== args.source).concat(args.on ? [args.source as string] : [])
+      return freeSources
+    case 'free_search':
+    case 'free_details':
+    case 'free_cover':
+    case 'free_download': {
+      const source = args.source as string
+      if (!freeSources.includes(source)) throw { code: 'disabled', message: 'This source is turned off in Settings' }
+      if (cmd === 'free_search') return freeBooks(source, args.text as string, args.page as number)
+      const id = args.id as string
+      if (cmd === 'free_cover') return mockCover(Number(id))
+      const found = [...freeBooks(source, '', 0).items, ...freeBooks(source, '', 1).items].find((b) => b.id === id)!
+      if (cmd === 'free_details')
+        return {
+          ...found,
+          languages: [found.language],
+          description: 'A story that <b>everyone</b> knows, and few have read.',
+          subjects: ['Horror tales', 'Science fiction'],
+          rights: 'Public domain in the USA.',
+          url: `https://www.gutenberg.org/ebooks/${id}`,
+          size: 4_000_000,
+          parts: source === 'librivox' ? 22 : 1,
+          path: source === 'librivox' && !audioRoots.length ? null : `/home/ana/Books/${found.title}`,
+          owned: freeOwned.get(source + id) ?? null,
+        }
+      return freeDownload(source + id, args.onProgress as { onmessage: (n: number) => void })
+    }
+    case 'free_cancel':
+      freeStop = true
+      return null
     case 'md_search':
     case 'md_details':
     case 'md_cover':

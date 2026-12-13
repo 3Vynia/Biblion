@@ -6,6 +6,9 @@ mod commands;
 mod anilist;
 mod media;
 mod music;
+mod free;
+mod gutenberg;
+mod librivox;
 mod online;
 mod openlibrary;
 mod protocols;
@@ -97,6 +100,8 @@ fn main() {
                 media,
                 music: Mutex::new(Vec::new()),
                 online: Arc::new(online::Sources::default()),
+                free: Default::default(),
+                downloads: Default::default(),
             });
             Ok(())
         })
@@ -175,6 +180,13 @@ fn main() {
             commands::cover_from_file,
             commands::get_online_metadata,
             commands::set_online_metadata,
+            commands::get_free_sources,
+            commands::set_free_source,
+            commands::free_search,
+            commands::free_details,
+            commands::free_cover,
+            commands::free_download,
+            commands::free_cancel,
             commands::md_search,
             commands::md_details,
             commands::md_cover,

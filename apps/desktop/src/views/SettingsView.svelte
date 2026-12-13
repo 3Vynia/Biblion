@@ -18,6 +18,7 @@
   import { formatBytes, formatCount, formatDate, formatDuration, plural } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { nav } from '../lib/nav.svelte'
+  import { free, SOURCES } from '../lib/free.svelte'
   import { onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
   import { scan } from '../lib/scan.svelte'
@@ -58,7 +59,7 @@
       title: 'Your data',
       sections: [
         { id: 'backup', label: 'Backup', icon: 'save', keywords: 'restore export notes markdown automatic copy highlights progress' },
-        { id: 'privacy', label: 'Privacy & online', icon: 'globe', keywords: 'internet network wiktionary online offline open library anilist manga manhwa metadata covers details' },
+        { id: 'privacy', label: 'Privacy & online', icon: 'globe', keywords: 'internet network wiktionary online offline open library anilist manga manhwa metadata covers details free gutenberg librivox download' },
       ],
     },
     {
@@ -206,6 +207,7 @@
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     api.listDictionaries().then((d) => (dictionaries = d)).catch(() => {})
     onlineMetadata.load()
+    free.load()
   })
 
   // Highlight the section being read in the side index: the last one whose
@@ -326,7 +328,8 @@
   const readerTheme = $derived(THEMES[r.theme])
   const onOff = (on: boolean) => (on ? 'on' : 'off')
 
-  function privacySummary(words: boolean, books: boolean) {
+  function privacySummary(words: boolean, books: boolean, sources: string[]) {
+    if (sources.length) return `Can go online for ${[...(words ? ['words'] : []), ...(books ? ['book details'] : []), ...sources].join(', ')}`
     if (words && books) return 'Single words go to Wiktionary, book searches to Open Library and AniList'
     if (words) return 'Only single words go online, to Wiktionary'
     if (books) return 'Only the book searches you make go online, to Open Library and AniList'
@@ -353,7 +356,7 @@
     backup: autoBackup
       ? `Automatic backups on${autoBackups[0] ? ` · last ${formatDate(autoBackups[0].created_at)}` : ''}`
       : 'Automatic backups off',
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)),
     keyboard: 'Press ? anywhere to see them',
     about: 'Biblion 0.1.1',
   })
@@ -718,6 +721,14 @@
           checked={onlineMetadata.enabled}
           onchange={(v) => onlineMetadata.set(v).catch(() => {})}
         />
+        {#each SOURCES as s (s.id)}
+          <Switch
+            label="Free {s.one}s from {s.name}"
+            description="{s.what} {s.sends}"
+            checked={free.on.includes(s.id)}
+            onchange={(v) => free.turn(s.id, v).catch(() => {})}
+          />
+        {/each}
       </div>
     </section>
 

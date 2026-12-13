@@ -99,7 +99,12 @@ pub struct Http {
 
 impl Http {
     pub fn new(name: &'static str, gap: Duration) -> Self {
-        let agent = ureq::Agent::config_builder().user_agent(USER_AGENT).timeout_global(Some(Duration::from_secs(20))).build().into();
+        Self::named(USER_AGENT, name, gap)
+    }
+
+    /// For a source with its own rules on how clients introduce themselves.
+    pub fn named(user_agent: &str, name: &'static str, gap: Duration) -> Self {
+        let agent = ureq::Agent::config_builder().user_agent(user_agent).timeout_global(Some(Duration::from_secs(20))).build().into();
         Self { name, agent, gap, last: Mutex::new(None) }
     }
 
@@ -133,6 +138,24 @@ impl Http {
     pub fn get_json(&self, url: &str, query: &[(&str, &str)]) -> Result<Value, NetError> {
         let bytes = self.get(url, query, MAX_JSON_BYTES)?;
         serde_json::from_slice(&bytes).map_err(|e| NetError::Invalid(self.name, e.to_string()))
+    }
+
+    /// Opens a file to download, to be read as it comes. Big files on slow
+    /// connections take a while, so there is far more time than for a search.
+    pub fn open(&self, url: &str) -> Result<Box<dyn std::io::Read>, NetError> {
+        self.pace();
+        let res = self
+            .agent
+            .get(url)
+            .config()
+            .https_only(true)
+            .timeout_global(Some(Duration::from_secs(30 * 60)))
+            .timeout_connect(Some(Duration::from_secs(20)))
+            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .build()
+            .call()
+            .map_err(|e| self.fail(e))?;
+        Ok(Box::new(res.into_body().into_reader()))
     }
 
     pub fn post_json(&self, url: &str, body: &Value) -> Result<Value, NetError> {

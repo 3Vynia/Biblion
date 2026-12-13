@@ -144,7 +144,7 @@ apps/desktop/
   the data folder's `dictionaries/`, installed from `.ifo`, `.zip`,
   `.tar.gz` or `.tar.xz` (FreeDict). dictzip files are read chunk by chunk.
   When nothing is found offline the UI can ask Wiktionary (only the word is
-  sent; it can be turned off). Definitions are always shown as plain text.
+  sent; it is off until turned on). Definitions are always shown as plain text.
 - **Ambience** (`src/lib/ambience`): every sound is generated live with Web
   Audio, so there are no audio files to ship. The soundscape plays slow
   chords and sparse bell notes in a mode (read, focus, relax, sleep) that
@@ -159,6 +159,15 @@ apps/desktop/
   that cover them, and those folders get a light incremental scan (no
   ANALYZE or FTS optimise). The UI hears `library-changed`. It can be turned
   off in Settings.
+- **Free books** (`src-tauri/src/{free,gutenberg,librivox}.rs`): Project
+  Gutenberg through its OPDS feed, whose terms ask for a contact page in the
+  user agent and no more requests than a person would make (one page per
+  search, the next when asked, a cover only for the open book). LibriVox
+  through the Internet Archive's search and metadata APIs, since its own API
+  only matches the start of titles. Each source has a switch (`free_sources`),
+  checked in Rust before any request. A download is gathered under a hidden
+  `.part` name and renamed when whole, into `Project Gutenberg/` or
+  `LibriVox/` inside the first folder of its kind, then scanned.
 - **Authors from paths:** a book with no author gets one from
   `Author_Name/Title.epub` or `Title-Author_Name.epub` when it reads like a
   person's name (capitalised words, particles like "de", no genre words such

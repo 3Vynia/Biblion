@@ -28,6 +28,7 @@ export type Route =
   | { name: 'collections' }
   | { name: 'formats' }
   | { name: 'health' }
+  | { name: 'free' }
   | { name: 'settings' }
 
 export type BooksRoute = Extract<Route, { name: 'books' }>
@@ -49,6 +50,7 @@ export type Section =
   | 'collections'
   | 'formats'
   | 'health'
+  | 'free'
   | 'settings'
 
 export function sectionOf(route: Route): Section {

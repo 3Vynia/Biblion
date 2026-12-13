@@ -2,11 +2,14 @@
 //! the database. Writes are atomic (temp file + rename) so a crash can never
 //! leave a half-written file behind.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::free::Source;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -31,6 +34,8 @@ pub struct Settings {
     pub music_folder: Option<PathBuf>,
     /// Look up book details on Open Library when asked (off unless turned on).
     pub online_metadata: Option<bool>,
+    /// Where free books may be looked for (nowhere unless turned on).
+    pub free_sources: BTreeSet<Source>,
 }
 
 impl Settings {
@@ -151,7 +156,7 @@ mod tests {
         let path = tmp.path().join("settings.json");
         assert_eq!(Settings::load(&path), Settings::default());
 
-        let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), ambience: Some(serde_json::json!({ "master": 0.5 })) };
+        let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), free_sources: [Source::Librivox].into(), ambience: Some(serde_json::json!({ "master": 0.5 })) };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
 

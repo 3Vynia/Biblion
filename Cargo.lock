@@ -363,6 +363,7 @@ version = "0.1.1"
 dependencies = [
  "biblion-core",
  "notify",
+ "roxmltree",
  "serde",
  "serde_json",
  "tauri",

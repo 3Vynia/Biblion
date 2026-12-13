@@ -4,7 +4,9 @@
 //! blocking pool: synchronous commands would run on the main thread and
 //! freeze the window.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,7 @@ use tauri::State;
 
 use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
+use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::music::{self, MusicLibrary};
 use crate::online::{Details, NetError, SourceResults, Sources};
 use crate::watcher::FolderWatcher;
@@ -43,6 +46,9 @@ pub struct AppState {
     /// Tracks of the music folder's last listing.
     pub music: Mutex<Vec<PathBuf>>,
     pub online: Arc<Sources>,
+    pub free: Arc<FreeSources>,
+    /// Downloads under way, to stop them.
+    pub downloads: Arc<Mutex<HashMap<(Source, String), Arc<AtomicBool>>>>,
 }
 
 impl AppState {
@@ -949,4 +955,132 @@ pub async fn set_progress(
     }
     let lib = state.lib.clone();
     blocking(move || lib.set_progress(id, &locator, percent.clamp(0.0, 1.0), finished)).await
+}
+
+// ── Free books ───────────────────────────────────────────────────────────
+
+impl From<FreeError> for CmdError {
+    fn from(e: FreeError) -> Self {
+        match e {
+            FreeError::Net(e) => e.into(),
+            FreeError::Io(e) => CmdError::new("io", format!("Cannot save the book: {e}")),
+            FreeError::Cancelled => CmdError::new("cancelled", "Download cancelled"),
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_free_sources(state: State<'_, AppState>) -> Vec<Source> {
+    state.settings.lock().unwrap().free_sources.iter().copied().collect()
+}
+
+#[tauri::command]
+pub fn set_free_source(state: State<'_, AppState>, source: Source, on: bool) -> CmdResult<Vec<Source>> {
+    update_settings(&state, |s| {
+        if on {
+            s.free_sources.insert(source);
+        } else {
+            s.free_sources.remove(&source);
+        }
+        Ok(())
+    })?;
+    Ok(get_free_sources(state))
+}
+
+/// Runs a request on the blocking pool, only when the user allowed its source.
+async fn free<T, F>(state: &AppState, source: Source, f: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&FreeSources) -> Result<T, CmdError> + Send + 'static,
+{
+    if !state.settings.lock().unwrap().free_sources.contains(&source) {
+        return Err(CmdError::new("disabled", "This source is turned off in Settings"));
+    }
+    let sources = state.free.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&sources))
+        .await
+        .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+/// The library folder a source's books go to: the first of its kind.
+fn free_root(state: &AppState, source: Source) -> Option<PathBuf> {
+    let s = state.settings.lock().unwrap();
+    if source == Source::Librivox { s.audio_roots.first() } else { s.roots.first() }.cloned()
+}
+
+#[tauri::command]
+pub async fn free_search(state: State<'_, AppState>, source: Source, text: String, language: String, page: u32) -> CmdResult<FreePage> {
+    free(&state, source, move |s| Ok(s.search(source, &text, &language, page.min(200))?)).await
+}
+
+#[tauri::command]
+pub async fn free_details(state: State<'_, AppState>, source: Source, id: String) -> CmdResult<FreeDetails> {
+    let (lib, root) = (state.lib.clone(), free_root(&state, source));
+    free(&state, source, move |s| {
+        let mut book = s.details(source, &id)?;
+        if let Some(path) = root.map(|r| free::target(source, &r, &book)) {
+            book.owned = if path.exists() { lib.book_at(&path)? } else { None };
+            book.path = Some(path);
+        }
+        Ok(book)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn free_cover(state: State<'_, AppState>, source: Source, id: String) -> CmdResult<tauri::ipc::Response> {
+    Ok(tauri::ipc::Response::new(free(&state, source, move |s| Ok(s.cover(source, &id)?)).await?))
+}
+
+/// Downloads a book into the library and answers with its id, or nothing when
+/// another scan was running: that book shows up with the next one.
+#[tauri::command]
+pub async fn free_download(state: State<'_, AppState>, source: Source, id: String, on_progress: Channel<u64>) -> CmdResult<Option<BookId>> {
+    let root = free_root(&state, source).ok_or_else(|| CmdError::new("no_folders", "Add a library folder for it in Settings first"))?;
+    if !root.is_dir() {
+        // An unplugged drive: do not make a folder where it should be.
+        return Err(CmdError::new("io", format!("The folder {} is not available", root.display())));
+    }
+    let (lib, downloads, key) = (state.lib.clone(), state.downloads.clone(), (source, id));
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = downloads.lock().unwrap();
+        if running.contains_key(&key) {
+            return Err(CmdError::new("busy", "This book is already being downloaded"));
+        }
+        running.insert(key.clone(), cancel.clone());
+    }
+    let id = key.1.clone();
+    let result = free(&state, source, move |s| {
+        let book = s.details(source, &id)?;
+        let path = free::target(source, &root, &book);
+        let last = Mutex::new(Instant::now());
+        s.download(source, &book, &path, &cancel, &|done| {
+            let mut last = last.lock().unwrap();
+            if last.elapsed() >= EVENT_INTERVAL {
+                *last = Instant::now();
+                let _ = on_progress.send(done);
+            }
+        })?;
+        let folder = path.parent().map(PathBuf::from).into_iter().collect();
+        let opts = match source {
+            Source::Gutenberg => ScanOptions { roots: folder, light: true, ..Default::default() },
+            Source::Librivox => ScanOptions { audio_roots: folder, light: true, ..Default::default() },
+        };
+        // The book is already saved: whatever happens here, a scan finds it.
+        if let Err(e) = lib.scan(&opts, &|_| {}) {
+            tracing::info!("downloaded book waits for the next scan: {e}");
+        }
+        Ok(lib.book_at(&path)?)
+    })
+    .await;
+    downloads.lock().unwrap().remove(&key);
+    result
+}
+
+#[tauri::command]
+pub fn free_cancel(state: State<'_, AppState>, source: Source, id: String) {
+    if let Some(cancel) = state.downloads.lock().unwrap().get(&(source, id)) {
+        cancel.store(true, Ordering::Relaxed);
+    }
 }

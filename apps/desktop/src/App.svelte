@@ -24,6 +24,8 @@
   import SettingsView from './views/SettingsView.svelte'
   import SubjectsView from './views/SubjectsView.svelte'
   import NotesView from './views/NotesView.svelte'
+  import FreeBooksView from './views/FreeBooksView.svelte'
+  import { free } from './lib/free.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
@@ -102,14 +104,18 @@
   let pendingAdded = 0
   let lastNotice = 0
   let flushTimer: ReturnType<typeof setTimeout> | undefined
+  function say(text: string) {
+    notice = text
+    clearTimeout(noticeTimer)
+    noticeTimer = setTimeout(() => (notice = null), 5000)
+  }
+  free.onFinished = (title) => say(`“${title}” is in your library`)
   function announce() {
     flushTimer = undefined
     if (pendingAdded === 0) return
-    notice = `${formatCount(pendingAdded)} new ${pendingAdded === 1 ? 'book' : 'books'} in your library`
+    say(`${formatCount(pendingAdded)} new ${pendingAdded === 1 ? 'book' : 'books'} in your library`)
     pendingAdded = 0
     lastNotice = Date.now()
-    clearTimeout(noticeTimer)
-    noticeTimer = setTimeout(() => (notice = null), 5000)
   }
   onMount(() => {
     const unlisten = api.onLibraryChanged((report) => {
@@ -152,6 +158,16 @@
       reading = await api.getBook(summary.id)
     } catch {
       selectedId = summary.id // the detail panel shows the error
+    }
+  }
+
+  async function openBookId(id: number) {
+    try {
+      const book = await api.getBook(id)
+      readingAt = undefined
+      reading = book
+    } catch (e) {
+      say(errorMessage(e))
     }
   }
 
@@ -301,6 +317,8 @@
               <FormatsView />
             {:else if route.name === 'health'}
               <HealthView />
+            {:else if route.name === 'free'}
+              <FreeBooksView onopen={openBookId} />
             {:else if route.name === 'settings'}
               <SettingsView {roots} onrootschange={(r) => (roots = r)} />
             {/if}

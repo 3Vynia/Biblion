@@ -346,6 +346,37 @@ export interface MdCandidate {
   url: string | null
 }
 
+export type FreeSource = 'gutenberg' | 'librivox'
+
+/** A free book or audiobook found online. */
+export interface FreeBook {
+  id: string
+  title: string
+  authors: string[]
+  language: string | null
+  /** Seconds, for audiobooks. */
+  duration: number | null
+}
+
+export interface FreeDetails {
+  id: string
+  title: string
+  authors: string[]
+  description: string | null
+  languages: string[]
+  subjects: string[]
+  rights: string | null
+  url: string
+  /** Bytes to download. */
+  size: number
+  /** Files to download; 0 when Biblion can open none. */
+  parts: number
+  /** Where it goes, or null while there is no folder for it. */
+  path: string | null
+  /** The book, when it is already in the library. */
+  owned: BookId | null
+}
+
 export interface MdDetails {
   description: string | null
   subjects: string[]

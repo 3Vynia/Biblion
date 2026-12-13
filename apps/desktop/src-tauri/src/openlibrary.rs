@@ -209,7 +209,7 @@ fn strip_links(s: &str) -> String {
 }
 
 /// Open Library uses MARC (ISO 639-2/B) codes; the library uses ISO 639-1.
-fn iso639_1(code: &str) -> String {
+pub fn iso639_1(code: &str) -> String {
     let short = match code {
         "eng" => "en",
         "spa" => "es",

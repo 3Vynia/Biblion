@@ -17,6 +17,9 @@ import type {
   Definition,
   DictionaryInfo,
   Format,
+  FreeBook,
+  FreeDetails,
+  FreeSource,
   LibraryStats,
   NewAnnotation,
   Page,
@@ -70,6 +73,19 @@ export const api = {
   // Online sources (refused by the backend unless turned on).
   getOnlineMetadata: () => invoke<boolean>('get_online_metadata'),
   setOnlineMetadata: (on: boolean) => invoke<void>('set_online_metadata', { on }),
+  getFreeSources: () => invoke<FreeSource[]>('get_free_sources'),
+  setFreeSource: (source: FreeSource, on: boolean) => invoke<FreeSource[]>('set_free_source', { source, on }),
+  freeSearch: (source: FreeSource, text: string, language: string, page: number) =>
+    invoke<{ items: FreeBook[]; more: boolean }>('free_search', { source, text, language, page }),
+  freeDetails: (source: FreeSource, id: string) => invoke<FreeDetails>('free_details', { source, id }),
+  freeCover: (source: FreeSource, id: string) => invoke<ArrayBuffer>('free_cover', { source, id }),
+  /** Downloads into the library; the book's id, or null until the next scan. */
+  freeDownload(source: FreeSource, id: string, onProgress: (done: number) => void): Promise<BookId | null> {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<BookId | null>('free_download', { source, id, onProgress: channel })
+  },
+  freeCancel: (source: FreeSource, id: string) => invoke<void>('free_cancel', { source, id }),
   mdSearch: (title: string, author: string, isbn: string) => invoke<SourceResults[]>('md_search', { title, author, isbn }),
   mdDetails: (source: string, key: string) => invoke<MdDetails>('md_details', { source, key }),
   mdCover: (token: string) => invoke<ArrayBuffer>('md_cover', { token }),
