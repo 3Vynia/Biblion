@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr } from '../lib/i18n.svelte'
+  import { formatNumber, tr } from '../lib/i18n.svelte'
   import { FONTS, FONT_SIZE, LINE_HEIGHT, THEMES, type FontId, type ThemeId } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
 
@@ -64,7 +64,7 @@
       disabled={s.lineHeight <= LINE_HEIGHT.min}
       onclick={() => set({ lineHeight: s.lineHeight - LINE_HEIGHT.step })}>−</button
     >
-    <span class="value">{s.lineHeight.toFixed(1)}</span>
+    <span class="value">{formatNumber(s.lineHeight, { minimumFractionDigits: 1 })}</span>
     <button
       aria-label={tr('More line spacing')}
       disabled={s.lineHeight >= LINE_HEIGHT.max}

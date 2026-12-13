@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openPanel } from './settings'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
@@ -49,7 +50,7 @@ test('the book panel shows full metadata and stats', async ({ page }) => {
 })
 
 test('dictionaries are listed and removing one asks first; online lookups start off', async ({ page }) => {
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Dictionaries')
   const row = page.locator('.folder', { hasText: 'Test English Dictionary' })
   await expect(row).toBeVisible()
   await row.getByRole('button', { name: 'Remove' }).click()
@@ -60,6 +61,7 @@ test('dictionaries are listed and removing one asks first; online lookups start 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dictionary' }).click()
   await expect(page.getByText('No offline dictionaries yet.')).toBeVisible()
 
+  await page.getByRole('button', { name: 'Privacy & online' }).last().click()
   const online = page.getByRole('switch', { name: /Look words up online/ })
   await expect(online).not.toBeChecked()
   await page.getByText('Look words up online').click()
@@ -67,7 +69,7 @@ test('dictionaries are listed and removing one asks first; online lookups start 
 })
 
 test('folder watching can be turned off, and changes found by it show up', async ({ page }) => {
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Library')
   const watch = page.getByRole('switch', { name: /Watch folders for changes/ })
   await expect(watch).toBeChecked()
   await page.getByText('Watch folders for changes').click()
@@ -115,7 +117,7 @@ test('books added in quick succession are announced together', async ({ page }) 
 test('settings are grouped and can be searched', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const index = page.getByRole('navigation', { name: 'Settings sections' })
-  await expect(index.locator('.group')).toHaveText(['General', 'Reading', 'Your data', 'Help'])
+  await expect(index.locator('.group')).toHaveText(['General', 'While you read', 'Your data', 'Help'])
 
   // "/" searches the settings while they are open.
   await page.locator('h1').click()
@@ -137,11 +139,12 @@ test('settings are grouped and can be searched', async ({ page }) => {
 })
 
 test('each section says what it is set to', async ({ page }) => {
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Library')
   const summary = page.locator('#library .summary')
   await expect(summary).toContainText('watching on')
   await page.getByText('Watch folders for changes').click()
   await expect(summary).toContainText('watching off')
+  await openPanel(page, 'Privacy & online')
   await expect(page.locator('#privacy .summary')).toHaveText('Nothing leaves this computer')
   await page.getByText('Look words up online').click()
   await expect(page.locator('#privacy .summary')).toHaveText('Only single words go online, to Wiktionary')
@@ -150,7 +153,7 @@ test('each section says what it is set to', async ({ page }) => {
 test('removing a library folder asks first', async ({ page }) => {
   const removed = () =>
     page.evaluate(() => (window as unknown as { __calls: { cmd: string }[] }).__calls.filter((c) => c.cmd === 'remove_root').length)
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Library')
   const folder = page.locator('#library .folder').first()
   await folder.getByRole('button', { name: 'Remove' }).click()
   const dialog = page.getByRole('alertdialog')
@@ -162,18 +165,47 @@ test('removing a library folder asks first', async ({ page }) => {
   await expect.poll(removed).toBe(1)
 })
 
-test('the index highlights the section you jumped to', async ({ page }) => {
+test('one panel at a time, and links open the right one', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const index = page.getByRole('navigation', { name: 'Settings sections' })
-  for (const name of ['Ambience', 'Backup', 'About', 'Library']) {
+  for (const [name, id] of [['Ambience', 'ambience'], ['Backup', 'backup'], ['About', 'about'], ['Library', 'library']]) {
     await index.getByRole('button', { name, exact: true }).click()
-    await page.waitForTimeout(700)
     await expect(index.locator('[aria-current="true"]')).toHaveText(name)
+    await expect(page.locator('.scroller > section:visible')).toHaveCount(1)
+    await expect(page.locator(`#${id}`)).toBeVisible()
   }
+
+  // Coming back from another screen, it is where it was left.
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Library health', level: 1 })).toBeVisible()
+  await page.keyboard.press('Control+,')
+  await expect(page.locator('#library')).toBeVisible()
+
+  // Picking a panel ends a search.
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('wiktionary')
+  await index.getByRole('button', { name: 'Privacy & online' }).click()
+  await expect(page.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('')
+  await expect(page.locator('#privacy')).toBeVisible()
+})
+
+test('comics, audiobooks and the goal are set under Reading', async ({ page }) => {
+  await openPanel(page, 'Reading')
+  const reading = page.locator('#reading')
+  await reading.getByRole('button', { name: 'Manga (right to left)' }).click()
+  await reading.getByRole('combobox', { name: 'Speed' }).selectOption('1.5')
+  await reading.getByRole('spinbutton', { name: 'Books to finish each year' }).fill('40')
+  await page.keyboard.press('Tab')
+  const saved = (cmd: string) =>
+    page.evaluate(
+      (c) => (window as unknown as { __calls: { cmd: string; args: { value: object } }[] }).__calls.findLast((x) => x.cmd === c)?.args.value,
+      cmd,
+    )
+  await expect.poll(() => saved('set_reader_settings')).toMatchObject({ comicDirection: 'rtl' })
+  await expect.poll(() => saved('set_ui_settings')).toMatchObject({ listenSpeed: 1.5, readingGoal: 40 })
 })
 
 test('the licences of the software inside are listed in About', async ({ page }) => {
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'About')
   await page.locator('#about').getByRole('button', { name: 'View' }).click()
   const sheet = page.getByRole('dialog', { name: 'Licences' })
   await sheet.getByRole('searchbox').fill('foliate-js')

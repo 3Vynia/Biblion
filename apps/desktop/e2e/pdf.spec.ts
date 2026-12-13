@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 async function openPdf(page: Page) {
   const ranges: string[] = []
@@ -73,7 +74,7 @@ test('PDFs without a cover get one in the background', async ({ page }) => {
   await page.addInitScript(() => ((window as unknown as { __mockCoverQueue: boolean }).__mockCoverQueue = true))
   await page.goto('/dev/mock.html')
   // A finished scan starts the job; trigger one from Settings.
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Library')
   await page.getByRole('button', { name: 'Scan now' }).click()
   await expect.poll(async () => (await calls(page, 'set_cover')).length, { timeout: 20_000 }).toBeGreaterThan(3)
 })

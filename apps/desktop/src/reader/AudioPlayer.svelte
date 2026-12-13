@@ -8,7 +8,7 @@
   import { api, errorMessage } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
   import { library } from '../lib/library.svelte'
-  import { BACK_SECONDS, FORWARD_SECONDS, MAX_SPEED, MIN_SPEED, player } from '../lib/listen/player.svelte'
+  import { BACK_SECONDS, FORWARD_SECONDS, MAX_SPEED, MIN_SPEED, player, SPEEDS } from '../lib/listen/player.svelte'
   import { clock, placeFromLocator, timeLeft, type Chapter } from '../lib/listen/timeline'
   import { rise } from '../lib/motion'
   import { rangeFill } from '../lib/rangeFill'
@@ -24,7 +24,6 @@
 
   let { book, startAt, onclose }: Props = $props()
 
-  const SPEEDS = [0.8, 1, 1.15, 1.25, 1.5, 1.75, 2]
   const SLEEP_MINUTES = [10, 15, 30, 45, 60]
   /** With more chapters than this, the gaps between them would eat the bar. */
   const MAX_GAPS = 60

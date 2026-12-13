@@ -167,7 +167,7 @@
   <div class="footer">
     {#if ambience.playing}
       <div class="player" class:collapsed>
-        <button class="item now-playing" onclick={() => nav.jump({ name: 'settings' })} title={tr('Ambience settings')}>
+        <button class="item now-playing" onclick={() => nav.jump({ name: 'settings', panel: 'ambience' })} title={tr('Ambience settings')}>
           <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
           {#if !collapsed}
             <span class="label">
@@ -182,7 +182,7 @@
       </div>
     {/if}
     {#if scan.running}
-      <button class="item scanning" onclick={() => nav.jump({ name: 'settings' })} title={scanLabel}>
+      <button class="item scanning" onclick={() => nav.jump({ name: 'settings', panel: 'library' })} title={scanLabel}>
         <span class="spinner" aria-hidden="true"></span>
         {#if !collapsed}<span class="label">{scanLabel}</span>{/if}
       </button>

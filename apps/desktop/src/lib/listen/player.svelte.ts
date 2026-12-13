@@ -13,6 +13,8 @@ export const BACK_SECONDS = 15
 export const FORWARD_SECONDS = 30
 export const MIN_SPEED = 0.5
 export const MAX_SPEED = 3
+/** Speeds offered with one click. */
+export const SPEEDS = [0.8, 1, 1.15, 1.25, 1.5, 1.75, 2]
 /** The sound fades over the last seconds of the sleep timer. */
 const FADE_SECONDS = 12
 const SAVE_EVERY_MS = 10_000

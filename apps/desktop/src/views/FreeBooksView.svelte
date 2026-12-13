@@ -220,7 +220,7 @@
                 <p class="hint">{tr('There is no version of this one that Biblion can open.')}</p>
               {:else if !details.path}
                 <p class="hint">{info.one === 'audiobook' ? tr('Choose a folder for your audiobooks first, under Library in Settings.') : tr('Choose a folder for your books first, under Library in Settings.')}</p>
-                <button class="wide" onclick={() => nav.go({ name: 'settings' })}>{tr('Open Settings')}</button>
+                <button class="wide" onclick={() => nav.go({ name: 'settings', panel: 'library' })}>{tr('Open Settings')}</button>
               {:else}
                 {#if download?.error}<p class="error">{download.error}</p>{/if}
                 <button class="primary wide" onclick={() => details && free.start(free.source, details)}>

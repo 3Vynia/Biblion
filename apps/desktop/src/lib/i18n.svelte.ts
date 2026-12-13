@@ -95,7 +95,7 @@ export function trn(n: number, one: string, many: string, args?: Args): string {
 /** Marks a text kept in a constant; it is translated with `tr` where shown. */
 export const msg = <T extends string>(text: T): T => text
 
-export const formatNumber = (n: number) => n.toLocaleString(i18n.locale)
+export const formatNumber = (n: number, options?: Intl.NumberFormatOptions) => n.toLocaleString(i18n.locale, options)
 
 /** "a, b and c". */
 export const formatList = (items: string[]) => new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(items)

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 const calls = (page: Page, cmd: string) =>
   page.evaluate(
@@ -30,7 +31,7 @@ test('looking a book up is off until you allow it', async ({ page }) => {
 
   // Settings shows it as on, and says so in the summary.
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Control+,')
+  await openPanel(page, 'Privacy & online')
   await expect(page.getByRole('switch', { name: /Find book details online/ })).toBeChecked()
   await expect(page.locator('#privacy .summary')).toContainText('Open Library')
 })

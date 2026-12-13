@@ -284,7 +284,7 @@
         </p>
         {#if filter.media === 'audiobooks' && library.audiobooks === 0}
           <p>{tr('Choose the folder where you keep your audiobooks in Settings, under Library.')}</p>
-          <button onclick={() => nav.go({ name: 'settings' })}>{tr('Open Settings')}</button>
+          <button onclick={() => nav.go({ name: 'settings', panel: 'library' })}>{tr('Open Settings')}</button>
         {/if}
         {#if Object.values(extra).some(Boolean)}<button onclick={() => (extra = {})}>{tr('Clear filters')}</button>{/if}
       </div>

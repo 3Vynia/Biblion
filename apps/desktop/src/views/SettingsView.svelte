@@ -1,6 +1,13 @@
+<script module lang="ts">
+  import type { SettingsPanelId } from '../lib/nav.svelte'
+
+  /** Settings opens where it was left. */
+  let last: SettingsPanelId = 'appearance'
+</script>
+
 <script lang="ts">
-  import { formatList, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
-  import { onMount } from 'svelte'
+  import { formatList, formatNumber, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
+  import { onMount, untrack } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import { confirm } from '../lib/dialog.svelte'
@@ -12,6 +19,7 @@
   import Switch from '../components/Switch.svelte'
   import SettingRow from '../components/SettingRow.svelte'
   import SettingsPanel from '../reader/SettingsPanel.svelte'
+  import ComicSettings from '../reader/ComicSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import ShortcutList from '../components/ShortcutList.svelte'
   import { FONTS, THEMES } from '../reader/readerSettings'
@@ -23,6 +31,7 @@
   import { free, SOURCES } from '../lib/free.svelte'
   import { onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
+  import { player, SPEEDS } from '../lib/listen/player.svelte'
   import { scan } from '../lib/scan.svelte'
   import { ACCENTS, ui, type AccentId, type CoverSize, type ThemeMode } from '../lib/uiSettings.svelte'
 
@@ -34,7 +43,7 @@
   let { roots, onrootschange }: Props = $props()
 
   interface Section {
-    id: string
+    id: SettingsPanelId
     label: string
     icon: IconName
     /** Extra words the search box should find this section by. */
@@ -50,9 +59,9 @@
       ],
     },
     {
-      title: msg('Reading'),
+      title: msg('While you read'),
       sections: [
-        { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview') },
+        { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction audiobooks speed yearly goal') },
         { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup') },
         { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
       ],
@@ -60,7 +69,7 @@
     {
       title: msg('Your data'),
       sections: [
-        { id: 'backup', label: msg('Backup'), icon: 'save', keywords: msg('restore export notes markdown automatic copy highlights progress') },
+        { id: 'backup', label: msg('Backup'), icon: 'save', keywords: msg('restore export notes markdown automatic copy highlights progress data folder') },
         { id: 'privacy', label: msg('Privacy & online'), icon: 'globe', keywords: msg('internet network wiktionary online offline open library anilist manga manhwa metadata covers details free gutenberg librivox download') },
       ],
     },
@@ -68,14 +77,14 @@
       title: msg('Help'),
       sections: [
         { id: 'keyboard', label: msg('Keyboard'), icon: 'keyboard', keywords: msg('shortcuts keys hotkeys') },
-        { id: 'about', label: msg('About'), icon: 'info', keywords: msg('version data folder licences licenses open source credits') },
+        { id: 'about', label: msg('About'), icon: 'info', keywords: msg('version licences licenses open source credits') },
       ],
     },
   ]
   const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
-  let scroller: HTMLDivElement
-  let current = $state('appearance')
+  let scroller = $state<HTMLDivElement>()
+  let current = $state<SettingsPanelId>(last)
   let query = $state('')
   let folderError = $state<string | null>(null)
   let audioRoots = $state<string[]>([])
@@ -90,6 +99,21 @@
   const terms = $derived(query.trim().toLowerCase().split(/\s+/).filter(Boolean))
   const matches = (s: Section) => terms.every((t) => `${tr(s.label)} ${tr(s.keywords)} ${s.label} ${s.keywords}`.toLowerCase().includes(t))
   const shown = $derived(new Set(SECTIONS.filter(matches).map((s) => s.id)))
+  /** One panel at a time; a search shows every panel that matches. */
+  const visible = (id: SettingsPanelId) => (terms.length ? shown.has(id) : current === id)
+
+  function show(id: SettingsPanelId) {
+    query = ''
+    current = last = id
+    scroller?.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  // A link to a panel works even when Settings is already open.
+  $effect(() => {
+    void nav.moves
+    const route = nav.route
+    if (route.name === 'settings' && route.panel) untrack(() => show(route.panel!))
+  })
 
   async function addDictionary() {
     dictError = null
@@ -219,44 +243,13 @@
     free.load()
   })
 
-  // Highlight the section being read in the side index: the last one whose
-  // heading has reached the top, or the last one when scrolled to the end.
-  function track() {
-    const sections = [...scroller.querySelectorAll<HTMLElement>('section[id]:not([hidden])')]
-    if (!sections.length) return
-    const top = scroller.scrollTop + scroller.offsetTop + 40
-    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4
-    let id = sections[0].id
-    for (const s of sections) if (s.offsetTop <= top) id = s.id
-    current = atEnd ? sections.at(-1)!.id : id
-  }
-
-  // While a jump scrolls, the clicked section stays highlighted.
-  let target: string | null = null
-  let settle: ReturnType<typeof setTimeout> | undefined
-  function onScroll() {
-    clearTimeout(settle)
-    if (target) settle = setTimeout(() => (target = null), 150)
-    else track()
-  }
-
-  function goTo(id: string) {
-    // Scroll only this panel: scrollIntoView would also shift the whole window.
-    const section = scroller.querySelector<HTMLElement>(`#${id}`)
-    if (!section) return
-    current = target = id
-    const top = section.offsetTop - scroller.offsetTop - 12
-    if (Math.abs(scroller.scrollTop - top) < 2) target = null
-    scroller.scrollTo({ top, behavior: 'smooth' })
-  }
-
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && query) {
       e.stopPropagation()
       query = ''
     } else if (e.key === 'Enter') {
       const first = SECTIONS.find((s) => shown.has(s.id))
-      if (first) goTo(first.id)
+      if (first) show(first.id)
     }
   }
 
@@ -333,6 +326,16 @@
     { id: 'large', label: msg('Large'), w: 16 },
   ]
 
+  const lastScan = $derived(
+    scan.report && !scan.running
+      ? [
+          trn(scan.report.found, '{n} book in {time}.', '{n} books in {time}.', { time: formatDuration(scan.report.elapsed_ms) }),
+          tr('New: {added}.', { added: formatCount(scan.report.added) }),
+          scan.report.errors ? tr('Could not be read fully: {errors}.', { errors: formatCount(scan.report.errors) }) : '',
+          ].join(' ')
+      : tr('Find books added, moved or deleted in your folders.'),
+  )
+
   const r = $derived(readerSettings.value)
   const readerTheme = $derived(THEMES[r.theme])
 
@@ -392,7 +395,7 @@
       {#if g.sections.some((s) => shown.has(s.id))}
         <span class="group">{tr(g.title)}</span>
         {#each g.sections.filter((s) => shown.has(s.id)) as s (s.id)}
-          <button class="ghost" class:current={current === s.id} aria-current={current === s.id ? 'true' : undefined} onclick={() => goTo(s.id)}>
+          <button class="ghost" class:current={!terms.length && current === s.id} aria-current={!terms.length && current === s.id ? 'true' : undefined} onclick={() => show(s.id)}>
             <Icon name={s.icon} size={16} />
             {tr(s.label)}
           </button>
@@ -402,7 +405,7 @@
     {#if shown.size === 0}<p class="no-match">{tr('No settings match “{query}”.', { query: query.trim() })}</p>{/if}
   </nav>
 
-  <div class="scroller" bind:this={scroller} onscroll={onScroll}>
+  <div class="scroller" bind:this={scroller}>
     {#snippet head(id: string, title: string)}
       <header>
         <h2>{tr(title)}</h2>
@@ -411,9 +414,15 @@
     {/snippet}
 
     <!-- Appearance -->
-    <section id="appearance" hidden={!shown.has('appearance')} in:rise={{ delay: 40 }}>
+    <section id="appearance" hidden={!visible('appearance')}>
       {@render head('appearance', tr('Appearance'))}
       <div class="card">
+        <SettingRow label={tr('Language')} description={tr('Menus, buttons and messages. Your books stay as they are.')}>
+          <select id="language" aria-label={tr('Language')} value={ui.value.language} onchange={(e) => ui.update({ language: e.currentTarget.value })}>
+            <option value="system">{tr('Same as the system')}</option>
+            {#each LANGUAGES as l (l.code)}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
+          </select>
+        </SettingRow>
         <SettingRow label={tr('Theme')} description={tr('Follow the system, or keep Biblion light or dark.')} wide>
           <div class="themes" role="radiogroup" aria-label={tr('Theme')}>
             {#each THEME_OPTIONS as t (t.id)}
@@ -436,12 +445,6 @@
             {/each}
           </div>
         </SettingRow>
-        <SettingRow label={tr('Language')} description={tr('Menus, buttons and messages. Your books stay as they are.')}>
-          <select id="language" aria-label={tr('Language')} value={ui.value.language} onchange={(e) => ui.update({ language: e.currentTarget.value })}>
-            <option value="system">{tr('Same as the system')}</option>
-            {#each LANGUAGES as l (l.code)}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
-          </select>
-        </SettingRow>
         <SettingRow label={tr('Accent colour')} description={tr('Buttons, progress and highlights in the library.')}>
           <div class="accents" role="radiogroup" aria-label={tr('Accent colour')}>
             {#each Object.entries(ACCENTS) as [id, a] (id)}
@@ -460,6 +463,10 @@
             {/each}
           </div>
         </SettingRow>
+      </div>
+
+      <h3>{tr('Covers')}</h3>
+      <div class="card">
         <SettingRow label={tr('Cover size')} description={tr('How big books are in the grid.')}>
           <div class="segmented">
             {#each SIZES as s (s.id)}
@@ -476,6 +483,10 @@
           checked={ui.value.showCaptions}
           onchange={(v) => ui.update({ showCaptions: v })}
         />
+      </div>
+
+      <h3>{tr('Window')}</h3>
+      <div class="card">
         <Switch
           label={tr('Compact sidebar')}
           description={tr('Show only icons in the sidebar. Toggle it any time with Ctrl+B.')}
@@ -492,9 +503,9 @@
     </section>
 
     <!-- Library -->
-    <section id="library" hidden={!shown.has('library')}>
+    <section id="library" hidden={!visible('library')}>
       {@render head('library', tr('Library'))}
-      <h3>{tr('Folders')}</h3>
+      <h3>{tr('Book folders')}</h3>
       <div class="card">
         <p class="hint">{tr('Biblion looks for books in these folders and all their subfolders. The formats it reads are listed under Formats.')}</p>
         {#each roots as root (root)}
@@ -509,25 +520,10 @@
         {#if folderError}<p class="error">{folderError}</p>{/if}
         <div class="buttons">
           <button onclick={addFolder} disabled={scan.running}><Icon name="plus" size={15} /> {tr('Add folder…')}</button>
-          <span class="spacer"></span>
-          {#if scan.running}
-            <button onclick={() => scan.cancel()}>{tr('Cancel scan')}</button>
-          {:else}
-            <button disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start(true)} title={tr('Read every file again')}>{tr('Full rescan')}</button>
-            <button class="primary" disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start()}>{tr('Scan now')}</button>
-          {/if}
         </div>
-        {#if scan.running}
-          <div class="progress"><div style:width="{(scan.fraction ?? 0.05) * 100}%"></div></div>
-          <p class="hint">
-            {scan.phase === 'walking'
-              ? tr('Looking for books… {found} found', { found: formatCount(scan.found) })
-              : tr('Reading {done} of {total}…', { done: formatCount(scan.done), total: formatCount(scan.total) })}
-          </p>
-        {/if}
       </div>
 
-      <h3>{tr('Audiobooks')}</h3>
+      <h3>{tr('Audiobook folders')}</h3>
       <div class="card">
         <p class="hint">
           {tr('Choose where your audiobooks are. An M4B file is a book, and so is a folder of MP3 or other audio files, one per chapter. Audio outside these folders is left alone, so your music never mixes with your books.')}
@@ -549,6 +545,22 @@
 
       <h3>{tr('Keeping up to date')}</h3>
       <div class="card">
+        <SettingRow label={tr('Look for changes')} description={lastScan}>
+          {#if scan.running}
+            <button onclick={() => scan.cancel()}>{tr('Cancel scan')}</button>
+          {:else}
+            <button disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start(true)} title={tr('Read every file again')}>{tr('Full rescan')}</button>
+            <button class="primary" disabled={roots.length + audioRoots.length === 0} onclick={() => scan.start()}>{tr('Scan now')}</button>
+          {/if}
+        </SettingRow>
+        {#if scan.running}
+          <div class="progress"><div style:width="{(scan.fraction ?? 0.05) * 100}%"></div></div>
+          <p class="hint">
+            {scan.phase === 'walking'
+              ? tr('Looking for books… {found} found', { found: formatCount(scan.found) })
+              : tr('Reading {done} of {total}…', { done: formatCount(scan.done), total: formatCount(scan.total) })}
+          </p>
+        {/if}
         <Switch
           label={tr('Watch folders for changes')}
           description={tr('Books you add, move or delete in these folders show up on their own, a few seconds later. Files still downloading are read again once they settle.')}
@@ -561,26 +573,21 @@
           checked={ui.value.scanOnStartup}
           onchange={(v) => ui.update({ scanOnStartup: v })}
         />
-        {#if scan.report && !scan.running}
-          <SettingRow
-            label={tr('Last scan')}
-            description={[
-              trn(scan.report.found, '{n} book in {time}.', '{n} books in {time}.', { time: formatDuration(scan.report.elapsed_ms) }),
-              tr('New: {added}.', { added: formatCount(scan.report.added) }),
-              scan.report.errors ? tr('Could not be read fully: {errors}.', { errors: formatCount(scan.report.errors) }) : '',
-            ].join(' ')}
-          />
-        {/if}
+      </div>
+
+      <h3>{tr('Maintenance')}</h3>
+      <div class="card">
         <SettingRow label={tr('Library health')} description={tr('Duplicates, missing files and books that could not be read.')}>
-          <button onclick={() => nav.jump({ name: 'health' })}><Icon name="pulse" size={15} /> {tr('Open')}</button>
+          <button onclick={() => nav.go({ name: 'health' })}><Icon name="pulse" size={15} /> {tr('Open')}</button>
         </SettingRow>
       </div>
     </section>
 
     <!-- Reading -->
-    <section id="reading" hidden={!shown.has('reading')}>
+    <section id="reading" hidden={!visible('reading')}>
       {@render head('reading', tr('Reading'))}
-      <p class="hint">{tr('Defaults for every book. You can also change them while reading, from the Aa button.')}</p>
+      <p class="hint">{tr('How your books open. What you change while reading is saved here too.')}</p>
+      <h3>{tr('Books')}</h3>
       <div class="reading">
         <div
           class="card reader-settings"
@@ -612,10 +619,52 @@
           <p>{tr('She chose a volume at random, opened it near the middle, and began to read.')}</p>
         </div>
       </div>
+
+      <h3>{tr('Comics and manga')}</h3>
+      <div
+        class="card reader-settings"
+        style:--r-bg="var(--surface)"
+        style:--r-fg="var(--text)"
+        style:--r-link="var(--accent)"
+        style:--r-border="var(--border)"
+        style:--r-muted="var(--muted)"
+        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
+      >
+        <ComicSettings />
+      </div>
+
+      <h3>{tr('Audiobooks')}</h3>
+      <div class="card">
+        <SettingRow label={tr('Speed')} description={tr('How fast audiobooks are read to you.')}>
+          <select aria-label={tr('Speed')} value={player.speed} onchange={(e) => player.setSpeed(Number(e.currentTarget.value))}>
+            {#each [...new Set([...SPEEDS, player.speed])].sort((a, b) => a - b) as speed (speed)}
+              <option value={speed}>{formatNumber(speed)}×</option>
+            {/each}
+          </select>
+        </SettingRow>
+      </div>
+
+      <h3>{tr('Reading goal')}</h3>
+      <div class="card">
+        <SettingRow label={tr('Books to finish each year')} description={tr('Your progress is shown in Stats. Leave it at 0 for no goal.')}>
+          <input
+            class="goal"
+            type="number"
+            min="0"
+            max="1000"
+            aria-label={tr('Books to finish each year')}
+            value={ui.value.readingGoal}
+            onchange={(e) => {
+              ui.update({ readingGoal: Number(e.currentTarget.value) || 0 })
+              e.currentTarget.value = String(ui.value.readingGoal)
+            }}
+          />
+        </SettingRow>
+      </div>
     </section>
 
     <!-- Dictionaries -->
-    <section id="dictionaries" hidden={!shown.has('dictionaries')}>
+    <section id="dictionaries" hidden={!visible('dictionaries')}>
       {@render head('dictionaries', tr('Dictionaries'))}
       <p class="hint">
         {tr('Select a word while reading and choose')} <em>{tr('Define')}</em>{tr('. Offline dictionaries in StarDict format are searched first; free ones for many languages are available from')}
@@ -638,16 +687,19 @@
             <Icon name="plus" size={15} />
             {installing ? tr('Installing…') : tr('Add dictionary…')}
           </button>
-          <span class="hint inline">.ifo, .zip, .tar.gz or .tar.xz</span>
+          <span class="hint inline">.ifo, .zip, .tar.gz, .tar.xz</span>
         </div>
       </div>
-      <p class="hint see-also">
-        {tr('Online lookups are in')} <button class="text-link" onclick={() => goTo('privacy')}>{tr('Privacy & online')}</button>.
-      </p>
+      <h3>{tr('When a word is not found')}</h3>
+      <div class="card">
+        <SettingRow label={tr('Online lookups')} description={ui.value.onlineWords ? tr('On: Wiktionary is asked.') : tr('Off: nothing is asked online.')}>
+          <button onclick={() => show('privacy')}>{tr('Privacy & online')}</button>
+        </SettingRow>
+      </div>
     </section>
 
     <!-- Ambience -->
-    <section id="ambience" hidden={!shown.has('ambience')}>
+    <section id="ambience" hidden={!visible('ambience')}>
       {@render head('ambience', tr('Ambience'))}
       <p class="hint">
         {tr('A soundscape made live for reading: it never repeats, follows the time of day and answers your page turns. Mix in rain, a fireplace or the sea, add your own music, and let it fade out with the sleep timer.')}
@@ -658,68 +710,76 @@
     </section>
 
     <!-- Backup -->
-    <section id="backup" hidden={!shown.has('backup')}>
+    <section id="backup" hidden={!visible('backup')}>
       {@render head('backup', tr('Backup'))}
       <p class="hint">
         {tr('Your highlights, notes, reading progress, collections and reading time live in Biblion’s database. A backup keeps them safe, and brings them back on this computer or another one, even if your books moved.')}
       </p>
-      <div class="actions">
-        <button class="action primary" disabled={!!backupBusy} onclick={saveBackup}>
-          <Icon name="save" size={20} />
-          <strong>{tr('Back up now…')}</strong>
-          <small>{tr('Everything in one small file.')}</small>
-        </button>
-        <button class="action" disabled={!!backupBusy} onclick={() => restoreBackup(null)}>
-          <Icon name="clock" size={20} />
-          <strong>{tr('Restore from a file…')}</strong>
-          <small>{tr('See what changes before anything does.')}</small>
-        </button>
-        <button class="action" disabled={!!backupBusy} onclick={exportAllNotes}>
-          <Icon name="quote" size={20} />
-          <strong>{tr('Export notes as Markdown…')}</strong>
-          <small>{tr('Every highlight and note, book by book.')}</small>
-        </button>
-      </div>
       {#if backupMessage}<p class="hint backup-message" role="status">{backupMessage}</p>{/if}
       {#if backupError}<p class="error">{backupError}</p>{/if}
+
+      <h3>{tr('Make a copy')}</h3>
       <div class="card">
-        <Switch
-          label={tr('Also restore preferences')}
-          description={tr('Reading, appearance and ambience settings from the backup replace yours. Library folders never change.')}
-          checked={restorePrefs}
-          onchange={(v) => (restorePrefs = v)}
-        />
+        <SettingRow label={tr('Back up to a file')} description={tr('Everything in one small file.')}>
+          <button class="primary" disabled={!!backupBusy} onclick={saveBackup}><Icon name="save" size={15} /> {tr('Back up now…')}</button>
+        </SettingRow>
         <Switch
           label={tr('Automatic backups')}
           description={tr('A copy every day in Biblion’s data folder. The last seven are kept.')}
           checked={autoBackup}
           onchange={setAutoBackup}
         />
+      </div>
+
+      <h3>{tr('Restore')}</h3>
+      <div class="card">
+        <SettingRow label={tr('From a file')} description={tr('See what changes before anything does.')}>
+          <button disabled={!!backupBusy} onclick={() => restoreBackup(null)}>{tr('Restore from a file…')}</button>
+        </SettingRow>
+        <Switch
+          label={tr('Also restore preferences')}
+          description={tr('Reading, appearance and ambience settings from the backup replace yours. Library folders never change.')}
+          checked={restorePrefs}
+          onchange={(v) => (restorePrefs = v)}
+        />
         {#if autoBackups.length}
-          <ul class="auto-backups">
-            {#each autoBackups as b (b.path)}
-              <li>
-                <Icon name="clock" size={14} />
-                <span class="when">{formatDate(b.created_at)}</span>
-                <span class="size">{formatBytes(b.size)}</span>
-                <span class="spacer"></span>
-                <button class="ghost small" disabled={!!backupBusy} onclick={() => restoreBackup(b.path)}>{tr('Restore')}</button>
-              </li>
-            {/each}
-          </ul>
-          <div class="buttons">
-            <button class="ghost" onclick={showBackupsFolder}><Icon name="folder" size={15} /> {tr('Show folder')}</button>
-          </div>
+          <SettingRow label={tr('From an automatic backup')} wide>
+            <ul class="auto-backups">
+              {#each autoBackups as b (b.path)}
+                <li>
+                  <Icon name="clock" size={14} />
+                  <span class="when">{formatDate(b.created_at)}</span>
+                  <span class="size">{formatBytes(b.size)}</span>
+                  <span class="spacer"></span>
+                  <button class="ghost small" disabled={!!backupBusy} onclick={() => restoreBackup(b.path)}>{tr('Restore')}</button>
+                </li>
+              {/each}
+            </ul>
+          </SettingRow>
         {/if}
+      </div>
+
+      <h3>{tr('Your files')}</h3>
+      <div class="card">
+        <SettingRow label={tr('Highlights and notes')} description={tr('Every highlight and note, book by book.')}>
+          <button disabled={!!backupBusy} onclick={exportAllNotes}>{tr('Export notes as Markdown…')}</button>
+        </SettingRow>
+        <SettingRow label={tr('Library data')} description={dataDir || '…'}>
+          <button class="ghost" onclick={copyDataDir}><Icon name={copied ? 'check' : 'copy'} size={15} /> {copied ? tr('Copied') : tr('Copy path')}</button>
+        </SettingRow>
+        <SettingRow label={tr('Daily copies')} description={tr('The folder where automatic backups are kept.')}>
+          <button class="ghost" onclick={showBackupsFolder}><Icon name="folder" size={15} /> {tr('Show folder')}</button>
+        </SettingRow>
       </div>
     </section>
 
     <!-- Privacy -->
-    <section id="privacy" hidden={!shown.has('privacy')}>
+    <section id="privacy" hidden={!visible('privacy')}>
       {@render head('privacy', tr('Privacy & online'))}
       <p class="hint">
         {tr('Biblion works offline. It has no account and sends no usage data. These are the only things that can reach the internet, and only if you allow them.')}
       </p>
+      <h3>{tr('Dictionaries')}</h3>
       <div class="card">
         <Switch
           label={tr('Look words up online')}
@@ -727,12 +787,20 @@
           checked={ui.value.onlineWords}
           onchange={(v) => ui.update({ onlineWords: v })}
         />
+      </div>
+
+      <h3>{tr('Book details')}</h3>
+      <div class="card">
         <Switch
           label={tr('Find book details online')}
           description={tr('From a book’s details, search Open Library (books) and AniList (manga, manhwa, light novels) at once for its cover, description and subjects. Only the title, author and ISBN you search for are sent, and nothing changes until you choose it.')}
           checked={onlineMetadata.enabled}
           onchange={(v) => onlineMetadata.set(v).catch(() => {})}
         />
+      </div>
+
+      <h3>{tr('Free books')}</h3>
+      <div class="card">
         {#each SOURCES as s (s.id)}
           <Switch
             label={s.one === 'audiobook' ? tr('Free audiobooks from {source}', { source: s.name }) : tr('Free books from {source}', { source: s.name })}
@@ -745,13 +813,13 @@
     </section>
 
     <!-- Keyboard -->
-    <section id="keyboard" hidden={!shown.has('keyboard')}>
+    <section id="keyboard" hidden={!visible('keyboard')}>
       {@render head('keyboard', tr('Keyboard'))}
       <div class="card"><ShortcutList /></div>
     </section>
 
     <!-- About -->
-    <section id="about" hidden={!shown.has('about')}>
+    <section id="about" hidden={!visible('about')}>
       {@render head('about', tr('About'))}
       <div class="card about">
         <div class="logo" aria-hidden="true"><Icon name="reading" size={26} strokeWidth={2} /></div>
@@ -760,18 +828,7 @@
           <p class="hint">{tr('A local library manager for large collections. Everything stays on this computer.')}</p>
         </div>
       </div>
-      {#if library.stats}
-        <div class="facts">
-          <div><span>{formatCount(library.stats.books)}</span>{trn(library.stats.books, 'book', 'books')}</div>
-          <div><span>{formatCount(library.stats.authors)}</span>{tr('authors')}</div>
-          <div><span>{formatCount(library.stats.with_cover)}</span>{tr('with cover')}</div>
-          <div><span>{formatBytes(library.stats.total_bytes)}</span>{tr('of books')}</div>
-        </div>
-      {/if}
       <div class="card">
-        <SettingRow label={tr('Library data')} description={dataDir || '…'}>
-          <button class="ghost" onclick={copyDataDir}><Icon name={copied ? 'check' : 'copy'} size={15} /> {copied ? tr('Copied') : tr('Copy path')}</button>
-        </SettingRow>
         <SettingRow label={tr('Licences')} description={tr('The open-source software inside Biblion, with its authors and terms.')}>
           <button onclick={() => (licences = true)}>{tr('View')}</button>
         </SettingRow>
@@ -894,18 +951,28 @@
     overflow-x: hidden;
     overflow-y: auto;
     padding: 22px 36px 80px 12px;
-    scroll-behavior: smooth;
   }
 
   section {
     max-width: 780px;
     padding-bottom: 36px;
     margin-bottom: 8px;
-    scroll-margin-top: 12px;
+  }
+
+  /* Runs each time a panel is shown. */
+  section:not([hidden]) {
+    animation: panel-in 260ms var(--ease);
   }
 
   section[hidden] {
     display: none;
+  }
+
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
   }
 
   header {
@@ -1160,71 +1227,13 @@
     white-space: nowrap;
   }
 
-  /* Backup: the three things you come here to do. */
-  .actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px;
-    margin-top: 12px;
-  }
-
-  .action {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    padding: 16px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    text-align: left;
-    transition:
-      transform 220ms var(--ease),
-      border-color 200ms ease;
-  }
-
-  .action:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: var(--accent);
-    background: var(--surface);
-  }
-
-  .action :global(svg) {
-    margin-bottom: 6px;
-    color: var(--accent);
-  }
-
-  .action.primary {
-    border-color: transparent;
-    background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #5a2d0c));
-    color: var(--accent-text);
-  }
-
-  .action.primary:hover:not(:disabled) {
-    background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #5a2d0c));
-  }
-
-  .action.primary :global(svg),
-  .action.primary small {
-    color: inherit;
-  }
-
-  .action small {
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.4;
-  }
-
-  .action.primary small {
-    opacity: 0.85;
-  }
-
   .backup-message {
     margin: 12px 0 0;
     color: var(--text);
   }
 
   .auto-backups {
+    flex: 1;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1247,6 +1256,11 @@
   button.small {
     padding: 4px 10px;
     font-size: 12px;
+  }
+
+  .goal {
+    width: 84px;
+    text-align: right;
   }
 
   .spacer {
@@ -1320,31 +1334,6 @@
     background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #5a2d0c));
   }
 
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 12px;
-    margin-top: 12px;
-  }
-
-  .facts div {
-    display: flex;
-    flex-direction: column;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 12px;
-  }
-
-  .facts span {
-    font-family: var(--serif);
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
   .folder button {
     display: inline-flex;
     align-items: center;
@@ -1378,10 +1367,6 @@
     color: var(--accent);
     text-decoration: underline;
     font-size: inherit;
-  }
-
-  .see-also {
-    margin-top: 10px;
   }
 
   .hint.inline {

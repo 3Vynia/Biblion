@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 const calls = (page: Page, cmd: string) =>
@@ -103,7 +104,7 @@ test('a file that cannot be played says so', async ({ page }) => {
 
 test('audiobook folders are chosen in settings', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openPanel(page, 'Library')
   const library = page.locator('#library')
   await expect(library).toContainText('No audiobook folders yet.')
   await page.evaluate(() => (window.__nextPath = '/audiobooks'))
