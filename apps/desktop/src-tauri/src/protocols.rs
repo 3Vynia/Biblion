@@ -197,6 +197,8 @@ fn image_type(bytes: &[u8]) -> &'static str {
 
 /// `/<book_id>/<page index>` → the page image of a comic.
 pub fn comic_page(lib: &Library, path: &str, _range: Option<&str>) -> HttpResponse {
+    // The web view sends the slash between both numbers encoded.
+    let path = path.replace("%2F", "/").replace("%2f", "/");
     let mut parts = path.trim_start_matches('/').split('/');
     let (Some(Ok(id)), Some(Ok(index))) = (parts.next().map(str::parse::<i64>), parts.next().map(str::parse::<usize>))
     else {
@@ -227,6 +229,39 @@ mod tests {
         assert!(!valid_cover_key("%2e%2e"));
         assert_eq!(first_segment("/abc?x=1"), "abc");
         assert_eq!(first_segment("/../etc/passwd"), "..");
+    }
+
+    #[test]
+    fn serves_comic_pages_as_the_web_view_asks_for_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        let books = tmp.path().join("books");
+        fs::create_dir(&books).unwrap();
+        let mut tar = Vec::new();
+        for (name, page) in [("1.png", b"\x89PNG one"), ("2.png", b"\x89PNG two")] {
+            let mut head = [0u8; 512];
+            head[..name.len()].copy_from_slice(name.as_bytes());
+            head[100..107].copy_from_slice(b"0000644");
+            head[124..135].copy_from_slice(format!("{:011o}", page.len()).as_bytes());
+            head[148..156].fill(b' ');
+            head[156] = b'0';
+            head[257..262].copy_from_slice(b"ustar");
+            let sum: u32 = head.iter().map(|b| u32::from(*b)).sum();
+            head[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
+            tar.extend(head);
+            tar.extend(page);
+            tar.resize(tar.len().next_multiple_of(512), 0);
+        }
+        tar.extend([0u8; 1024]);
+        fs::write(books.join("Comic 1.cbt"), tar).unwrap();
+        let lib = Library::open(tmp.path().join("data")).unwrap();
+        lib.scan(&biblion_core::scanner::ScanOptions { roots: vec![books], ..Default::default() }, &|_| {}).unwrap();
+        let id = lib.list_books(&Default::default()).unwrap().items[0].id;
+        // `convertFileSrc` encodes the slash.
+        for path in [format!("/{id}%2F1"), format!("/{id}/1")] {
+            let page = comic_page(&lib, &path, None);
+            assert_eq!(page.status(), StatusCode::OK, "{path}");
+            assert_eq!(page.body().as_slice(), b"\x89PNG two");
+        }
     }
 
     #[test]
