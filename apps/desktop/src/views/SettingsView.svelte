@@ -126,7 +126,7 @@
     const picked = await open({
       multiple: false,
       title: tr('Choose a StarDict dictionary'),
-      filters: [{ name: tr('StarDict dictionary'), extensions: ['ifo', 'zip', 'gz', 'tgz', 'xz', 'txz', 'tar'] }],
+      filters: [{ name: tr('StarDict dictionary'), extensions: ['ifo', 'zip', 'gz', 'tgz', 'xz', 'txz', 'zst', 'tar'] }],
     })
     if (typeof picked !== 'string') return
     installing = true
@@ -381,7 +381,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? ['FreeDict'] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: 'Biblion 0.1.1',
   })
@@ -722,7 +722,7 @@
             <Icon name="plus" size={15} />
             {installing ? tr('Installing…') : tr('Add dictionary…')}
           </button>
-          <span class="hint inline">.ifo, .zip, .tar.gz, .tar.xz</span>
+          <span class="hint inline">.ifo, .zip, .tar.gz, .tar.xz, .tar.zst</span>
         </div>
       </div>
 
@@ -827,8 +827,8 @@
           onchange={(v) => ui.update({ onlineWords: v })}
         />
         <Switch
-          label={tr('Download dictionaries from FreeDict')}
-          description={tr('Shows the free dictionaries of freedict.org and installs the ones you choose. Only the name of the dictionary is asked for.')}
+          label={tr('Download dictionaries')}
+          description={tr('Shows the free dictionaries of Wiktionary and FreeDict and installs the ones you choose. Only the name of the dictionary is asked for.')}
           checked={dictionaries.enabled}
           onchange={(v) => dictionaries.set(v).catch(() => {})}
         />

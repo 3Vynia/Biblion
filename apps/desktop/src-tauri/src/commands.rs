@@ -28,6 +28,7 @@ use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::freedict;
+use crate::wiktionary;
 use crate::music::{self, MusicLibrary};
 use crate::online::{Details, NetError, SourceResults, Sources};
 use crate::watcher::FolderWatcher;
@@ -51,6 +52,7 @@ pub struct AppState {
     /// Downloads under way, to stop them.
     pub downloads: Arc<Mutex<HashMap<(Source, String), Arc<AtomicBool>>>>,
     pub freedict: Arc<freedict::Client>,
+    pub wiktionary: Arc<wiktionary::Client>,
     /// The dictionary being downloaded, one at a time, to stop it.
     pub dictionary_download: Mutex<Option<Arc<AtomicBool>>>,
     /// Set while details are being written into files; stops it.
@@ -1064,23 +1066,50 @@ pub fn set_online_dictionaries(state: State<'_, AppState>, on: bool) -> CmdResul
 }
 
 /// Runs a request on the blocking pool, only when the user allowed it.
-async fn freedict<T, F>(state: &AppState, f: F) -> CmdResult<T>
+async fn dictionaries<T, F>(state: &AppState, f: F) -> CmdResult<T>
 where
     T: Send + 'static,
-    F: FnOnce(&freedict::Client) -> Result<T, CmdError> + Send + 'static,
+    F: FnOnce(&freedict::Client, &wiktionary::Client) -> Result<T, CmdError> + Send + 'static,
 {
     if !state.settings.lock().unwrap().online_dictionaries.unwrap_or(false) {
         return Err(CmdError::new("disabled", "Downloading dictionaries is turned off in Settings"));
     }
-    let client = state.freedict.clone();
-    tauri::async_runtime::spawn_blocking(move || f(&client))
+    let (free, wikt) = (state.freedict.clone(), state.wiktionary.clone());
+    tauri::async_runtime::spawn_blocking(move || f(&free, &wikt))
         .await
         .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
 }
 
+/// What can be downloaded. One source failing does not hide the other.
+#[derive(Default, serde::Serialize)]
+pub struct DictionaryOffers {
+    offers: Vec<freedict::Offer>,
+    failed: Option<String>,
+}
+
 #[tauri::command]
-pub async fn dictionary_offers(state: State<'_, AppState>) -> CmdResult<Vec<freedict::Offer>> {
-    freedict(&state, |c| Ok(c.offers()?)).await
+pub async fn dictionary_offers(state: State<'_, AppState>) -> CmdResult<DictionaryOffers> {
+    dictionaries(&state, |free, wikt| {
+        let (a, b) = std::thread::scope(|s| {
+            let a = s.spawn(|| free.offers());
+            let b = wikt.offers();
+            (a.join().unwrap_or_else(|_| Err(NetError::Invalid(freedict::NAME, "the request stopped".into()))), b)
+        });
+        match (a, b) {
+            (Err(e), Err(_)) => Err(e.into()),
+            (a, b) => {
+                let mut all = DictionaryOffers::default();
+                for r in [b, a] {
+                    match r {
+                        Ok(offers) => all.offers.extend(offers),
+                        Err(e) => all.failed = Some(e.to_string()),
+                    }
+                }
+                Ok(all)
+            }
+        }
+    })
+    .await
 }
 
 /// Downloads and installs a dictionary. An older edition of the same one is
@@ -1096,20 +1125,20 @@ pub async fn download_dictionary(state: State<'_, AppState>, id: String, on_prog
         *running = Some(cancel.clone());
     }
     let lib = state.lib.clone();
-    let result = freedict(&state, move |c| {
+    let result = dictionaries(&state, move |free, wikt| {
         // Next to the dictionaries: same disk, and cleaned up every time.
         let dir = lib.dictionaries_dir().join(".download");
         let run = || {
             std::fs::create_dir_all(&dir).map_err(FreeError::from)?;
             let last = Mutex::new(Instant::now());
-            let file = c.download(&id, &dir, &cancel, &|done| {
+            let progress = |done| {
                 let mut last = last.lock().unwrap();
                 if last.elapsed() >= EVENT_INTERVAL {
                     *last = Instant::now();
                     let _ = on_progress.send(done);
                 }
-            })?;
-            let prefix = freedict::folder_prefix(&id);
+            };
+            let (file, prefix) = if id.starts_with("wiktionary-") { wikt.download(&id, &dir, &cancel, &progress) } else { free.download(&id, &dir, &cancel, &progress) }?;
             let older: Vec<_> = lib.list_dictionaries().into_iter().filter(|d| d.id.starts_with(&prefix)).collect();
             let mut installed = lib.install_dictionary(&file)?;
             for d in older {

@@ -1,9 +1,8 @@
-// Installed dictionaries, and the ones FreeDict offers. The list is asked for
+// Installed dictionaries, and the ones FreeDict and Wiktionary offer. The list is asked for
 // only when the user wants to see it, and nothing is asked until it is turned
 // on (off by default).
 
 import { api, errorMessage, isCancelled } from './api'
-import { i18n } from './i18n.svelte'
 import type { DictionaryInfo, DictionaryOffer } from './types'
 
 /** "eng" → "en" when there is a short code, to compare with the app's. */
@@ -17,7 +16,7 @@ export const shortCode = (code: string) => {
 
 /** What is installed of an offer: nothing, the same edition or an older one. */
 export function offerState(offer: DictionaryOffer, installed: DictionaryInfo[]): 'none' | 'installed' | 'older' {
-  const prefix = `freedict-${offer.id}-`
+  const prefix = offer.folder
   const found = installed.filter((d) => d.id.startsWith(prefix))
   if (!found.length) return 'none'
   return found.some((d) => d.id.slice(prefix.length).split('/')[0].replace(/\.stardict$/, '') === offer.edition) ? 'installed' : 'older'
@@ -53,11 +52,11 @@ class Dictionaries {
     this.loading = true
     this.error = null
     try {
-      const offers = await api.dictionaryOffers()
+      const { offers, failed } = await api.dictionaryOffers()
       if (!this.enabled) return
-      // To the reader's own language is what most people look for.
-      if (!this.from && !this.to) this.to = offers.find((o) => shortCode(o.to) === i18n.language)?.to ?? ''
-      this.offers = offers
+      // One code for each language, whatever the source uses.
+      this.offers = offers.map((o) => ({ ...o, from: shortCode(o.from), to: shortCode(o.to) }))
+      if (failed) this.error = errorMessage(failed)
     } catch (e) {
       this.error = errorMessage(e)
     } finally {

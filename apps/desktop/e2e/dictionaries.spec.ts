@@ -8,14 +8,23 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
   await page.goto('/dev/mock.html')
   await openPanel(page, 'Dictionaries')
   const panel = page.locator('#dictionaries')
-  await expect(panel).toContainText('freedict.org')
+  await expect(panel).toContainText('Wiktionary')
   expect(await calls(page, 'dictionary_offers')).toBe(0)
   await panel.getByRole('button', { name: 'Turn on downloads' }).click()
 
-  // It starts with the ones explained in the language of the app.
-  await expect(panel.getByLabel('Explained in')).toHaveValue('eng')
-  await expect(panel.locator('li')).toHaveCount(4)
-  await panel.getByLabel('Words in').selectOption('deu')
+  // Every language is there, with the reader's own first.
+  await expect(panel.getByLabel('Explained in')).toHaveValue('')
+  await expect(panel.locator('li')).toHaveCount(13)
+  await expect(panel.locator('li').first()).toContainText('English')
+  await expect(panel.locator('li').first()).toContainText('812,474 words')
+  // A language explained in itself; one without a code has its source's name.
+  await expect(panel.getByRole('button', { name: 'Download Spanish → Spanish' })).toBeVisible()
+  await expect(panel.getByText('Old Galician-Portuguese → English')).toBeVisible()
+  await expect(panel.getByText('English → Simple English')).toBeVisible()
+  // Both sources in one list, whatever codes they use.
+  await panel.getByLabel('Words in').selectOption('fr')
+  await expect(panel.locator('li')).toHaveCount(3)
+  await panel.getByLabel('Words in').selectOption('de')
   await expect(panel.locator('li')).toHaveCount(1)
   await expect(panel.locator('li')).toContainText('517,534 words')
   await expect(panel.locator('li')).toContainText('GNU GPL')
@@ -31,8 +40,8 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
 
   // Privacy says so, and turning it off there hides the list.
   await openPanel(page, 'Privacy & online')
-  await expect(page.locator('#privacy .summary')).toContainText('FreeDict')
-  await page.getByText('Download dictionaries from FreeDict').click()
+  await expect(page.locator('#privacy .summary')).toContainText('dictionaries')
+  await page.locator('#privacy').getByText('Download dictionaries', { exact: true }).click()
   await expect(page.locator('#privacy .summary')).toHaveText('Nothing leaves this computer')
   await openPanel(page, 'Dictionaries')
   await expect(panel.getByRole('button', { name: 'Turn on downloads' })).toBeVisible()
@@ -43,7 +52,7 @@ test('a newer edition replaces the old one after asking', async ({ page }) => {
   await openPanel(page, 'Dictionaries')
   const panel = page.locator('#dictionaries')
   await panel.getByRole('button', { name: 'Turn on downloads' }).click()
-  await panel.getByLabel('Explained in').selectOption('spa')
+  await panel.getByLabel('Explained in').selectOption('es')
   await panel.getByRole('button', { name: 'Update' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('2026.12.07')

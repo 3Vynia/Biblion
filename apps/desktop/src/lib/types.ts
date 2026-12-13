@@ -221,9 +221,20 @@ export interface DictionaryInfo {
 }
 
 /** A dictionary FreeDict offers (apps/desktop/src-tauri/src/freedict.rs). */
+export interface DictionaryOffers {
+  offers: DictionaryOffer[]
+  /** Why one of the sources is not in the list. */
+  failed: string | null
+}
+
 export interface DictionaryOffer {
   id: string
-  /** Three-letter language codes. */
+  source: string
+  /** How the folders it is installed in start. */
+  folder: string
+  /** What its source calls the first language. */
+  name: string | null
+  /** Language codes, of two or three letters. */
   from: string
   to: string
   words: number

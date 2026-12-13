@@ -2,11 +2,13 @@
 //! `.dict[.dz]`), the format used by GoldenDict, KOReader and most free
 //! dictionaries (e.g. FreeDict).
 //!
-//! The index is kept in memory (sorted, case-insensitive). Definitions are read
+//! The index is kept in memory (sorted, case-insensitive), with the other forms
+//! of each word when the dictionary lists them (`.syn`). Definitions are read
 //! from disk on demand; for dictzip files (`.dict.dz`) only the compressed
 //! chunks that hold the definition are inflated, so large dictionaries stay
 //! cheap.
 
+use std::borrow::Cow;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -41,13 +43,6 @@ pub struct Definition {
     pub markup: bool,
 }
 
-struct IndexEntry {
-    key: String,
-    word: String,
-    offset: u64,
-    size: u32,
-}
-
 enum Data {
     Plain(PathBuf),
     DictZip(DictZip),
@@ -56,7 +51,9 @@ enum Data {
 
 pub struct Dictionary {
     pub info: DictionaryInfo,
-    index: Vec<IndexEntry>,
+    index: Words,
+    /// Other forms ("dijeron"), each with the position of its word ("decir").
+    forms: Option<Words>,
     data: Data,
     types: Option<String>,
 }
@@ -102,8 +99,11 @@ impl Dictionary {
         }
         let raw = read_file(&idx_path)?;
         let idx = if idx_path.extension().is_some_and(|e| e == "gz") { gunzip(&raw, MAX_INDEX_BYTES)? } else { raw };
-        let mut index = parse_index(&idx, offset_bits == 64)?;
-        index.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.word.cmp(&b.word)));
+        let index = Words::parse(idx, if offset_bits == 64 { 12 } else { 8 })?;
+        // A dictionary is still useful when its list of forms is not.
+        let forms = sibling(ifo, &["syn"])
+            .filter(|p| fs::metadata(p).is_ok_and(|m| m.len() <= MAX_INDEX_BYTES))
+            .and_then(|p| Words::parse(read_file(&p).ok()?, 4).ok());
 
         let dict_path = sibling(ifo, &["dict.dz", "dict", "dict.gz"]).ok_or_else(|| bad("missing .dict file"))?;
         let name_str = dict_path.to_string_lossy();
@@ -117,9 +117,9 @@ impl Dictionary {
             }
         };
 
-        let word_count = index.len() as u64;
+        let word_count = index.starts.len() as u64;
         let about = field("description").filter(|s| !s.is_empty());
-        Ok(Self { info: DictionaryInfo { id, name, word_count, about }, index, data, types })
+        Ok(Self { info: DictionaryInfo { id, name, word_count, about }, index, forms, data, types })
     }
 
     fn read(&self, offset: u64, size: u32) -> Result<Vec<u8>> {
@@ -147,44 +147,102 @@ impl Dictionary {
     pub fn lookup(&self, word: &str) -> Vec<Definition> {
         let spellings = candidates(word);
         let (exact, others) = spellings.split_at(1);
-        let mut hits = self.entries(&exact[0]);
+        let mut hits = self.entries(&exact[0], word.trim());
         if hits.is_empty() {
-            hits = others.iter().flat_map(|w| self.entries(w)).take(MAX_RESULTS_PER_DICTIONARY).collect();
+            hits = others.iter().flat_map(|w| self.entries(w, w)).take(MAX_RESULTS_PER_DICTIONARY).collect();
         }
         hits.into_iter()
-            .filter_map(|e| {
-                let bytes = self.read(e.offset, e.size).ok()?;
+            .filter_map(|n| {
+                let (offset, size) = self.place(n)?;
+                let bytes = self.read(offset, size).ok()?;
                 let (body, markup) = decode_entry(&bytes, self.types.as_deref())?;
-                Some(Definition { dictionary: self.info.name.clone(), word: e.word.clone(), body, markup })
+                Some(Definition { dictionary: self.info.name.clone(), word: self.index.word(n).into_owned(), body, markup })
             })
             .collect()
     }
 
-    fn entries(&self, key: &str) -> Vec<&IndexEntry> {
-        let start = self.index.partition_point(|e| e.key.as_str() < key);
-        self.index[start..].iter().take_while(|e| e.key == key).take(MAX_RESULTS_PER_DICTIONARY).collect()
+    /// The words written like `key`, and those it is a form of. Names and
+    /// initials ("Casas", "RAN") go last, unless they were asked for.
+    fn entries(&self, key: &str, typed: &str) -> Vec<u32> {
+        let (mut found, others): (Vec<u32>, Vec<u32>) = self.index.find(key).partition(|&n| {
+            let word = self.index.word(n);
+            word == key || word == typed
+        });
+        if let Some(forms) = &self.forms {
+            let count = self.index.starts.len() as u32;
+            let mut words: Vec<u32> = forms
+                .find(key)
+                .map(|f| u32::from_be_bytes(forms.tail(f).try_into().unwrap()))
+                .filter(|n| *n < count && !found.contains(n) && !others.contains(n))
+                .collect();
+            // The commoner a word, the more there is to say about it: "casas"
+            // is "casa" before "casar", and "went" is "go" before "wend".
+            words.sort_by_key(|&n| (std::cmp::Reverse(self.place(n).map(|p| p.1)), n));
+            words.dedup();
+            found.extend(words);
+        }
+        found.extend(others);
+        found.truncate(MAX_RESULTS_PER_DICTIONARY);
+        found
+    }
+
+    fn place(&self, n: u32) -> Option<(u64, u32)> {
+        let (offset, size) = self.index.tail(n).split_last_chunk::<4>()?;
+        let offset = offset.iter().fold(0u64, |o, &b| o << 8 | b as u64);
+        Some((offset, u32::from_be_bytes(*size)))
     }
 }
 
-fn parse_index(bytes: &[u8], offsets_64: bool) -> Result<Vec<IndexEntry>> {
-    let width = if offsets_64 { 8 } else { 4 };
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        let end = bytes[i..].iter().position(|&b| b == 0).map(|p| i + p).ok_or_else(|| bad("truncated index"))?;
-        let word = String::from_utf8_lossy(&bytes[i..end]).into_owned();
-        let p = end + 1;
-        let fields = bytes.get(p..p + width + 4).ok_or_else(|| bad("truncated index"))?;
-        let offset = if offsets_64 {
-            u64::from_be_bytes(fields[..8].try_into().unwrap())
-        } else {
-            u32::from_be_bytes(fields[..4].try_into().unwrap()) as u64
-        };
-        let size = u32::from_be_bytes(fields[width..width + 4].try_into().unwrap());
-        out.push(IndexEntry { key: word.to_lowercase(), word, offset, size });
-        i = p + width + 4;
+/// A sorted word list as it is in the file: words ending in NUL, each followed
+/// by `tail` bytes. The bytes stay whole, since a big dictionary has millions
+/// of words and a `String` for each would take several times the memory.
+struct Words {
+    bytes: Vec<u8>,
+    tail: usize,
+    /// Where each word starts, in the order of the file.
+    starts: Vec<u32>,
+    /// Positions in `starts`, by word in lower case.
+    sorted: Vec<u32>,
+}
+
+impl Words {
+    fn parse(bytes: Vec<u8>, tail: usize) -> Result<Self> {
+        let mut starts = Vec::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let end = bytes[i..].iter().position(|&b| b == 0).map(|p| i + p).ok_or_else(|| bad("truncated index"))?;
+            if end + 1 + tail > bytes.len() {
+                return Err(bad("truncated index"));
+            }
+            starts.push(i as u32);
+            i = end + 1 + tail;
+        }
+        let mut words = Self { bytes, tail, starts, sorted: Vec::new() };
+        let mut sorted: Vec<u32> = (0..words.starts.len() as u32).collect();
+        sorted.sort_by_cached_key(|&n| words.word(n).to_lowercase());
+        words.sorted = sorted;
+        Ok(words)
     }
-    Ok(out)
+
+    fn end(&self, n: u32) -> usize {
+        let start = self.starts[n as usize] as usize;
+        start + self.bytes[start..].iter().position(|&b| b == 0).unwrap_or(0)
+    }
+
+    fn word(&self, n: u32) -> Cow<'_, str> {
+        String::from_utf8_lossy(&self.bytes[self.starts[n as usize] as usize..self.end(n)])
+    }
+
+    fn tail(&self, n: u32) -> &[u8] {
+        let p = self.end(n) + 1;
+        &self.bytes[p..p + self.tail]
+    }
+
+    /// The words written like `key`, whatever their capitals.
+    fn find<'a>(&'a self, key: &'a str) -> impl Iterator<Item = u32> + 'a {
+        let start = self.sorted.partition_point(|&n| self.word(n).to_lowercase().as_str() < key);
+        self.sorted[start..].iter().copied().take_while(move |&n| self.word(n).to_lowercase() == key)
+    }
 }
 
 /// Takes one field of type `t` off the front of `rest`. Lower-case types are
@@ -417,10 +475,10 @@ fn safe_name(name: &str) -> Option<String> {
 pub fn install(dir: &Path, source: &Path) -> Result<PathBuf> {
     let file_name = source.file_name().and_then(|n| n.to_str()).ok_or_else(|| bad("invalid file name"))?;
     let lower = file_name.to_ascii_lowercase();
-    let stem = ["tar.gz", "tgz", "tar.xz", "txz", "tar", "zip", "ifo"]
+    let stem = ["tar.gz", "tgz", "tar.xz", "txz", "tar.zst", "tar", "zip", "ifo"]
         .iter()
         .find_map(|ext| lower.strip_suffix(&format!(".{ext}")).map(|s| file_name[..s.len()].to_owned()))
-        .ok_or_else(|| bad("choose a StarDict .ifo file, or a .zip / .tar.gz / .tar.xz with one"))?;
+        .ok_or_else(|| bad("choose a StarDict .ifo file, or a .zip / .tar.gz / .tar.xz / .tar.zst with one"))?;
     let mut target = dir.join(&stem);
     let mut n = 2;
     while target.exists() {
@@ -469,6 +527,8 @@ pub fn install(dir: &Path, source: &Path) -> Result<PathBuf> {
                 let mut tarball = Vec::new();
                 lzma_rs::xz_decompress(&mut input, &mut tarball).map_err(bad)?;
                 Box::new(std::io::Cursor::new(tarball))
+            } else if lower.ends_with(".tar.zst") {
+                Box::new(ruzstd::decoding::StreamingDecoder::new(std::io::BufReader::new(f)).map_err(bad)?)
             } else {
                 Box::new(flate2::read::GzDecoder::new(f))
             };
@@ -596,6 +656,47 @@ mod tests {
             assert_eq!(d.lookup("casa")[0].word, "Casa");
             assert!(d.lookup("libraries")[0].body.contains("books"));
             assert!(d.lookup("unknownword").is_empty());
+        }
+    }
+
+    #[test]
+    fn forms_lead_to_their_words() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_dict(tmp.path(), "es", "Español", &[("casa", "Vivienda."), ("casar", "Unir."), ("decir", "Hablar.")], false);
+        let mut syn = Vec::new();
+        for (form, n) in [("casas", 1u32), ("casas", 0), ("casas", 0), ("dijeron", 2), ("lost", 99)] {
+            syn.extend_from_slice(form.as_bytes());
+            syn.push(0);
+            syn.extend_from_slice(&n.to_be_bytes());
+        }
+        fs::write(tmp.path().join("es.syn"), &syn).unwrap();
+        let look = |w: &str| open_all(tmp.path())[0].lookup(w).into_iter().map(|d| d.word).collect::<Vec<_>>();
+        assert_eq!(look("Dijeron"), ["decir"]);
+        assert_eq!(look("casas"), ["casa", "casar"]);
+        assert!(look("lost").is_empty());
+        // A damaged list of forms does not take the dictionary with it.
+        fs::write(tmp.path().join("es.syn"), b"casas\0\0").unwrap();
+        assert_eq!(look("casa"), ["casa"]);
+    }
+
+    /// A downloaded Wiktionary dictionary:
+    /// `BIBLION_DICT=/x/es-es.tar.zst BIBLION_WORDS=casas,dijeron cargo test live_dictionary -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_dictionary() {
+        let source = PathBuf::from(std::env::var("BIBLION_DICT").unwrap());
+        let tmp = tempfile::tempdir_in(source.parent().unwrap()).unwrap();
+        let start = std::time::Instant::now();
+        install(tmp.path(), &source).unwrap();
+        println!("installed in {:?}", start.elapsed());
+        let start = std::time::Instant::now();
+        let all = open_all(tmp.path());
+        println!("{:?} opened in {:?}", all[0].info, start.elapsed());
+        for w in std::env::var("BIBLION_WORDS").unwrap().split(',') {
+            let start = std::time::Instant::now();
+            let found = all[0].lookup(w);
+            println!("{w}: {:?} in {:?}", found.iter().map(|d| (&d.word, d.body.len())).collect::<Vec<_>>(), start.elapsed());
+            assert!(!found.is_empty());
         }
     }
 

@@ -142,7 +142,8 @@ apps/desktop/
   never retries a PDF that failed in the same session.
 - **Dictionaries:** StarDict files (`.ifo` + `.idx[.gz]` + `.dict[.dz]`) in
   the data folder's `dictionaries/`, installed from `.ifo`, `.zip`,
-  `.tar.gz` or `.tar.xz` (FreeDict). dictzip files are read chunk by chunk.
+  `.tar.gz`, `.tar.xz` (FreeDict) or `.tar.zst` (Wiktionary). dictzip files
+  are read chunk by chunk, and `.syn` leads from a form to its word.
   When nothing is found offline the UI can ask Wiktionary (only the word is
   sent; it is off until turned on). Definitions are always shown as plain text.
 - **Ambience** (`src/lib/ambience`): every sound is generated live with Web
@@ -184,8 +185,10 @@ apps/desktop/
   CBT cannot be written and get a CBZ copy. If the user wants it to replace the
   original, the book's row moves to the new file first (same id, progress and
   notes) and the original is deleted last.
-- **Dictionary downloads** (`src-tauri/src/freedict.rs`): off until turned on.
-  The list is FreeDict's own `freedict-database.json`, made for programs like
+- **Dictionary downloads** (`src-tauri/src/{freedict,wiktionary}.rs`): off
+  until turned on. Wiktionary's editions explain each language in itself and in
+  others; `wiktionary_stardict` packs them, and its one page lists them all.
+  They come without checksums, so the exact size is checked. FreeDict's list is its own `freedict-database.json`, made for programs like
   this one. Only StarDict files with a checksum and a known licence are offered;
   each file must match its SHA-512 before it is installed, and its `COPYING`
   stays with it. Biblion ships no dictionaries.

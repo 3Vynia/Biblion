@@ -17,7 +17,7 @@ import type {
   CmdError,
   Definition,
   DictionaryInfo,
-  DictionaryOffer,
+  DictionaryOffers,
   EmbedPlan,
   EmbedReport,
   Format,
@@ -141,7 +141,7 @@ export const api = {
   installDictionary: (path: string) => invoke<DictionaryInfo[]>('install_dictionary', { path }),
   getOnlineDictionaries: () => invoke<boolean>('get_online_dictionaries'),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
-  dictionaryOffers: () => invoke<DictionaryOffer[]>('dictionary_offers'),
+  dictionaryOffers: () => invoke<DictionaryOffers>('dictionary_offers'),
   downloadDictionary(id: string, onProgress: (done: number) => void): Promise<DictionaryInfo[]> {
     const channel = new Channel<number>()
     channel.onmessage = onProgress

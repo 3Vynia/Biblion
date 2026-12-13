@@ -16,6 +16,7 @@ mod openlibrary;
 mod protocols;
 mod settings;
 mod watcher;
+mod wiktionary;
 
 use std::sync::{Arc, Mutex};
 
@@ -105,6 +106,7 @@ fn main() {
                 free: Default::default(),
                 downloads: Default::default(),
                 freedict: Default::default(),
+                wiktionary: Default::default(),
                 dictionary_download: Default::default(),
                 embedding: Default::default(),
             });

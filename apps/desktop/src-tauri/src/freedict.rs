@@ -35,10 +35,15 @@ const LEFT_OUT: [&str; 1] = ["eng-hrv"];
 /// A dictionary that can be downloaded.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Offer {
-    /// The two languages, as in "eng-spa".
+    /// Its own among every source: "eng-spa", "wiktionary-es-es".
     pub id: String,
+    pub source: &'static str,
+    /// How the folders it is installed in start, whatever the edition.
+    pub folder: String,
     pub from: String,
     pub to: String,
+    /// What its source calls the first language, for those without a code.
+    pub name: Option<String>,
     pub words: u64,
     /// Bytes to download.
     pub size: u64,
@@ -47,9 +52,9 @@ pub struct Offer {
     /// installed always shows its own terms.
     pub licence: Option<&'static str>,
     #[serde(skip)]
-    url: String,
+    pub url: String,
     #[serde(skip)]
-    sha512: String,
+    pub sha512: String,
 }
 
 pub struct Client {
@@ -77,23 +82,24 @@ impl Client {
     }
 
     /// Downloads a dictionary into `dir` and checks it is the published one.
-    pub fn download(&self, id: &str, dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<PathBuf, FreeError> {
+    /// Also says how the folders of its other editions start.
+    pub fn download(&self, id: &str, dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(PathBuf, String), FreeError> {
         let offer = self.offers()?.into_iter().find(|o| o.id == id).ok_or(NetError::Http(NAME, 404))?;
         let path = dir.join(file_name(&offer));
         fetch(self.http.open(&offer.url)?, &path, b"\xFD7zXZ", NAME, cancel, &mut 0, progress)?;
         check(&path, &offer.sha512)?;
-        Ok(path)
+        Ok((path, offer.folder))
     }
 }
 
 /// The name decides the folder it is installed in, so it is always the same:
 /// "freedict-eng-spa-2026.12.07.tar.xz".
 fn file_name(o: &Offer) -> String {
-    format!("{}{}.tar.xz", folder_prefix(&o.id), o.edition)
+    format!("{}{}.tar.xz", o.folder, o.edition)
 }
 
 /// How the folders of one dictionary start, whatever the edition.
-pub fn folder_prefix(id: &str) -> String {
+fn folder_prefix(id: &str) -> String {
     format!("freedict-{id}-")
 }
 
@@ -127,6 +133,9 @@ fn parse(list: &Value) -> Vec<Offer> {
             let edition = text(&release["version"]).filter(|e| e.bytes().all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b)))?;
             let sha512 = text(&release["checksum"]).filter(|s| s.len() == 128)?;
             (!LEFT_OUT.contains(&id.as_str())).then(|| Offer {
+                source: NAME,
+                folder: folder_prefix(&id),
+                name: None,
                 from: from.into(),
                 to: to.into(),
                 words: number(&d["headwords"]),
@@ -192,7 +201,7 @@ mod tests {
         println!("{} offers, {} without a known licence", offers.len(), offers.iter().filter(|o| o.licence.is_none()).count());
         let lib = biblion_core::Library::open(&tmp.path().join("data")).unwrap();
         for (id, word) in [("eng-spa", "lighthouses"), ("spa-deu", "casa"), ("deu-eng", "Haus")] {
-            let path = client.download(id, tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap();
+            let (path, _) = client.download(id, tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap();
             let start = std::time::Instant::now();
             lib.install_dictionary(&path).unwrap();
             println!("{id} installed in {:?}", start.elapsed());

@@ -357,7 +357,20 @@ const DICTIONARY_OFFERS = (
     ['fra-eng', 8505, 130000, '0.4.1', 'GNU GPL'],
     ['jpn-eng', 173747, 6113204, '0.1', 'CC BY-SA'],
   ] as const
-).map(([id, words, size, edition, licence]) => ({ id, from: id.slice(0, 3), to: id.slice(4), words, size, edition, licence }))
+)
+  .map(([id, words, size, edition, licence]) => ({ id: id as string, source: 'FreeDict', folder: `freedict-${id}-`, name: null as string | null, from: id.slice(0, 3), to: id.slice(4), words: words as number, size: size as number, edition: edition as string, licence: licence as string }))
+  .concat(
+    (
+      [
+        ['es', 'es', 'Español', 124929, 23178063],
+        ['en', 'en', 'English', 812474, 140965521],
+        ['fr', 'es', 'Francés', 9077, 889381],
+        ['la', 'en', 'Latin', 53000, 9100000],
+        ['roa-opt', 'en', 'Old Galician-Portuguese', 5000, 299000],
+        ['en', 'simple', 'English', 30228, 4169785],
+      ] as const
+    ).map(([from, to, name, words, size]) => ({ id: `wiktionary-${from}-${to}`, source: 'Wiktionary', folder: `wiktionary-${from}-${to}-`, name, from, to, words, size, edition: '20261207', licence: 'CC BY-SA' })),
+  )
 const DEFINITIONS: Record<string, string> = {
   logbook:
     '<div>/<font color="gray">x</font>/<br><div>noun</div></div>A book of records.<div>diario</div><ol><li>First sense.<ol><li><div>bitácora</div></li></ol></li><li><div>registro</div></li></ol>',
@@ -602,8 +615,8 @@ async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], pro
     progress.onmessage((offer.size * i) / 5)
   }
   dictionaries = dictionaries
-    .filter((d) => !d.id.startsWith(`freedict-${offer.id}-`))
-    .concat({ id: `freedict-${offer.id}-${offer.edition}/${offer.id}.ifo`, name: `FreeDict ${offer.id}`, word_count: offer.words, about: null })
+    .filter((d) => !d.id.startsWith(offer.folder))
+    .concat({ id: `${offer.folder}${offer.edition}/${offer.id}.ifo`, name: `${offer.source} ${offer.id}`, word_count: offer.words, about: null })
   return dictionaries
 }
 
@@ -933,7 +946,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'dictionary_offers':
     case 'download_dictionary': {
       if (!onlineDictionaries) throw { code: 'disabled', message: 'Downloading dictionaries is turned off in Settings' }
-      if (cmd === 'dictionary_offers') return DICTIONARY_OFFERS
+      if (cmd === 'dictionary_offers') return { offers: DICTIONARY_OFFERS, failed: null }
       const offer = DICTIONARY_OFFERS.find((o) => o.id === args.id)!
       return downloadDictionary(offer, args.onProgress as { onmessage: (n: number) => void })
     }

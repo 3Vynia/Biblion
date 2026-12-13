@@ -41,9 +41,14 @@ export function markupToText(markup: string): string {
     const numbered = list.tagName === 'OL' && !list.closest('li')
     li.prepend(numbered ? `${[...list.children].indexOf(li) + 1}. ` : '• ')
   }
+  // Wiktionary numbers the senses with <dt>1</dt><dd>…</dd>.
+  for (const dt of doc.querySelectorAll('dt')) {
+    const n = dt.textContent?.trim().match(/^(\d+)\s*(.*)$/s)
+    if (n) dt.textContent = n[2] ? `${n[1]}. (${n[2].trim()})` : `${n[1]}.`
+  }
   return (doc.body.textContent ?? '')
     .replace(/[ \t]*\n\s*/g, '\n')
-    .replace(/^(\d+\.|•)\n(?!•)/gm, '$1 ')
+    .replace(/^(\d+\.(?: \([^\n]*\))?|•)\n(?!•)/gm, '$1 ')
     .trim()
 }
 

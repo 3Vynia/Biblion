@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Free dictionaries to download from FreeDict, by language.
-  import { msg, tr, trn } from '../lib/i18n.svelte'
+  // Free dictionaries to download from Wiktionary and FreeDict, by language.
+  import { i18n, msg, tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { confirm } from '../lib/dialog.svelte'
   import { dictionaries as store, offerState } from '../lib/dictionaries.svelte'
@@ -8,8 +8,15 @@
   import type { DictionaryOffer } from '../lib/types'
   import Icon from './Icon.svelte'
 
+  // Some old languages and dialects have no name here: their source's will do.
+  const named = $derived(new Map(store.offers.filter((o) => o.name).map((o) => [o.from, o.name!])))
+  const nameOf = (code: string) => {
+    if (code === 'simple') return tr('Simple English')
+    const name = languageName(code)
+    return name.toLowerCase() === code ? (named.get(code) ?? code) : name
+  }
   const byName = (codes: string[]) =>
-    [...new Set(codes)].map((code) => ({ code, name: languageName(code) })).sort((a, b) => a.name.localeCompare(b.name))
+    [...new Set(codes)].map((code) => ({ code, name: nameOf(code) })).sort((a, b) => a.name.localeCompare(b.name))
 
   // Each list only has languages that go with the other choice.
   const froms = $derived(byName(store.offers.filter((o) => !store.to || o.to === store.to || o.from === store.from).map((o) => o.from)))
@@ -18,9 +25,20 @@
   const shown = $derived(
     store.offers
       .filter((o) => (!store.from || o.from === store.from) && (!store.to || o.to === store.to))
-      .map((o) => ({ ...o, fromName: languageName(o.from), toName: languageName(o.to), state: offerState(o, store.installed) }))
-      .sort((a, b) => a.fromName.localeCompare(b.fromName) || a.toName.localeCompare(b.toName)),
+      .map((o) => ({ ...o, fromName: nameOf(o.from), toName: nameOf(o.to), state: offerState(o, store.installed) }))
+      .sort((a, b) => rank(a) - rank(b) || a.fromName.localeCompare(b.fromName) || a.toName.localeCompare(b.toName) || b.words - a.words),
   )
+
+  /** The reader's language first, then what is explained in it, then each in its own. */
+  const rank = (o: DictionaryOffer) => (o.to === i18n.language ? (o.from === o.to ? 0 : 1) : o.from === o.to ? 2 : 3)
+
+  // Hundreds of rows at once are slow to draw: more come when asked for.
+  const STEP = 60
+  let limit = $state(STEP)
+  $effect(() => {
+    void [store.from, store.to]
+    limit = STEP
+  })
 
   let turnError = $state(false)
 
@@ -55,17 +73,17 @@
     <span class="sign" aria-hidden="true"><Icon name="define" size={22} /></span>
     <div>
       <p>{tr('Choose a language and Biblion installs the dictionary for you. After that, it works offline.')}</p>
-      <p class="muted">{tr('The list and the files come from freedict.org. It only sees which dictionary you download, and nothing about you or your books.')}</p>
+      <p class="muted">{tr('They are made from Wiktionary (by the project wiktionary_stardict, kept on GitHub and Hugging Face) and by FreeDict. These sites only see which dictionary you download, and nothing about you or your books.')}</p>
       <button class="primary" onclick={turnOn}>{tr('Turn on downloads')}</button>
       {#if turnError}<p class="error">{tr('The setting could not be saved.')}</p>{/if}
     </div>
   </div>
 {:else if !store.offers.length}
   <div class="start">
-    <p>{tr('More than three hundred pairs of languages, from FreeDict.')}</p>
+    <p>{tr('More than a thousand dictionaries: Spanish explained in Spanish, English in English, and between hundreds of languages.')}</p>
     <button class="primary" onclick={() => store.see()} disabled={store.loading}>
       {#if store.loading}<span class="spinner"></span>{/if}
-      {store.loading ? tr('Asking FreeDict…') : tr('See the dictionaries')}
+      {store.loading ? tr('Getting the list…') : tr('See the dictionaries')}
     </button>
   </div>
 {:else}
@@ -88,12 +106,13 @@
     <span class="count">{trn(shown.length, '{n} dictionary', '{n} dictionaries')}</span>
   </div>
   <ul>
-    {#each shown as o (o.id)}
+    {#each shown.slice(0, limit) as o (o.id)}
       {@const active = store.download?.id === o.id ? store.download : null}
       <li>
         <div class="what">
-          <strong>{o.fromName} → {o.toName}</strong>
+          <strong>{o.from === o.to ? o.fromName : `${o.fromName} → ${o.toName}`}</strong>
           <span class="facts">
+            <span>{o.source}</span>
             <span>{trn(o.words, '{n} word', '{n} words')}</span>
             <span>{formatBytes(o.size)}</span>
             {#if o.licence && TERMS[o.licence]}
@@ -120,6 +139,9 @@
       <li class="muted">{tr('There is no dictionary between these two languages.')}</li>
     {/each}
   </ul>
+  {#if shown.length > limit}
+    <button class="more" onclick={() => (limit += STEP)}>{tr('Show more')}</button>
+  {/if}
 {/if}
 {#if store.error}<p class="error" role="alert">{store.error}</p>{/if}
 
@@ -298,5 +320,10 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--accent);
+  }
+
+  .more {
+    display: block;
+    margin: 12px auto 0;
   }
 </style>

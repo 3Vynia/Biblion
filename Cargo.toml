@@ -31,6 +31,7 @@ clap = { version = "4", features = ["derive", "env"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
 lzma-rs = "0.3"
+ruzstd = "0.9"
 lofty = "0.26"
 encoding_rs = "0.8"
 chardetng = "1"
