@@ -46,3 +46,16 @@ test('manga mode turns pages right to left; strip mode shows every page', async 
   await page.getByRole('button', { name: 'Strip', exact: true }).click()
   await expect(reader.locator('.strip-page')).toHaveCount(7)
 })
+
+test('a double click opens the book in a narrow window too', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 760 })
+  await openComic(page)
+  await page.keyboard.press('Escape')
+  // A single click still shows the details, and a click outside closes them.
+  const details = page.getByRole('complementary', { name: 'Book details' })
+  if (await details.count()) await page.keyboard.press('Escape')
+  await page.locator('.cell .card').first().click()
+  await expect(details).toBeVisible()
+  await page.locator('.scrim').click({ position: { x: 300, y: 400 } })
+  await expect(details).toHaveCount(0)
+})

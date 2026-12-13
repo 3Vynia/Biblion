@@ -243,13 +243,24 @@
 
   const route = $derived(nav.route)
   /** The book panel belongs to screens where books are picked. */
+  // In narrow windows the details open over the grid, so the second click of a
+  // double click lands on the backdrop: it still means "open this book".
+  let lastClick = { x: 0, y: 0, at: -Infinity }
+  const remember = (e: MouseEvent) => (lastClick = { x: e.clientX, y: e.clientY, at: e.timeStamp })
+  function onScrim(e: MouseEvent) {
+    const again = e.timeStamp - lastClick.at < 500 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 6
+    if (again && selectedId !== null) openBookId(selectedId)
+    else selectedId = null
+  }
+
   const showDetail = $derived(selectedId !== null && (!!search || route.name === 'home' || route.name === 'books'))
   const viewKey = $derived(search ? `search:${search}` : routeKey(route))
 </script>
 
 <svelte:window onkeydown={onGlobalKey} bind:innerWidth={windowWidth} />
 
-<div class="app" class:with-detail={showDetail && !detailFloats}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="app" class:with-detail={showDetail && !detailFloats} onclickcapture={remember}>
   <Sidebar />
 
   <div class="main">
@@ -336,7 +347,7 @@
 </div>
 
 {#if showDetail && selectedId !== null && detailFloats}
-  <div class="scrim" role="presentation" onclick={() => (selectedId = null)}></div>
+  <div class="scrim" role="presentation" onclick={onScrim}></div>
   <div class="drawer">
     <BookDetail id={selectedId} onread={(b) => ((readingAt = undefined), (reading = b))} onclose={() => (selectedId = null)} />
   </div>
