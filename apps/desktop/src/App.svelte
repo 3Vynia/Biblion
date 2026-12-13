@@ -6,14 +6,15 @@
   import ScanPanel from './components/ScanPanel.svelte'
   import Icon from './components/Icon.svelte'
   // The readers (and pdf.js) load when a book opens, not at startup.
-  const loadReader = (format: Format) =>
-    isAudio(format)
-      ? import('./reader/AudioPlayer.svelte')
-      : isPaged(format)
-      ? import('./reader/ComicReader.svelte')
-      : format === 'pdf'
-        ? import('./reader/PdfReader.svelte')
-        : import('./reader/EpubReader.svelte')
+  // One entry each: written as a chain of conditions, the bundler joins them
+  // and some lose their styles.
+  const READERS = {
+    audio: () => import('./reader/AudioPlayer.svelte'),
+    paged: () => import('./reader/ComicReader.svelte'),
+    pdf: () => import('./reader/PdfReader.svelte'),
+    text: () => import('./reader/EpubReader.svelte'),
+  }
+  const loadReader = (format: Format) => READERS[isAudio(format) ? 'audio' : isPaged(format) ? 'paged' : format === 'pdf' ? 'pdf' : 'text']()
   import HomeView from './views/HomeView.svelte'
   import BooksView from './views/BooksView.svelte'
   import AuthorsView from './views/AuthorsView.svelte'

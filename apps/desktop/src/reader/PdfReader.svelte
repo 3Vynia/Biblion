@@ -372,6 +372,7 @@
 
   function onKey(e: KeyboardEvent) {
     if (handleGlobalKey(e)) return
+    if (status !== 'ready' && e.key === 'Escape') return onclose()
     if (status !== 'ready' || !scroller) return
     if (typing(e)) {
       if (e.key === 'Escape') panel = null

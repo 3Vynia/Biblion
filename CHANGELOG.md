@@ -10,6 +10,7 @@
 
 - Pages of comics and DjVu books did not load: every page said that it could not be read. The files were never damaged.
 - Long PDF files and comics took gigabytes of memory, until the system closed Biblion. Now only what is near the screen is drawn, at the same quality, and memory is given back as you read.
+- The PDF reader could open out of sight, below the library, so nothing seemed to happen.
 
 ## 0.2.0 (13 December 2026)
 

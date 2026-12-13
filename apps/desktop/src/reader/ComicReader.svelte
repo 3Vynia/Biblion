@@ -109,6 +109,7 @@
 
   function onKey(e: KeyboardEvent) {
     if (handleGlobalKey(e)) return
+    if (status !== 'ready' && e.key === 'Escape') return onclose()
     if (status !== 'ready') return
     if (typing(e)) return
     const pages = s.mode === 'pages'
