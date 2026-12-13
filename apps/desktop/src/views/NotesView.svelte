@@ -12,6 +12,7 @@
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import type { AnnotationEntry, AnnotationKind } from '../lib/types'
+  import { pageLabel } from '../reader/pageNotes.svelte'
 
   interface Props {
     onopen: (bookId: number, locator: string) => void
@@ -78,7 +79,7 @@
 
   async function copy(e: AnnotationEntry) {
     const a = e.annotation
-    const text = `“${a.text}”\n— ${e.book_title}${e.book_authors[0] ? `, ${e.book_authors[0]}` : ''}${a.note ? `\n\n${a.note}` : ''}`
+    const text = `${a.text ? `“${a.text}”` : a.kind === 'bookmark' ? tr('Bookmark') : tr('Marked area')}${pageLabel(a) ? ` (${pageLabel(a)})` : ''}\n— ${e.book_title}${e.book_authors[0] ? `, ${e.book_authors[0]}` : ''}${a.note ? `\n\n${a.note}` : ''}`
     await navigator.clipboard?.writeText(text).catch(() => {})
     copied = a.id
     setTimeout(() => (copied = copied === a.id ? null : copied), 1400)
@@ -90,8 +91,8 @@
     const ok = await confirm({
       title: bookmark ? tr('Remove this bookmark?') : tr('Delete this highlight?'),
       message: bookmark
-        ? `${e.book_title} · ${a.chapter ?? ''} ${Math.round(a.percent * 100)}%`
-        : `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”${a.note ? '\n' + tr('Its note will be deleted too.') : ''}\n${tr("This can't be undone.")}`,
+        ? `${e.book_title} · ${a.chapter ?? pageLabel(a) ?? ''} ${Math.round(a.percent * 100)}%`
+        : `${a.text ? `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”` : `${e.book_title} · ${tr('Marked area')} · ${pageLabel(a) ?? ''}`}${a.note ? '\n' + tr('Its note will be deleted too.') : ''}\n${tr("This can't be undone.")}`,
       confirmLabel: bookmark ? tr('Remove bookmark') : tr('Delete highlight'),
       danger: true,
     })
@@ -162,8 +163,12 @@
           <article class="quote" style:--c={highlightValue(a.color)} in:rise={{ delay: Math.min(i % PAGE, 12) * 35, y: 10 }}>
             <button class="body" onclick={() => onopen(a.book_id, a.locator)} title={tr('Open the book here')}>
               {#if a.kind === 'highlight'}
-                <span class="mark" aria-hidden="true">“</span>
-                <span class="text">{a.text}</span>
+                {#if a.text}
+                  <span class="mark" aria-hidden="true">“</span>
+                  <span class="text">{a.text}</span>
+                {:else}
+                  <span class="bookmark"><Icon name="area" size={14} /> {tr('Marked area')}</span>
+                {/if}
                 {#if a.note}<span class="note"><Icon name="note" size={13} /> {a.note}</span>{/if}
               {:else}
                 <span class="bookmark"><Icon name="bookmark" size={14} filled /> {tr('Bookmark')}</span>
@@ -174,7 +179,7 @@
               <div class="mini-cover"><BookCover title={e.book_title} coverKey={e.cover_key} bare /></div>
               <div class="source">
                 <span class="book">{e.book_title}</span>
-                <span class="where">{a.chapter ? `${a.chapter} · ` : ''}{Math.round(a.percent * 100)}% · {formatDate(a.created_at)}</span>
+                <span class="where">{a.chapter || pageLabel(a) ? `${a.chapter ?? pageLabel(a)} · ` : ''}{Math.round(a.percent * 100)}% · {formatDate(a.created_at)}</span>
               </div>
               <button class="icon" onclick={() => copy(e)} title={tr('Copy')} aria-label={tr('Copy')}
                 ><Icon name={copied === a.id ? 'check' : 'copy'} size={14} /></button

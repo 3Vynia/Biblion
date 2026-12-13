@@ -22,10 +22,11 @@ export function spreadOf(list: number[][], page: number): number {
 /** Two pages fit when the area is clearly wider than tall. */
 export const wantsDouble = (width: number, height: number) => width > height * 1.15
 
-/** Locator stored as reading progress for comics and PDFs: "page:12". */
+/** Locator stored as reading progress for comics and PDFs: "page:12". Marks
+ * add their place in the page after an "@" (see pageMarks.ts). */
 export const pageLocator = (page: number) => `page:${page}`
 
 export function pageFromLocator(locator: string | null | undefined): number | null {
-  const m = /^page:(\d+)$/.exec(locator ?? '')
+  const m = /^page:(\d+)(?:@|$)/.exec(locator ?? '')
   return m ? Number(m[1]) : null
 }

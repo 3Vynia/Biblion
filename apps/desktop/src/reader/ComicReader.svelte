@@ -8,8 +8,14 @@
   import { api, comicPageUrl, errorMessage } from '../lib/api'
   import { isComic } from '../lib/format'
   import { ms, rise } from '../lib/motion'
-  import type { Book } from '../lib/types'
-  import { pageFromLocator, pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
+  import type { Annotation, Book } from '../lib/types'
+  import AreaPicker, { pagePoint } from './AreaPicker.svelte'
+  import NotesPanel from './NotesPanel.svelte'
+  import { placeOf } from './pageMarks'
+  import PageMarks from './PageMarks.svelte'
+  import { PageNotes } from './pageNotes.svelte'
+  import PageNotesLayer from './PageNotesLayer.svelte'
+  import { pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
   import { pagedSettings, pageFilter, THEMES } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
   import ComicSettings from './ComicSettings.svelte'
@@ -38,8 +44,7 @@
   let page = $state(0)
   let direction = $state(1)
   let barsVisible = $state(true)
-  let showSettings = $state(false)
-  let showAmbience = $state(false)
+  let panel = $state<'settings' | 'ambience' | 'notes' | null>(null)
   let stageWidth = $state(0)
   let stageHeight = $state(0)
   let sliderValue = $state<number | null>(null)
@@ -48,6 +53,7 @@
   let attempts = $state<Record<number, number>>({})
   const retries = new Set<ReturnType<typeof setTimeout>>()
   let strip = $state<HTMLDivElement>()
+  let pagesArea = $state<HTMLDivElement>()
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const kind = $derived(isComic(book.format) ? ('comic' as const) : ('scan' as const))
@@ -100,7 +106,70 @@
     const target = Math.max(0, Math.min(count - 1, p))
     direction = target >= page ? 1 : -1
     page = target
-    if (s.mode === 'strip') scrollStripTo(target)
+    notes.chosen = notes.card = null
+    if (s.mode === 'strip') goInStrip(target, 0)
+  }
+
+  function togglePanel(p: NonNullable<typeof panel>) {
+    panel = panel === p ? null : p
+    barsVisible = true
+  }
+
+  // ── Highlights, notes and bookmarks ──────────────────────────────────────
+  // svelte-ignore state_referenced_locally
+  const notes = new PageNotes(book, () => count)
+
+  /** In the strip: how far down its page the screen is, and how much of the page it shows. */
+  let place = $state({ y: 0, screen: 1 })
+  const shown = $derived(s.mode === 'pages' ? visible : [page])
+  const pageBookmark = $derived(
+    shown
+      .flatMap((p) => notes.byPage.get(p) ?? [])
+      .find(({ annotation: a, rects }) => a.kind === 'bookmark' && (s.mode === 'pages' || Math.abs((rects[0]?.y ?? 0) - place.y) < place.screen * 0.9))?.annotation,
+  )
+
+  function readPlace() {
+    const el = strip?.querySelector<HTMLElement>(`[data-page="${page}"]`)
+    if (!strip || !el?.offsetHeight) return
+    const screen = strip.clientHeight / el.offsetHeight
+    place = { screen, y: screen < 1 ? Math.min(1, Math.max(0, (strip.scrollTop - el.offsetTop) / el.offsetHeight)) : 0 }
+  }
+
+  $effect(() => {
+    void page
+    untrack(readPlace)
+  })
+
+  function toggleBookmark() {
+    if (pageBookmark) notes.remove(pageBookmark)
+    else notes.bookmark(page, s.mode === 'strip' ? place.y : 0)
+  }
+
+  function markArea() {
+    panel = null
+    notes.toggleMarking()
+  }
+
+  function goToAnnotation(a: Annotation) {
+    const to = placeOf(a.locator)
+    if (!to) return
+    goTo(to.page)
+    if (s.mode === 'strip') goInStrip(to.page, to.y)
+  }
+
+  /** Where each picture on screen is inside the spread, to mark over it. */
+  let boxes = $state<Record<number, { left: number; top: number; width: number; height: number }>>({})
+
+  function measurePages(node: HTMLElement, _changes: unknown) {
+    const measure = () => {
+      boxes = Object.fromEntries(
+        [...node.querySelectorAll('img')].map((i) => [i.dataset.page, { left: i.offsetLeft, top: i.offsetTop, width: i.offsetWidth, height: i.offsetHeight }]),
+      )
+    }
+    const observer = new ResizeObserver(measure)
+    const observe = () => [node, ...node.querySelectorAll('img')].forEach((el) => observer.observe(el))
+    observe()
+    return { update: observe, destroy: () => observer.disconnect() }
   }
 
   const next = () => (list[spreadIndex + 1] ? goTo(list[spreadIndex + 1][0]) : undefined)
@@ -115,11 +184,15 @@
     if (typing(e)) return
     const pages = s.mode === 'pages'
     const letter = plain(e) ? e.key.toLowerCase() : ''
-    if (letter === 'a' || letter === 'm') {
+    if (letter === 'a' || letter === 'm' || letter === 'n') {
       e.preventDefault()
-      barsVisible = true
-      if (letter === 'a') [showSettings, showAmbience] = [!showSettings, false]
-      else [showAmbience, showSettings] = [!showAmbience, false]
+      togglePanel(letter === 'a' ? 'settings' : letter === 'm' ? 'ambience' : 'notes')
+      return
+    }
+    if (letter === 'b' || letter === 's') {
+      e.preventDefault()
+      if (letter === 'b') toggleBookmark()
+      else markArea()
       return
     }
     if (letter === 'h') {
@@ -153,7 +226,8 @@
         goTo(count - 1)
         break
       case 'Escape':
-        if (showSettings || showAmbience) showSettings = showAmbience = false
+        if (notes.dismiss()) break
+        if (panel) panel = null
         else onclose()
         break
       default:
@@ -163,10 +237,14 @@
   }
 
   function onStageClick(e: MouseEvent) {
-    if (showSettings) {
-      showSettings = false
+    if (panel === 'settings') {
+      panel = null
       return
     }
+    // A click on a highlight opens it; anywhere else, it closes what is open.
+    const open = notes.dismiss()
+    const at = pagePoint(e.currentTarget as HTMLElement, e.clientX, e.clientY)
+    if ((at && notes.openAt(at.page, at, e.clientX, e.clientY)) || open) return
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const rel = (e.clientX - rect.left) / rect.width
     if (s.mode === 'pages' && rel < TAP_ZONE) goLeft()
@@ -175,8 +253,13 @@
   }
 
   // ── Strip mode ───────────────────────────────────────────────────────────
-  function scrollStripTo(p: number) {
-    strip?.querySelector<HTMLElement>(`[data-page="${p}"]`)?.scrollIntoView({ block: 'start' })
+  /** Where to go once the picture loads and its page takes its real height. */
+  let aim: { page: number; y: number } | null = null
+
+  function goInStrip(p: number, y: number) {
+    aim = y && shapes[p] === undefined ? { page: p, y } : null
+    const el = strip?.querySelector<HTMLElement>(`[data-page="${p}"]`)
+    if (strip && el) strip.scrollTop = el.offsetTop + Math.max(0, y * el.offsetHeight - strip.clientHeight / 4)
   }
 
   /** Tracks the page at the top of the strip as it scrolls (re-observes when the page count changes). */
@@ -220,18 +303,23 @@
   function pageLoaded(p: number, img: HTMLImageElement) {
     if (!img.naturalHeight) return
     const shape = img.naturalWidth / img.naturalHeight
+    const aimed = aim?.page === p ? aim : null
+    if (aimed) tick().then(() => (goInStrip(aimed.page, aimed.y), (aim = null)))
     if (shapes[p] === shape) return
     const box = img.parentElement!
     const before = box.offsetHeight
     const above = strip && box.offsetTop + before <= strip.scrollTop
     shapes[p] = shape
     // Pages above that turn out taller or shorter must not move this one.
-    if (above) tick().then(() => strip && (strip.scrollTop += box.offsetHeight - before))
+    if (above && !aimed) tick().then(() => strip && (strip.scrollTop += box.offsetHeight - before))
   }
+
+  /** Where in its page the book was opened. */
+  let startY = 0
 
   // Keep the place when switching to the strip.
   $effect(() => {
-    if (s.mode === 'strip' && status === 'ready') queueMicrotask(() => scrollStripTo(untrack(() => page)))
+    if (s.mode === 'strip' && status === 'ready') queueMicrotask(() => goInStrip(untrack(() => page), startY))
   })
 
   function commitSlider() {
@@ -270,8 +358,10 @@
       .then(([, pages]) => {
         if (!pages.length) throw new Error(tr('This comic has no pages.'))
         count = pages.length
-        const saved = pageFromLocator(startAt) ?? pageFromLocator(book.progress?.locator)
-        page = Math.min(saved ?? 0, count - 1)
+        const saved = placeOf(startAt) ?? placeOf(book.progress?.locator)
+        page = Math.min(saved?.page ?? 0, count - 1)
+        startY = saved?.y ?? 0
+        notes.load()
         status = 'ready'
       })
       .catch((e) => {
@@ -320,17 +410,32 @@
       {#if count}<span class="sub">{tr('Page {page} of {count}', { page: Math.min(page + 1, count), count })}</span>{/if}
     </div>
     <button
+      class="icon bookmark"
+      class:marked={!!pageBookmark}
+      onclick={toggleBookmark}
+      disabled={status !== 'ready'}
+      title={pageBookmark ? tr('Remove bookmark (B)') : tr('Bookmark this page (B)')}
+      aria-label={pageBookmark ? tr('Remove bookmark') : tr('Bookmark this page')}
+      aria-pressed={!!pageBookmark}><Icon name="bookmark" size={18} filled={!!pageBookmark} /></button
+    >
+    <button class="icon" class:on={notes.marking} onclick={markArea} disabled={status !== 'ready'} title={tr('Mark an area (S)')} aria-label={tr('Mark an area')} aria-pressed={notes.marking}
+      ><Icon name="area" size={18} /></button
+    >
+    <button class="icon" class:on={panel === 'notes'} onclick={() => togglePanel('notes')} title={tr('Highlights and bookmarks (N)')} aria-label={tr('Highlights and bookmarks')}
+      ><Icon name="quote" size={18} /></button
+    >
+    <button
       class="icon"
-      class:on={showAmbience}
+      class:on={panel === 'ambience'}
       class:playing={ambience.playing}
-      onclick={() => ((showAmbience = !showAmbience), (showSettings = false))}
+      onclick={() => togglePanel('ambience')}
       title={tr('Ambience (M)')}
       aria-label={tr('Ambience')}><Icon name="sound" size={18} /></button
     >
     <button
       class="icon"
-      class:on={showSettings}
-      onclick={() => ((showSettings = !showSettings), (showAmbience = false))}
+      class:on={panel === 'settings'}
+      onclick={() => togglePanel('settings')}
       title={tr('Comic settings (A)')}
       aria-label={tr('Comic settings')}><Icon name="settings" size={18} /></button
     >
@@ -347,19 +452,28 @@
       </div>
     {:else if s.mode === 'pages'}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="pages fit-{s.fit}" role="presentation" onclick={onStageClick}>
+      <div class="pages fit-{s.fit}" bind:this={pagesArea} role="presentation" onclick={onStageClick}>
         {#key spreadIndex}
           <div
             class="spread"
             class:rtl
             class:two={visible.length === 2}
+            use:measurePages={broken}
             in:fly={{ x: (rtl ? -direction : direction) * 60, duration: ms(220), opacity: 0 }}
           >
             {#each visible as p (p)}
               {#if broken.has(p)}
                 {@render missing(p)}
               {:else}
-                <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} draggable="false" onerror={() => pageFailed(p)} />
+                <img data-page={p} src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} draggable="false" onerror={() => pageFailed(p)} />
+              {/if}
+            {/each}
+            {#each visible as p (p)}
+              {@const box = boxes[p]}
+              {#if box && (notes.byPage.has(p) || notes.pending(p).length)}
+                <div class="over" style:left="{box.left}px" style:top="{box.top}px" style:width="{box.width}px" style:height="{box.height}px">
+                  <PageMarks marks={notes.byPage.get(p) ?? []} pending={notes.pending(p)} />
+                </div>
               {/if}
             {/each}
           </div>
@@ -367,7 +481,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="strip width-{s.stripWidth}" class:gaps={s.gap === 'small'} bind:this={strip} use:trackPages={count} role="presentation" onclick={onStageClick}>
+      <div class="strip width-{s.stripWidth}" class:gaps={s.gap === 'small'} bind:this={strip} use:trackPages={count} onscroll={() => (readPlace(), notes.moved())} role="presentation" onclick={onStageClick}>
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
           <div class="strip-page" data-page={p} style:aspect-ratio={broken.has(p) ? null : (shapes[p] ?? usualShape)}>
             {#if !near.has(p)}
@@ -376,19 +490,34 @@
               {@render missing(p)}
             {:else}
               <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} decoding="async" draggable="false" onload={(e) => pageLoaded(p, e.currentTarget as HTMLImageElement)} onerror={() => pageFailed(p)} />
+              {#if notes.byPage.has(p) || notes.pending(p).length}<PageMarks marks={notes.byPage.get(p) ?? []} pending={notes.pending(p)} />{/if}
             {/if}
           </div>
         {/each}
       </div>
     {/if}
 
-    {#if showAmbience}
+    {#if notes.marking}<AreaPicker pages={strip ?? pagesArea} onpick={(c) => notes.picked(c)} />{/if}
+
+    {#if panel === 'notes'}
+      <aside class="settings" aria-label={tr('Notes')} in:rise={{ y: -6, duration: 180 }}>
+        <NotesPanel
+          annotations={notes.annotations}
+          ongo={goToAnnotation}
+          ondelete={(a) => notes.remove(a)}
+          oncopyall={() => notes.copyAll()}
+          hint={tr('Mark an area of the page with the button at the top, to highlight it or add a note.')}
+        />
+      </aside>
+    {/if}
+
+    {#if panel === 'ambience'}
       <aside class="settings ambience-panel" aria-label={tr('Ambience')} in:rise={{ y: -6, duration: 180 }}>
         <AmbiencePanel compact />
       </aside>
     {/if}
 
-    {#if showSettings}
+    {#if panel === 'settings'}
       <aside class="settings" aria-label={tr('Comic settings')} in:rise={{ y: -6, duration: 180 }}>
         <ComicSettings {kind} />
       </aside>
@@ -412,6 +541,8 @@
     />
     <span class="meta right">{count ? `${Math.round((count > 1 ? page / (count - 1) : 1) * 100)}%` : ''}</span>
   </footer>
+
+  <PageNotesLayer {notes} />
 </div>
 
 <style>
@@ -474,6 +605,10 @@
     background: var(--r-hover);
   }
 
+  .bookmark.marked {
+    color: var(--r-link);
+  }
+
   .heading {
     flex: 1;
     min-width: 0;
@@ -513,9 +648,14 @@
   }
 
   .spread {
+    position: relative;
     display: flex;
     gap: 2px;
     margin: auto;
+  }
+
+  .over {
+    position: absolute;
   }
 
   .spread.rtl {
@@ -602,6 +742,7 @@
   }
 
   .strip-page {
+    position: relative;
     flex-shrink: 0;
     width: min(100%, var(--strip-width, 900px));
   }

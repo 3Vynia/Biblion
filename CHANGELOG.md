@@ -5,6 +5,7 @@
 ### New
 
 - **Reader settings for each kind of book.** PDF files, comics and scanned books (DjVu) now have their own, apart from those of text: background, brightness, fit, width of the strip and space between pages. You will find them in the reader and in *Settings → Reading*.
+- **Highlights, notes and bookmarks in PDF files, comics and scanned books.** Select text in a PDF file to highlight it, or drag over any page to mark an area, with a colour and a note. Bookmarks keep the exact place on long pages. Everything is in *Notes* with the rest of your library.
 - **Page colour.** The background no longer changes the pages of a PDF file. Their colour is now a choice of its own, also for comics and scanned books: original, white, warm, ink or inverted.
 - **Pages of the same width.** The pages of a PDF file are all shown equally wide, whatever the size of each one, and without a gap they read as a single long page.
 
@@ -12,6 +13,7 @@
 
 - Pages of comics and DjVu books did not load: every page said that it could not be read. The files were never damaged.
 - Long PDF files and comics took gigabytes of memory, until the system closed Biblion. Now only what is near the screen is drawn, at the same quality, and memory is given back as you read.
+- Pressing an arrow twice quickly in a PDF file moved only one page.
 - The PDF reader could open out of sight, below the library, so nothing seemed to happen.
 
 ## 0.2.0 (13 December 2026)

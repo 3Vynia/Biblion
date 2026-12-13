@@ -78,6 +78,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: k('T'), label: msg('Contents') },
       { keys: k('N'), label: msg('Highlights and bookmarks') },
       { keys: k('B'), label: msg('Bookmark this page') },
+      { keys: k('S'), label: msg('Mark an area (PDF and comics)') },
       { keys: k('Ctrl+F'), label: msg('Search in the book') },
       { keys: k('G'), label: msg('Go to page') },
       { keys: k('A'), label: msg('Reading settings') },

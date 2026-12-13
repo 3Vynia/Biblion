@@ -41,7 +41,8 @@ are reading or have finished, and search everything at once.
 
 - **EPUB, MOBI and AZW3** with day, sepia, night and console themes, your
   choice of font, size, spacing and margins, and one or two pages.
-- **Highlights, notes and bookmarks**, all gathered in a Notes screen and
+- **Highlights, notes and bookmarks** in books, PDF files and comics, where you
+  can also mark an area of the page. All gathered in a Notes screen and
   exportable to Markdown.
 - **Dictionaries** that work offline, between languages or from a language to
   itself. They find a word from its other forms: "dijeron" leads to *decir*.

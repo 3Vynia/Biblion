@@ -49,6 +49,7 @@
     minus: 'M5 12h14',
     quote: 'M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6',
     note: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5',
+    area: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M11 4h2M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 11v2M4 11v2M4 16v2.5A1.5 1.5 0 0 0 5.5 20H8M11 20h2M18 14.5v7M14.5 18h7',
     bookmarkFill: 'M6 3h12v18l-6-4.5L6 21z',
     sound: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
     pause: 'M7 5h3v14H7zM14 5h3v14h-3z',

@@ -8,6 +8,7 @@
   import { HIGHLIGHT_COLORS, highlightValue, type HighlightColor } from '../lib/highlights'
   import { rise } from '../lib/motion'
   import type { Annotation } from '../lib/types'
+  import { pageLabel } from './pageNotes.svelte'
 
   interface Props {
     annotation: Annotation
@@ -77,7 +78,7 @@
   aria-label={tr('Highlight')}
   in:rise={{ y: below ? -8 : 8, scale: 0.96, duration: 200 }}
 >
-  <blockquote>{annotation.text}</blockquote>
+  <blockquote>{annotation.text || `${tr('Marked area')} · ${pageLabel(annotation) ?? ''}`}</blockquote>
 
   {#if editing}
     <textarea
@@ -117,7 +118,9 @@
       {#if !annotation.note}
         <button class="icon" onclick={edit} title={tr('Add a note')} aria-label={tr('Add a note')}><Icon name="note" size={16} /></button>
       {/if}
-      <button class="icon" onclick={copy} title={tr('Copy text')} aria-label={tr('Copy text')}><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
+      {#if annotation.text}
+        <button class="icon" onclick={copy} title={tr('Copy text')} aria-label={tr('Copy text')}><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
+      {/if}
       <button class="icon danger" onclick={ondelete} title={tr('Delete highlight')} aria-label={tr('Delete highlight')}
         ><Icon name="trash" size={15} /></button
       >

@@ -5,15 +5,18 @@
   import { highlightValue } from '../lib/highlights'
   import { rise } from '../lib/motion'
   import type { Annotation } from '../lib/types'
+  import { pageLabel } from './pageNotes.svelte'
 
   interface Props {
     annotations: Annotation[]
     ongo: (a: Annotation) => void
     ondelete: (a: Annotation) => void
     oncopyall: () => Promise<void>
+    /** How to highlight, when there is nothing yet. */
+    hint?: string
   }
 
-  let { annotations, ongo, ondelete, oncopyall }: Props = $props()
+  let { annotations, ongo, ondelete, oncopyall, hint }: Props = $props()
 
   let tab = $state<'highlight' | 'bookmark'>('highlight')
   let copied = $state(false)
@@ -43,7 +46,7 @@
     <Icon name={tab === 'highlight' ? 'quote' : 'bookmark'} size={28} strokeWidth={1.4} />
     <p>
       {tab === 'highlight'
-        ? tr('Select text in the book to highlight it or add a note.')
+        ? (hint ?? tr('Select text in the book to highlight it or add a note.'))
         : tr('Use the bookmark button at the top to mark a page.')}
     </p>
   </div>
@@ -52,9 +55,9 @@
     {#each shown as a, i (a.id)}
       <li in:rise={{ delay: Math.min(i, 8) * 30, y: 6, duration: 200 }}>
         <button class="entry" style:--c={highlightValue(a.color)} onclick={() => ongo(a)}>
-          <span class="meta">{a.chapter ?? tr('Untitled')} · {Math.round(a.percent * 100)}%</span>
+          <span class="meta">{a.chapter ?? pageLabel(a) ?? tr('Untitled')} · {Math.round(a.percent * 100)}%</span>
           {#if a.kind === 'highlight'}
-            <span class="text">{a.text}</span>
+            <span class="text" class:plain={!a.text}>{a.text || tr('Marked area')}</span>
             {#if a.note}<span class="note"><Icon name="note" size={12} /> {a.note}</span>{/if}
           {:else}
             <span class="text plain">{a.text || tr('Bookmarked page')}</span>

@@ -131,3 +131,53 @@ test('the strip keeps in memory only the pages near the screen', async ({ page }
   await expect(reader.locator('[data-page="6"] img')).toBeVisible()
   await expect(reader.locator('[data-page="0"] img')).toHaveCount(0)
 })
+
+test('areas, notes and bookmarks on a comic', async ({ page }) => {
+  const reader = await openComic(page)
+  const image = reader.locator('.spread img').first()
+  await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Mark an area' }).click()
+  await expect(reader.getByText('Drag over the page to mark an area')).toBeVisible()
+  const box = (await image.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.4)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.6, { steps: 4 })
+  await page.mouse.up()
+  const menu = page.getByRole('toolbar', { name: 'Selection' })
+  await expect(menu.getByRole('button', { name: 'Copy' })).toHaveCount(0)
+  await menu.getByRole('button', { name: 'Note' }).click()
+  const card = page.getByRole('dialog', { name: 'Highlight', exact: true })
+  await expect(card).toContainText('Marked area · Page 1')
+  await card.getByPlaceholder('Write a note…').fill('Great panel')
+  await card.getByRole('button', { name: 'Save' }).click()
+  await card.getByRole('button', { name: 'Close' }).click()
+
+  const area = reader.locator('.marks .area')
+  const mark = (await area.boundingBox())!
+  expect(Math.abs(mark.x - (box.x + box.width * 0.25))).toBeLessThan(3)
+  expect(Math.abs(mark.height - box.height * 0.2)).toBeLessThan(4)
+  // A click on the area opens it and does not turn the page.
+  await page.mouse.click(mark.x + 10, mark.y + 10)
+  await expect(card).toContainText('Great panel')
+  await expect(reader.locator('header')).toContainText('Page 1 of 7')
+  await card.getByRole('button', { name: 'Close' }).click()
+
+  // The same area in the strip, over the same piece of the picture.
+  await page.keyboard.press('a')
+  await page.getByRole('button', { name: 'Strip', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const page0 = reader.locator('[data-page="0"]')
+  await expect(page0.locator('.marks .area')).toBeVisible()
+  const [inStrip, whole] = [(await page0.locator('.marks .area').boundingBox())!, (await page0.boundingBox())!]
+  expect(inStrip.width / whole.width).toBeCloseTo(0.5, 1)
+
+  await page.keyboard.press('b')
+  await expect(page0.locator('.ribbon')).toBeVisible()
+  await page.keyboard.press('b')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove bookmark' }).click()
+  await expect(page0.locator('.ribbon')).toHaveCount(0)
+  await page.keyboard.press('End')
+  await page.keyboard.press('n')
+  await reader.getByRole('complementary', { name: 'Notes' }).getByText('Great panel').click()
+  await expect(reader.locator('header')).toContainText('Page 1 of 7')
+})

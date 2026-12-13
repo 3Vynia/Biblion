@@ -1,6 +1,6 @@
 // Highlight colours, shared by the reader and the Notes screen.
 
-import { msg } from './i18n.svelte'
+import { msg, tr } from './i18n.svelte'
 
 export const HIGHLIGHT_COLORS = {
   yellow: { label: msg('Yellow'), value: '#f4cf3d' },
@@ -22,7 +22,7 @@ export function highlightValue(color: string | null | undefined): string {
 export function annotationsToMarkdown(
   title: string,
   authors: string[],
-  items: { kind: string; text: string; note: string | null; chapter: string | null }[],
+  items: { kind: string; text: string; note: string | null; chapter: string | null; locator?: string }[],
 ): string {
   const lines = [`# ${title}`, authors.length ? `*${authors.join(', ')}*` : '', '']
   let chapter: string | null = null
@@ -31,7 +31,10 @@ export function annotationsToMarkdown(
       chapter = a.chapter
       lines.push(`## ${chapter}`, '')
     }
-    lines.push(...a.text.split('\n').map((l) => `> ${l}`))
+    const page = /^page:(\d+)/.exec(a.locator ?? '')?.[1]
+    const where = page === undefined ? '' : tr('Page {page}', { page: Number(page) + 1 })
+    lines.push(...(a.text || tr('Marked area')).split('\n').map((l) => `> ${l}`))
+    if (where) lines.push('>', `> — ${where}`)
     if (a.note) lines.push('', a.note)
     lines.push('')
   }

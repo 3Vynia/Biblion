@@ -4,21 +4,26 @@
   // saved as "page:N", and pages carry a text layer for selection, copy and
   // the dictionary.
   import { msg, tr, trn } from '../lib/i18n.svelte'
-  import { onDestroy, onMount, untrack } from 'svelte'
+  import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { wordFromSelection } from '../lib/dictionary'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
-  import type { Book } from '../lib/types'
+  import type { Annotation, Book } from '../lib/types'
   import { ui } from '../lib/uiSettings.svelte'
-  import { pageFromLocator, pageLocator } from './comicLayout'
+  import AreaPicker, { pagePoint } from './AreaPicker.svelte'
+  import { pageLocator } from './comicLayout'
   import DictionaryCard from './DictionaryCard.svelte'
   import { pageAt as findPage, pageScales, piecesBetween, SLICE, type Piece, type Size } from './pdfLayout'
   import { openPdf, pdfjs, renderCover, type PDFDocumentProxy } from './pdf'
   import PdfSettings from './PdfSettings.svelte'
   import { PAGE_COLORS, pageFilter, THEMES, type PdfFit } from './readerSettings'
-  import SelectionMenu from './SelectionMenu.svelte'
+  import NotesPanel from './NotesPanel.svelte'
+  import { joinLines, placeOf, type Part, type Rect } from './pageMarks'
+  import PageMarks from './PageMarks.svelte'
+  import { PageNotes } from './pageNotes.svelte'
+  import PageNotesLayer from './PageNotesLayer.svelte'
   import { readerSettings } from './settingsStore.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
@@ -43,7 +48,7 @@
   const MEASURE_PAGES = 1000
 
   type FitMode = PdfFit | 'custom'
-  type Panel = 'outline' | 'search' | 'view' | 'ambience' | null
+  type Panel = 'outline' | 'search' | 'view' | 'ambience' | 'notes' | null
   interface OutlineItem {
     title: string
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,7 +66,7 @@
   let customScale = $state(1)
   let current = $state(0)
   let panel = $state<Panel>(null)
-  const PANEL_LABEL = { outline: msg('Contents'), search: msg('Search'), view: msg('View settings'), ambience: msg('Ambience') }
+  const PANEL_LABEL = { outline: msg('Contents'), search: msg('Search'), view: msg('View settings'), ambience: msg('Ambience'), notes: msg('Notes') }
   let barsVisible = $state(true)
   let pageField = $state<HTMLInputElement>()
   let outline = $state<OutlineItem[]>([])
@@ -329,7 +334,22 @@
   function goToPage(p: number) {
     const target = Math.max(0, Math.min(count - 1, p))
     anchor = { page: target, within: 0 }
-    if (scroller) scroller.scrollTop = tops[target] - PADDING / 2
+    if (!scroller) return
+    scroller.scrollTop = tops[target] - PADDING / 2
+    // Known at once, so that two quick presses move two pages.
+    scrollTop = scroller.scrollTop
+  }
+
+  /** Goes to a height of a page, which has to be measured first. */
+  async function goToPlace(p: number, y: number) {
+    const target = Math.max(0, Math.min(count - 1, p))
+    if (!y || !doc) return goToPage(target)
+    const { width: w, height: h } = (await doc.getPage(target + 1)).getViewport({ scale: 1 })
+    if (Math.abs(w - sizes[target].w) > 0.5 || Math.abs(h - sizes[target].h) > 0.5) sizes[target] = { w, h }
+    await tick()
+    if (!scroller) return
+    const down = y * heights[target]
+    scroller.scrollTop = tops[target] + Math.max(0, down - viewHeight / 4)
   }
 
   /** Changes the zoom; the anchor effect keeps the reading position. */
@@ -380,13 +400,16 @@
     else if (letter === 't') togglePanel('outline')
     else if (letter === 'a') togglePanel('view')
     else if (letter === 'm') togglePanel('ambience')
+    else if (letter === 'n') togglePanel('notes')
+    else if (letter === 'b') toggleBookmark()
+    else if (letter === 's') markArea()
     else if (letter === 'h') barsVisible = !barsVisible
     else if (letter === 'g') {
       barsVisible = true
       queueMicrotask(() => pageField?.focus())
     } else if (e.key === 'Escape') {
       if (defining) defining = null
-      else if (selection) selection = null
+      else if (notes.dismiss()) window.getSelection()?.removeAllRanges()
       else if (panel) panel = null
       else onclose()
     } else return
@@ -459,36 +482,89 @@
     for (const span of layer.querySelectorAll('span')) if (fold(span.textContent ?? '').includes(q)) span.classList.add('hit')
   }
 
+  // ── Highlights, notes and bookmarks ──────────────────────────────────────
+  // svelte-ignore state_referenced_locally
+  const notes = new PageNotes(book, () => count)
+
+  /** How far down the current page the screen is, when it does not fit in it. */
+  const pageTop = $derived(heights[current] > viewHeight ? Math.min(1, Math.max(0, (scrollTop - tops[current]) / heights[current])) : 0)
+  const pageBookmark = $derived(
+    (notes.byPage.get(current) ?? []).find(
+      ({ annotation: a, rects }) => a.kind === 'bookmark' && Math.abs((rects[0]?.y ?? 0) - pageTop) * heights[current] < viewHeight * 0.9,
+    )?.annotation,
+  )
+
+  function toggleBookmark() {
+    if (pageBookmark) notes.remove(pageBookmark)
+    else notes.bookmark(current, pageTop)
+  }
+
+  function markArea() {
+    panel = null
+    notes.toggleMarking()
+  }
+
+  function goToAnnotation(a: Annotation) {
+    const place = placeOf(a.locator)
+    if (place) goToPlace(place.page, place.y)
+  }
+
+  /** Where the selected text is, on each of its pages. */
+  function selectedParts(range: Range): Part[] {
+    const found = new Map<HTMLElement, Rect[]>()
+    const root = range.commonAncestorContainer
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let node: Node | null = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode(); node; node = walker.nextNode()) {
+      const page = node.parentElement?.closest<HTMLElement>('.textLayer')?.closest<HTMLElement>('[data-page]')
+      if (!page || !range.intersectsNode(node)) continue
+      const piece = document.createRange()
+      piece.setStart(node, node === range.startContainer ? range.startOffset : 0)
+      piece.setEnd(node, node === range.endContainer ? range.endOffset : (node.textContent?.length ?? 0))
+      const box = page.getBoundingClientRect()
+      const rects = [...piece.getClientRects()].map((r) => ({ x: (r.left - box.left) / box.width, y: (r.top - box.top) / box.height, w: r.width / box.width, h: r.height / box.height }))
+      found.set(page, [...(found.get(page) ?? []), ...rects])
+    }
+    return [...found]
+      .map(([page, rects]) => ({ page: Number(page.dataset.page), rects: joinLines(rects) }))
+      .filter((p) => p.rects.length)
+      .sort((a, b) => a.page - b.page)
+  }
+
   // ── Selection: copy and dictionary ───────────────────────────────────────
-  let selection = $state<{ x: number; y: number; text: string } | null>(null)
   let defining = $state<{ word: string; x: number; y: number } | null>(null)
 
-  function onPointerUp() {
+  function onPointerUp(e: PointerEvent) {
     setTimeout(() => {
       const sel = window.getSelection()
       const text = sel?.toString().trim() ?? ''
       if (!sel || sel.isCollapsed || !text || !scroller?.contains(sel.anchorNode)) {
-        selection = null
+        notes.chosen = notes.card = null
+        const at = scroller && pagePoint(scroller, e.clientX, e.clientY)
+        if (at) notes.openAt(at.page, at, e.clientX, e.clientY)
         return
       }
-      const r = sel.getRangeAt(0).getBoundingClientRect()
+      const range = sel.getRangeAt(0)
+      const r = range.getBoundingClientRect()
       defining = null
-      selection = { x: r.left + r.width / 2, y: r.top, text }
+      notes.picked({ x: r.left + r.width / 2, y: r.top, text: text.replace(/\s+/g, ' '), parts: selectedParts(range) })
     }, 10)
   }
 
+  const selectedWord = $derived(notes.chosen?.text ? wordFromSelection(notes.chosen.text) : null)
+
   async function copySelection() {
-    if (selection) await navigator.clipboard?.writeText(selection.text).catch(() => {})
+    const text = window.getSelection()?.toString().trim() || notes.chosen?.text
+    if (text) await navigator.clipboard?.writeText(text).catch(() => {})
     window.getSelection()?.removeAllRanges()
-    selection = null
+    notes.chosen = null
   }
 
   function define() {
-    const word = selection && wordFromSelection(selection.text)
-    if (!selection || !word) return
-    defining = { word, x: selection.x, y: selection.y }
+    const { chosen } = notes
+    if (!chosen || !selectedWord) return
+    defining = { word: selectedWord, x: chosen.x, y: chosen.y }
     window.getSelection()?.removeAllRanges()
-    selection = null
+    notes.chosen = null
   }
 
   // ── Progress ─────────────────────────────────────────────────────────────
@@ -541,8 +617,10 @@
       sizes = Array.from({ length: count }, () => ({ w: first.width, h: first.height }))
       doc.getOutline().then((o) => (outline = (o ?? []) as OutlineItem[])).catch(() => {})
       status = 'ready'
-      const saved = pageFromLocator(startAt) ?? pageFromLocator(book.progress?.locator) ?? 0
-      queueMicrotask(() => goToPage(Math.min(saved, count - 1)))
+      const saved = placeOf(startAt) ?? placeOf(book.progress?.locator) ?? { page: 0, y: 0 }
+      notes.load()
+      await tick()
+      await goToPlace(saved.page, saved.y)
       measure().catch((e) => !closed && console.warn('could not measure the pages', e))
       // PDFs get their cover from page 1 the first time they are opened.
       if (!book.has_cover) {
@@ -610,6 +688,21 @@
       <span class="zoom-value">{Math.round(zoom * 100)}%</span>
       <button class="icon" onclick={() => zoomStep(1)} title={tr('Zoom in (Ctrl +)')} aria-label={tr('Zoom in')}><Icon name="plus" size={16} /></button>
     </div>
+    <button
+      class="icon bookmark"
+      class:marked={!!pageBookmark}
+      onclick={toggleBookmark}
+      disabled={status !== 'ready'}
+      title={pageBookmark ? tr('Remove bookmark (B)') : tr('Bookmark this page (B)')}
+      aria-label={pageBookmark ? tr('Remove bookmark') : tr('Bookmark this page')}
+      aria-pressed={!!pageBookmark}><Icon name="bookmark" size={18} filled={!!pageBookmark} /></button
+    >
+    <button class="icon" class:on={notes.marking} onclick={markArea} disabled={status !== 'ready'} title={tr('Mark an area (S)')} aria-label={tr('Mark an area')} aria-pressed={notes.marking}
+      ><Icon name="area" size={18} /></button
+    >
+    <button class="icon" class:on={panel === 'notes'} onclick={() => togglePanel('notes')} title={tr('Highlights and bookmarks (N)')} aria-label={tr('Highlights and bookmarks')}
+      ><Icon name="quote" size={18} /></button
+    >
     <button class="icon" class:on={panel === 'outline'} onclick={() => (panel = panel === 'outline' ? null : 'outline')} title={tr('Contents (T)')} aria-label={tr('Contents')}
       ><Icon name="menu" size={18} /></button
     >
@@ -635,6 +728,7 @@
         if (!scroller) return
         scrollTop = scroller.scrollTop
         saveAnchor()
+        notes.moved()
       }}
       onwheel={onWheel}
       onpointerup={onPointerUp}
@@ -658,11 +752,15 @@
               style:width="{size.w * scales[p]}px"
               style:height="{heights[p]}px"
               aria-label={tr('Page {p}', { p: p + 1 })}
-            ></div>
+            >
+              {#if notes.byPage.has(p) || notes.pending(p).length}<PageMarks marks={notes.byPage.get(p) ?? []} pending={notes.pending(p)} />{/if}
+            </div>
           {/each}
         </div>
       {/if}
     </div>
+
+    {#if notes.marking}<AreaPicker pages={scroller} onpick={(c) => notes.picked(c)} />{/if}
 
     {#if panel && status === 'ready'}
       <aside class="panel" aria-label={tr(PANEL_LABEL[panel])}>
@@ -673,6 +771,15 @@
           {:else}
             <p class="muted-text">{tr('This PDF has no table of contents.')}</p>
           {/if}
+        {:else if panel === 'notes'}
+          <h3>{tr('Notes')}</h3>
+          <NotesPanel
+            annotations={notes.annotations}
+            ongo={goToAnnotation}
+            ondelete={(a) => notes.remove(a)}
+            oncopyall={() => notes.copyAll()}
+            hint={tr('Select text to highlight it, or mark an area of the page with the button at the top.')}
+          />
         {:else if panel === 'ambience'}
           <h3>{tr('Ambience')}</h3>
           <AmbiencePanel compact />
@@ -720,17 +827,7 @@
     <span class="meta">{count > 1 ? Math.round((current / (count - 1)) * 100) : 100}%</span>
   </footer>
 
-  {#if selection}
-    <SelectionMenu
-      x={selection.x}
-      y={selection.y}
-      annotate={false}
-      onhighlight={() => {}}
-      onnote={() => {}}
-      oncopy={copySelection}
-      ondefine={wordFromSelection(selection.text) ? define : undefined}
-    />
-  {/if}
+  <PageNotesLayer {notes} oncopy={copySelection} ondefine={selectedWord ? define : undefined} />
   {#if defining}
     {#key defining.word}
       <DictionaryCard
@@ -803,6 +900,10 @@
   .icon:hover:not(:disabled),
   .icon.on {
     background: var(--r-hover);
+  }
+
+  .bookmark.marked {
+    color: var(--r-link);
   }
 
   .heading {
