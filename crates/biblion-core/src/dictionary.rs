@@ -139,25 +139,27 @@ impl Dictionary {
         }
     }
 
-    /// Definitions for the first spelling of `word` this dictionary knows.
+    /// Definitions for `word` as written or, when this dictionary does not
+    /// know it, for every word it may come from ("cases": "case", "casa").
     pub fn lookup(&self, word: &str) -> Vec<Definition> {
-        for candidate in candidates(word) {
-            let start = self.index.partition_point(|e| e.key < candidate);
-            let hits: Vec<&IndexEntry> =
-                self.index[start..].iter().take_while(|e| e.key == candidate).take(MAX_RESULTS_PER_DICTIONARY).collect();
-            if hits.is_empty() {
-                continue;
-            }
-            return hits
-                .into_iter()
-                .filter_map(|e| {
-                    let bytes = self.read(e.offset, e.size).ok()?;
-                    let (body, markup) = decode_entry(&bytes, self.types.as_deref())?;
-                    Some(Definition { dictionary: self.info.name.clone(), word: e.word.clone(), body, markup })
-                })
-                .collect();
+        let spellings = candidates(word);
+        let (exact, others) = spellings.split_at(1);
+        let mut hits = self.entries(&exact[0]);
+        if hits.is_empty() {
+            hits = others.iter().flat_map(|w| self.entries(w)).take(MAX_RESULTS_PER_DICTIONARY).collect();
         }
-        Vec::new()
+        hits.into_iter()
+            .filter_map(|e| {
+                let bytes = self.read(e.offset, e.size).ok()?;
+                let (body, markup) = decode_entry(&bytes, self.types.as_deref())?;
+                Some(Definition { dictionary: self.info.name.clone(), word: e.word.clone(), body, markup })
+            })
+            .collect()
+    }
+
+    fn entries(&self, key: &str) -> Vec<&IndexEntry> {
+        let start = self.index.partition_point(|e| e.key.as_str() < key);
+        self.index[start..].iter().take_while(|e| e.key == key).take(MAX_RESULTS_PER_DICTIONARY).collect()
     }
 }
 
@@ -267,6 +269,22 @@ pub fn candidates(word: &str) -> Vec<String> {
     }
     if let Some(base) = lower.strip_suffix('s') {
         push(base.to_owned());
+    }
+    // Catalan plurals: "cases" is "casa", "gossos" is "gos".
+    if let Some(base) = lower.strip_suffix("es") {
+        push(format!("{base}a"));
+    }
+    if let Some(base) = lower.strip_suffix("os") {
+        push(base.to_owned());
+        if base.ends_with("ss") {
+            push(base[..base.len() - 1].to_owned());
+        }
+    }
+    // Articles and the like joined to the word, as in "l'home" or "d'eau".
+    if let Some((before, word)) = lower.split_once(['\'', '’']) {
+        if before.chars().count() <= 2 && word.chars().count() > 1 {
+            candidates(word).into_iter().for_each(push);
+        }
     }
     out
 }
@@ -582,6 +600,14 @@ mod tests {
         // No sequence: each field starts with its type.
         assert_eq!(decode_entry(b"mfirst\x00hsecond", None), Some(("first\n\nsecond".into(), true)));
         assert_eq!(decode_entry(b"", Some("m")), None);
+    }
+
+    #[test]
+    fn finds_the_word_behind_plurals_and_articles() {
+        for (written, word) in [("cases", "casa"), ("gossos", "gos"), ("L’home", "home"), ("d'aigües", "aigüe"), ("dog's", "dog")] {
+            assert!(candidates(written).contains(&word.to_owned()), "{written}: {:?}", candidates(written));
+        }
+        assert_eq!(candidates("don't"), ["don't"]);
     }
 
     #[test]

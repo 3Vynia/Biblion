@@ -145,6 +145,17 @@ test('define a word: offline first, Wiktionary as a fallback', async ({ page }) 
   await expect(online.locator('b, i')).toHaveCount(0)
 })
 
+test('dictionary markup becomes readable lines', async ({ page }) => {
+  const frame = await openReader(page)
+  await selectText(frame, 25, 18)
+  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Define' }).click()
+  const text = page.getByRole('dialog', { name: 'Definition of logbook' }).locator('.definition')
+  await expect(text).toBeVisible()
+  expect(await text.textContent()).toBe(
+    '/x/\nnoun\nA book of records.\ndiario\n1. First sense.\n• bitácora\n2. registro',
+  )
+})
+
 test('long selections offer no Define button', async ({ page }) => {
   const frame = await openReader(page)
   await selectText(frame, 25)

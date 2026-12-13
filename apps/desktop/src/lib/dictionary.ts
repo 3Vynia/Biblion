@@ -31,11 +31,20 @@ export function wordFromSelection(text: string): string | null {
 
 /** Plain text from dictionary markup, keeping line breaks. Never rendered as HTML. */
 export function markupToText(markup: string): string {
+  const block = 'p|div|li|ol|ul|dl|dd|dt|blockquote|h\\d'
   const doc = new DOMParser().parseFromString(
-    markup.replace(/<\s*(br|\/p|\/div|\/li|\/dd|\/dt|\/h\d)\s*\/?>/gi, '\n$&'),
+    markup.replace(new RegExp(`<\\s*(br\\s*/?|/?(${block})(\\s[^>]*)?)>`, 'gi'), '\n$&'),
     'text/html',
   )
-  return (doc.body.textContent ?? '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  for (const li of doc.querySelectorAll('li')) {
+    const list = li.parentElement!
+    const numbered = list.tagName === 'OL' && !list.closest('li')
+    li.prepend(numbered ? `${[...list.children].indexOf(li) + 1}. ` : '• ')
+  }
+  return (doc.body.textContent ?? '')
+    .replace(/[ \t]*\n\s*/g, '\n')
+    .replace(/^(\d+\.|•)\n(?!•)/gm, '$1 ')
+    .trim()
 }
 
 interface WiktionaryEntry {

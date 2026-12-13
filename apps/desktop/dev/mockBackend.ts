@@ -325,8 +325,9 @@ let clock = NOW
 
 let dictionaries = [{ id: 'en/test.ifo', name: 'Test English Dictionary', word_count: 2 }]
 const DEFINITIONS: Record<string, string> = {
+  logbook:
+    '<div>/<font color="gray">x</font>/<br><div>noun</div></div>A book of records.<div>diario</div><ol><li>First sense.<ol><li><div>bitácora</div></li></ol></li><li><div>registro</div></li></ol>',
   keeper: 'A person who looks after something, such as a lighthouse.',
-  logbook: 'A book in which a record of events is kept.',
 }
 
 let readerSettings: unknown = null
@@ -820,7 +821,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'define': {
       const word = (args.word as string).toLowerCase().replace(/s$/, '')
       const body = dictionaries.length ? DEFINITIONS[word] : undefined
-      return body ? [{ dictionary: dictionaries[0].name, word, body, markup: false }] : []
+      return body ? [{ dictionary: dictionaries[0].name, word, body, markup: body.startsWith('<') }] : []
     }
     case 'install_dictionary':
       dictionaries = [...dictionaries, { id: 'new/new.ifo', name: 'Installed Dictionary', word_count: 1000 }]
