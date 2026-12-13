@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, proposedChanges, rankCandidates, titleLikeness, type FieldId } from './metadataMatch'
+import { applyChanges, mergeAnswers, proposedChanges, rankCandidates, searchForms, titleLikeness, type FieldId } from './metadataMatch'
 import type { MdCandidate, Metadata, SourceResults } from './types'
 
 const meta = (m: Partial<Metadata> = {}): Metadata => ({
@@ -111,5 +111,30 @@ describe('results from every source', () => {
     const manhwa = { ...hobbit, kind: 'Manhwa', subjects: ['Action', 'manhwa'] }
     const tags = proposedChanges(meta({ tags: [] }), manhwa, null).find((x) => x.field === 'tags')
     expect(tags?.added).toEqual(['Manhwa', 'Action'])
+  })
+})
+
+describe('what is searched', () => {
+  it('leaves out the volume and the edition', () => {
+    expect(searchForms('Blame! Master Edition Tomo 1', 'Blame! Master Edition')).toEqual(['Blame! Master Edition', 'Blame!'])
+    expect(searchForms('Crossed - Badlands 075', 'Crossed - Badlands')).toEqual(['Crossed - Badlands'])
+    expect(searchForms('Crossed - Wish You Were Here 06b', 'Crossed - Wish You Were Here')).toEqual(['Crossed - Wish You Were Here'])
+    expect(searchForms('One Piece v03 (2011) [Digital]')).toEqual(['One Piece'])
+    expect(searchForms('Berserk #12')).toEqual(['Berserk'])
+    expect(searchForms('Akira Vol. 3 - Edición Deluxe')).toEqual(['Akira'])
+    expect(searchForms('Monster: Edición Kanzenban')).toEqual(['Monster: Edición Kanzenban', 'Monster'])
+  })
+
+  it('leaves other titles alone', () => {
+    for (const t of ['Fahrenheit 451', '20th Century Boys', 'Catch-22', 'The Book Thief', 'Volume', 'Tomo 1', '1984', 'Slam Dunk', 'La edición', 'V de Vendetta'])
+      expect(searchForms(t)).toEqual([t])
+    expect(searchForms('')).toEqual([])
+  })
+
+  it('keeps what each source found first', () => {
+    const r = (source: string, n: number, error: string | null = null): SourceResults => ({ source, label: source, error, candidates: Array.from({ length: n }, () => hobbit) })
+    const merged = mergeAnswers([r('a', 2), r('b', 0)], [r('a', 5), r('b', 3)])
+    expect(merged.map((x) => x.candidates.length)).toEqual([2, 3])
+    expect(mergeAnswers([r('a', 0)], [r('a', 0, 'offline')])[0].error).toBeNull()
   })
 })

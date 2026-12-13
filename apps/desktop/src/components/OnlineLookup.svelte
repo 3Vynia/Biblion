@@ -11,7 +11,7 @@
   import { confirm, dialog } from '../lib/dialog.svelte'
   import { formatCount, plainText } from '../lib/format'
   import { library } from '../lib/library.svelte'
-  import { applyChanges, proposedChanges, rankCandidates, type FieldId } from '../lib/metadataMatch'
+  import { applyChanges, proposedChanges, mergeAnswers, rankCandidates, searchForms, type FieldId } from '../lib/metadataMatch'
   import { rise } from '../lib/motion'
   import type { Book, MdCandidate, MdDetails, SourceResults } from '../lib/types'
 
@@ -78,7 +78,19 @@
     searchError = null
     picked = null
     try {
-      answers = await api.mdSearch(title, author, isbn)
+      // What the user typed is tried as it is; a title of the library, without
+      // its volume. Sources with nothing get a shorter title.
+      const typed = title.trim()
+      const forms = searchForms(typed, m.series)
+      let found: SourceResults[] | null = null
+      for (const form of e ? new Set([typed, ...forms]) : forms.length ? forms : [typed]) {
+        const before = found
+        found = mergeAnswers(before, await api.mdSearch(form, author, isbn))
+        if (!alive) return
+        if (found.some((r) => r.candidates.length && !before?.find((b) => b.source === r.source)?.candidates.length)) title = form
+        if (found.every((r) => r.candidates.length)) break
+      }
+      answers = found ?? []
       only = null
       // Covers of the best matches first.
       loadCovers(rankCandidates(answers, title, author))

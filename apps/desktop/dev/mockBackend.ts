@@ -404,6 +404,9 @@ function mdSearch(title: string, author: string): SourceResults[] {
     { source: 'openlibrary', label: 'Open Library', candidates: [], error: null },
     { source: 'anilist', label: 'AniList', candidates: [], error: null },
   ]
+  // As the real ones: no source knows volumes, and AniList no editions.
+  if (/tomo \d/i.test(title)) return mdSearch('zzz', author)
+  if (/edition$/i.test(title)) return [mdSearch('Blame', author)[0], mdSearch('zzz', author)[1]]
   const base = title.trim() || 'Untitled'
   const blank = { subtitle: null, alt_titles: [], publishers: ['Mock Press'], isbn: null, languages: ['en'], pages: null, editions: 0, volumes: null, description: null, url: null, kind: null }
   const books: MdCandidate[] = [0, 1, 2, 3, 4].map((i) => ({

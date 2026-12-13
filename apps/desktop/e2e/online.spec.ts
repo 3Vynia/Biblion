@@ -139,3 +139,16 @@ test('results can be narrowed to one source', async ({ page }) => {
   await lookup.locator('.sources').getByRole('button', { name: /^All/ }).click()
   await expect(lookup.locator('.result')).toHaveCount(7)
 })
+
+test('a volume of a manga is found by the name of the work', async ({ page }) => {
+  const panel = await openFirstBook(page)
+  await panel.getByRole('button', { name: 'Find details online' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()
+  const lookup = page.getByRole('dialog', { name: 'Find details online' })
+  await expect(lookup.locator('.result')).toHaveCount(7)
+  await lookup.getByLabel('Title').fill('Blame! Master Edition Tomo 1')
+  await lookup.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(lookup.getByLabel('Title')).toHaveValue('Blame!')
+  await expect(lookup.locator('.result')).toHaveCount(7)
+  expect((await calls(page, 'md_search')).slice(1).map((c) => c.args.title)).toEqual(['Blame! Master Edition Tomo 1', 'Blame! Master Edition', 'Blame!'])
+})

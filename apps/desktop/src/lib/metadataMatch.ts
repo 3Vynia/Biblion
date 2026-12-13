@@ -78,6 +78,35 @@ export function applyChanges(m: Metadata, changes: Change[], chosen: Set<FieldId
   return out
 }
 
+const VOLUME = /(?:^|[\s,:–—-]+)(?:(?:tomo|volumen|volume|vol|libro|book|cap[ií]tulo|chapter|issue|n[úu]mero)\.?\s*|(?:v|t|ch|n[º°]|#)\.?\s?)\d+(?:\.\d+)?[a-z]?(?![\p{L}\p{N}]).*$/iu
+const EDITION =
+  /[\s,:–—-]+(?:(?:(?:master|deluxe|ultimate|perfect|complete|definitive|collector['’]?s|anniversary|special|omnibus|kanzenban|\d+(?:st|nd|rd|th))\s+)+edition|edici[oó]n(?:\s+[\p{L}\p{N}]+){1,2}|omnibus|integral|kanzenban|deluxe)$/iu
+
+/**
+ * The same title, from precise to short: without the volume, then without the
+ * edition. "Blame! Master Edition Tomo 1" is "Blame! Master Edition" and
+ * "Blame!". Catalogues list the work, and not each volume of each edition.
+ */
+export function searchForms(title: string, series?: string | null): string[] {
+  const tidy = (s: string) => s.replace(/[\s,:–—-]+$/u, '').trim()
+  const full = title.trim()
+  let work = tidy(full.replace(/\s*(?:\[[^\]]*\]|\([^)]*\))/g, '')) || full
+  // "Crossed - Badlands 075", of the series "Crossed - Badlands".
+  const s = series?.trim()
+  if (s && work.toLowerCase().startsWith(s.toLowerCase()) && /^\W*\d+[a-z]?$/i.test(work.slice(s.length))) work = s
+  work = tidy(work.replace(VOLUME, '')) || work
+  const short = tidy(work.replace(EDITION, '')) || work
+  return [...new Set([work, short])].filter(Boolean)
+}
+
+/** Fills the sources that had nothing with what a shorter title found. */
+export function mergeAnswers(before: SourceResults[] | null, now: SourceResults[]): SourceResults[] {
+  return now.map((r) => {
+    const old = before?.find((b) => b.source === r.source)
+    return old && (old.candidates.length || (r.error && !old.error)) ? old : r
+  })
+}
+
 const words = (s: string) => new Set(norm(s).split(' ').filter((w) => w.length > 1))
 
 /** How alike two titles are, 0 to 1: shared words over all words. */
