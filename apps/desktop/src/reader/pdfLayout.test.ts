@@ -10,12 +10,12 @@ describe('page sizes', () => {
     expect(widths(pageScales(sizes, 'custom', 2, 900, 600))).toEqual([1500, 1500, 1500])
   })
 
-  it('shows each page whole', () => {
-    const scales = pageScales(sizes, 'page', 1, 900, 600)
-    sizes.forEach((z, i) => {
-      expect(z.h * scales[i]).toBeLessThanOrEqual(600.01)
-      expect(z.w * scales[i]).toBeLessThanOrEqual(900.01)
-    })
+  it('shows the first page whole, and the others as wide', () => {
+    expect(widths(pageScales(sizes, 'page', 1, 900, 600))).toEqual([600, 600, 600])
+    // A strip at the start does not decide.
+    expect(pageScales([sizes[1], sizes[0]], 'page', 1, 900, 600).map((k, i) => Math.round([720, 750][i] * k))).toEqual([600, 600])
+    // Only strips: the width of the window.
+    expect(pageScales([sizes[1]], 'page', 1, 900, 600)[0] * 720).toBeCloseTo(900)
   })
 })
 

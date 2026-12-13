@@ -10,6 +10,9 @@ export interface Piece {
   slice: number
 }
 
+/** Pages longer than this, against their width, are strips. */
+const LONGEST_PAGE = 3
+
 export interface Size {
   w: number
   h: number
@@ -18,11 +21,17 @@ export interface Size {
 /**
  * The scale of each page. They all come out equally wide, whatever the size
  * of each one: `zoom` is that width against the one of the first page. With
- * `page`, each one is as large as fits whole in the window.
+ * `page`, it is the width at which the first page fits whole in the window;
+ * strips as long as a chapter do not count, or everything would be tiny.
  */
 export function pageScales(sizes: readonly Size[], fit: 'width' | 'page' | 'custom', zoom: number, width: number, height: number): number[] {
-  const across = fit === 'custom' ? zoom * (sizes[0]?.w ?? 1) : width
-  return sizes.map(({ w, h }) => (fit === 'page' ? Math.min(width / w, height / h) : across / w))
+  let across = width
+  if (fit === 'custom') across = zoom * (sizes[0]?.w ?? 1)
+  if (fit === 'page') {
+    const whole = sizes.find(({ w, h }) => h <= w * LONGEST_PAGE)
+    if (whole) across = Math.min(width, (height * whole.w) / whole.h)
+  }
+  return sizes.map(({ w }) => across / w)
 }
 
 /** Index of the page at `y`, given the top of every page. */
