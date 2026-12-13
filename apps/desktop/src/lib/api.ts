@@ -194,7 +194,7 @@ export const api = {
 export const thumbUrl = (coverKey: string) => convertFileSrc(coverKey, 'thumb')
 
 /** URL of one page image of a comic, served by the `comic://` scheme. */
-export const comicPageUrl = (id: BookId, page: number) => convertFileSrc(`${id}/${page}`, 'comic')
+export const comicPageUrl = (id: BookId, page: number, attempt = 0) => convertFileSrc(`${id}/${page}`, 'comic') + (attempt ? `?again=${attempt}` : '')
 
 /** URL of a book file, served by the `book://` scheme. */
 export const bookUrl = (id: BookId) => convertFileSrc(String(id), 'book')

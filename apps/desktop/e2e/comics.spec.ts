@@ -59,3 +59,19 @@ test('a double click opens the book in a narrow window too', async ({ page }) =>
   await page.locator('.scrim').click({ position: { x: 300, y: 400 } })
   await expect(details).toHaveCount(0)
 })
+
+test('a page that does not load is asked for again, and can be tried by hand', async ({ page }) => {
+  let failures = 1
+  await page.route(/comic\/0\.jpg/, (route) => (failures-- > 0 ? route.abort() : route.continue()))
+  const reader = await openComic(page)
+  await expect(reader.locator('.spread img')).toHaveJSProperty('complete', true)
+  await expect.poll(() => reader.locator('.spread img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+
+  failures = 3
+  await page.reload()
+  await openComic(page)
+  await expect(reader.getByText('Page 1 could not be read.')).toBeVisible()
+  await reader.getByRole('button', { name: 'Try again' }).click()
+  await expect.poll(() => reader.locator('.spread img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await expect(reader.locator('header')).toContainText('Page 1 of 7')
+})

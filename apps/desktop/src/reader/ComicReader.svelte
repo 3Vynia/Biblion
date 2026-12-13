@@ -29,6 +29,8 @@
 
   const SAVE_DELAY_MS = 800
   const TAP_ZONE = 0.3
+  /** Waits before asking again for a page that did not load. */
+  const RETRY_MS = [300, 1200]
 
   let count = $state(0)
   let status = $state<'loading' | 'ready' | 'error'>('loading')
@@ -42,6 +44,9 @@
   let stageHeight = $state(0)
   let sliderValue = $state<number | null>(null)
   let broken = $state(new Set<number>())
+  /** How many times a page was asked for again. */
+  let attempts = $state<Record<number, number>>({})
+  const retries = new Set<ReturnType<typeof setTimeout>>()
   let strip = $state<HTMLDivElement>()
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
@@ -197,8 +202,25 @@
     sliderValue = null
   }
 
+  // One failed load says little about the file, so it is asked for again
+  // before giving up on the page.
   function pageFailed(p: number) {
-    broken = new Set(broken).add(p)
+    const done = attempts[p] ?? 0
+    if (done % (RETRY_MS.length + 1) === RETRY_MS.length) {
+      broken = new Set(broken).add(p)
+      return
+    }
+    const timer = setTimeout(() => {
+      retries.delete(timer)
+      attempts[p] = done + 1
+    }, RETRY_MS[done % (RETRY_MS.length + 1)])
+    retries.add(timer)
+  }
+
+  function tryAgain(e: MouseEvent, p: number) {
+    e.stopPropagation()
+    attempts[p] = (attempts[p] ?? 0) + 1
+    broken = new Set([...broken].filter((b) => b !== p))
   }
 
   onMount(() => trackReading(book.id))
@@ -222,11 +244,19 @@
 
   onDestroy(() => {
     window.removeEventListener('keydown', onKey)
+    retries.forEach(clearTimeout)
     flush()
   })
 
   const set = readerSettings.update.bind(readerSettings)
 </script>
+
+{#snippet missing(p: number)}
+  <div class="missing">
+    <p>{tr('Page {p} could not be read.', { p: p + 1 })}</p>
+    <button onclick={(e) => tryAgain(e, p)}>{tr('Try again')}</button>
+  </div>
+{/snippet}
 
 <div
   class="reader"
@@ -288,9 +318,9 @@
           >
             {#each visible as p (p)}
               {#if broken.has(p)}
-                <div class="missing">{tr('Page {p} could not be read.', { p: p + 1 })}</div>
+                {@render missing(p)}
               {:else}
-                <img src={comicPageUrl(book.id, p)} alt={tr('Page {p}', { p: p + 1 })} draggable="false" onerror={() => pageFailed(p)} />
+                <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} draggable="false" onerror={() => pageFailed(p)} />
               {/if}
             {/each}
           </div>
@@ -302,9 +332,9 @@
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
           <div class="strip-page" data-page={p}>
             {#if broken.has(p)}
-              <div class="missing">{tr('Page {p} could not be read.', { p: p + 1 })}</div>
+              {@render missing(p)}
             {:else}
-              <img src={comicPageUrl(book.id, p)} alt={tr('Page {p}', { p: p + 1 })} loading="lazy" draggable="false" onerror={() => pageFailed(p)} />
+              <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} loading="lazy" draggable="false" onerror={() => pageFailed(p)} />
             {/if}
           </div>
         {/each}
@@ -537,7 +567,9 @@
 
   .missing {
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
     min-width: 240px;
     min-height: 320px;
     padding: 20px;
