@@ -1,6 +1,7 @@
 // Interface preferences: theme, accent colour, motion, sidebar and grid.
 // Saved to settings.json through the backend and applied to <html>.
 
+import { AUDIO_RATIO, type AudioLook } from './audioArt'
 import { msg } from './i18n.svelte'
 import { api } from './api'
 import { i18n, LANGUAGES } from './i18n.svelte'
@@ -18,6 +19,8 @@ export interface UiSettings {
   sidebarCollapsed: boolean
   coverSize: CoverSize
   showCaptions: boolean
+  /** How audiobooks are drawn. */
+  audioLook: AudioLook
   scanOnStartup: boolean
   /**
    * Ask Wiktionary when no offline dictionary knows a word. Anything online
@@ -38,6 +41,7 @@ export const DEFAULT_UI: UiSettings = {
   sidebarCollapsed: false,
   coverSize: 'medium',
   showCaptions: true,
+  audioLook: 'disc',
   scanOnStartup: true,
   onlineWords: false,
   readingGoal: 0,
@@ -71,6 +75,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),
     showCaptions: bool(r.showCaptions, d.showCaptions),
+    audioLook: pick(r.audioLook, ['disc', 'cassette'] as const, d.audioLook),
     scanOnStartup: bool(r.scanOnStartup, d.scanOnStartup),
     onlineWords: bool(r.onlineWords, d.onlineWords),
     readingGoal:
@@ -134,6 +139,7 @@ class UiStore {
     else root.setAttribute('data-theme', v.theme)
     root.classList.toggle('no-motion', !v.animations)
     const accent = ACCENTS[v.accent][this.dark ? 'dark' : 'light']
+    root.style.setProperty('--audio-ratio', String(AUDIO_RATIO[v.audioLook]))
     root.style.setProperty('--accent', accent)
     root.style.setProperty('--accent-strong', `color-mix(in srgb, ${accent} 85%, ${this.dark ? 'white' : 'black'})`)
     root.style.setProperty('--accent-soft', `color-mix(in srgb, ${accent} ${this.dark ? 16 : 12}%, transparent)`)

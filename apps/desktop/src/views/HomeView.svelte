@@ -94,8 +94,8 @@
       <div class="hero-bg" aria-hidden="true">
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
-      <div class="hero-cover">
-        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} tape={isAudio(hero.format)} progress={hero.progress} />
+      <div class="hero-cover" class:audio-holder={isAudio(hero.format)}>
+        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} audio={isAudio(hero.format)} progress={hero.progress} />
       </div>
       <div class="hero-text">
         <span class="label">{isAudio(hero.format) ? tr('Continue listening') : tr('Continue reading')}</span>
@@ -118,8 +118,8 @@
       <div class="cards">
         {#each reading.slice(1, 7) as book, i (book.id)}
           <button class="card" in:rise={{ delay: 120 + i * 50, y: 14 }} onclick={() => onopen(book)}>
-            <div class="mini-cover">
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
+            <div class="mini-cover" class:audio-holder={isAudio(book.format)}>
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
             </div>
             <div class="card-text">
               <span class="title">{book.title}</span>
@@ -273,6 +273,11 @@
     transition: transform 400ms var(--ease);
   }
 
+  .hero-cover.audio-holder {
+    flex-basis: calc(168px * var(--audio-ratio));
+    height: auto;
+  }
+
   .hero:hover .hero-cover {
     transform: translateY(-4px) rotate(-1.2deg) scale(1.02);
   }
@@ -384,6 +389,11 @@
     border-radius: 3px 5px 5px 3px;
     overflow: hidden;
     box-shadow: var(--shadow);
+  }
+
+  .mini-cover.audio-holder {
+    flex-basis: calc(74px * var(--audio-ratio));
+    align-items: center;
   }
 
   .card-text {

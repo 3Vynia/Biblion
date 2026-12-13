@@ -13,6 +13,8 @@
   import { confirm } from '../lib/dialog.svelte'
   import { dictionaries } from '../lib/dictionaries.svelte'
   import { markupToText } from '../lib/dictionary'
+  import AudioArt from '../components/AudioArt.svelte'
+  import { AUDIO_RATIO, type AudioLook } from '../lib/audioArt'
   import DictionaryStore from '../components/DictionaryStore.svelte'
   import type { AutoBackup, DictionaryInfo } from '../lib/types'
   import { backUpNow, describe, exportNotes, pickBackupFile, restoreFrom } from '../lib/backup'
@@ -57,7 +59,7 @@
     {
       title: msg('General'),
       sections: [
-        { id: 'appearance', label: msg('Appearance'), icon: 'sparkle', keywords: msg('language english translation theme dark light system accent colour color cover size titles captions animations motion sidebar compact') },
+        { id: 'appearance', label: msg('Appearance'), icon: 'sparkle', keywords: msg('language english translation theme dark light system accent colour color cover size titles captions audiobooks cd disc cassette animations motion sidebar compact') },
         { id: 'library', label: msg('Library'), icon: 'folder', keywords: msg('folders audiobooks audio listen mp3 m4b scan rescan watch startup new books health duplicates') },
       ],
     },
@@ -324,6 +326,10 @@
     { id: 'light', label: msg('Light') },
     { id: 'dark', label: msg('Dark') },
   ]
+  const LOOKS: { id: AudioLook; label: string }[] = [
+    { id: 'disc', label: msg('CD') },
+    { id: 'cassette', label: msg('Cassette') },
+  ]
   const SIZES: { id: CoverSize; label: string; w: number }[] = [
     { id: 'small', label: msg('Small'), w: 10 },
     { id: 'medium', label: msg('Medium'), w: 13 },
@@ -490,6 +496,16 @@
           checked={ui.value.showCaptions}
           onchange={(v) => ui.update({ showCaptions: v })}
         />
+        <SettingRow label={tr('Audiobooks look like')} description={tr('With their cover on it. It turns while you listen.')}>
+          <div class="looks">
+            {#each LOOKS as l (l.id)}
+              <button class:active={ui.value.audioLook === l.id} aria-pressed={ui.value.audioLook === l.id} onclick={() => ui.update({ audioLook: l.id })}>
+                <span style:width="{46 * AUDIO_RATIO[l.id]}px"><AudioArt title="" look={l.id} progress={0.3} /></span>
+                {tr(l.label)}
+              </button>
+            {/each}
+          </div>
+        </SettingRow>
       </div>
 
       <h3>{tr('Window')}</h3>
@@ -1486,6 +1502,29 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .looks {
+    display: flex;
+    gap: 10px;
+  }
+
+  .looks button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px 8px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+
+  .looks .active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
+    font-weight: 600;
   }
 
   .credits {

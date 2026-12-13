@@ -1,7 +1,8 @@
 <script lang="ts">
   // The audiobook being played, while its own screen is closed.
   import { tr } from '../lib/i18n.svelte'
-  import Cassette from './Cassette.svelte'
+  import AudioArt from './AudioArt.svelte'
+  import { thumbUrl } from '../lib/api'
   import Icon from './Icon.svelte'
   import { BACK_SECONDS, FORWARD_SECONDS, player } from '../lib/listen/player.svelte'
   import { timeLeft } from '../lib/listen/timeline'
@@ -17,7 +18,7 @@
   <section class="mini" aria-label={tr('Audiobook player')} in:rise={{ y: 20 }}>
     <div class="line"><div style:width="{t ? (player.position / t.seconds) * 100 : 0}%"></div></div>
     <button class="what" onclick={() => player.book && onopen(player.book)} title={tr('Open the player')}>
-      <span class="cover"><Cassette title={player.title} progress={t ? player.position / t.seconds : 0} playing={player.playing} /></span>
+      <span class="cover"><AudioArt title={player.title} art={player.book.cover_key && thumbUrl(player.book.cover_key)} progress={t ? player.position / t.seconds : 0} playing={player.playing} /></span>
       <span class="names">
         <span class="chapter">{player.status === 'error' ? tr('This audiobook cannot be played') : (player.chapter?.title ?? tr('Opening…'))}</span>
         <span class="book">{player.title}{t ? ` · ${tr('{time} left', { time: timeLeft((t.seconds - player.position) / player.speed) })}` : ''}</span>
@@ -76,7 +77,7 @@
   }
 
   .cover {
-    flex: 0 0 66px;
+    flex: 0 0 calc(44px * var(--audio-ratio));
   }
 
   .names {

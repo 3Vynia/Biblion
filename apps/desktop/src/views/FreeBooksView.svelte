@@ -149,11 +149,11 @@
             <p>{tr('Nothing found. Try fewer words, or any language.')}</p>
           </div>
         {:else}
-          <div class="grid" class:dim={free.searching}>
+          <div class="grid" class:audio={free.source === 'librivox'} class:dim={free.searching}>
             {#each free.items as b, i (b.id)}
               {@const d = free.download(free.source, b.id)}
               <button class="book" class:on={picked?.id === b.id} onclick={() => pick(b)} in:rise={{ y: 12, delay: (i % 25) * 22 }}>
-                <span class="cover" use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} tape={free.source === 'librivox'} /></span>
+                <span class="cover" class:audio-holder={free.source === 'librivox'} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} audio={free.source === 'librivox'} /></span>
                 <strong>{b.title}</strong>
                 <span class="by">{b.authors.slice(0, 2).join(', ')}</span>
                 {#if d?.state === 'done'}
@@ -176,8 +176,8 @@
         {#key picked.id}
           <aside aria-label={tr('About this book')} in:rise={{ y: 14 }}>
             <button class="ghost close" onclick={unpick} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
-            <div class="big-cover" class:square={free.source === 'librivox' && cover}>
-              {#if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
+            <div class="big-cover" class:audio-holder={free.source === 'librivox'}>
+              {#if free.source === 'librivox'}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} src={cover} audio />{:else if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
             </div>
             <h2>{details?.title ?? picked.title}</h2>
             <p class="by">{(details?.authors ?? picked.authors).join(', ')}</p>
@@ -406,6 +406,10 @@
     transition: opacity 160ms;
   }
 
+  .grid.audio {
+    grid-template-columns: repeat(auto-fill, minmax(calc(134px * var(--audio-ratio)), 1fr));
+  }
+
   .grid.dim {
     opacity: 0.5;
   }
@@ -435,6 +439,11 @@
     transition:
       translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
       box-shadow 220ms;
+  }
+
+  .book .cover.audio-holder {
+    aspect-ratio: var(--audio-ratio);
+    margin-bottom: 10px;
   }
 
   .book:hover .cover {
@@ -519,9 +528,10 @@
     box-shadow: 0 16px 36px rgb(0 0 0 / 0.3);
   }
 
-  .big-cover.square {
-    width: 180px;
-    aspect-ratio: 1;
+  .big-cover.audio-holder {
+    width: min(100%, 180px * var(--audio-ratio));
+    aspect-ratio: auto;
+    margin-top: 28px;
   }
 
   .big-cover img {

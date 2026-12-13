@@ -46,7 +46,6 @@
   "Art by": "Arte de",
   "Asking FreeDict…": "Preguntando a FreeDict…",
   "Audio": "Audio",
-  "AUDIOBOOK": "AUDIOLIBRO",
   "Audiobook": "Audiolibro",
   "Audiobook folders": "Carpetas de audiolibros",
   "Audiobook player": "Reproductor de audiolibros",
@@ -55,6 +54,7 @@
     "one": "audiolibro",
     "other": "audiolibros"
   },
+  "Audiobooks look like": "Aspecto de los audiolibros",
   "Author": "Autor",
   "Authors": "Autores",
   "authors": "autores",
@@ -126,6 +126,8 @@
   "Cannot save the backup: {reason}": "No se puede guardar la copia de seguridad: {reason}",
   "Cannot save the book: {reason}": "No se puede guardar el libro: {reason}",
   "Cannot save the file: {reason}": "No se puede guardar el archivo: {reason}",
+  "Cassette": "Casete",
+  "CD": "CD",
   "Change colour": "Cambiar color",
   "Change folder": "Cambiar carpeta",
   "Change goal": "Cambiar meta",
@@ -386,7 +388,7 @@
   "Kind of duplicate": "Tipo de duplicado",
   "Language": "Idioma",
   "language": "idioma",
-  "language english translation theme dark light system accent colour color cover size titles captions animations motion sidebar compact": "idioma español inglés traducción tema oscuro claro sistema acento color portada tamaño títulos animaciones movimiento barra lateral compacta",
+  "language english translation theme dark light system accent colour color cover size titles captions audiobooks cd disc cassette animations motion sidebar compact": "idioma español inglés traducción tema oscuro claro sistema acento color portada tamaño títulos animaciones movimiento barra lateral compacta audiolibros disco casete",
   "Large": "Grande",
   "large covers": "portadas grandes",
   "Larger text": "Texto más grande",
@@ -925,6 +927,7 @@
   "Wind": "Viento",
   "Window": "Ventana",
   "With contributions by": "Con aportaciones de",
+  "With their cover on it. It turns while you listen.": "Con su portada impresa. Gira mientras escuchas.",
   "words": {
     "one": "palabra",
     "other": "palabras"

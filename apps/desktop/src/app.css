@@ -187,6 +187,19 @@ html.no-motion *::after {
   transition-duration: 0.01ms !important;
 }
 
+/* Where covers go, when it is a CD or a cassette: it has its own shape and shadow. */
+.audio-holder {
+  display: flex !important;
+  align-items: flex-end;
+  overflow: visible !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+.audio-holder::after {
+  content: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

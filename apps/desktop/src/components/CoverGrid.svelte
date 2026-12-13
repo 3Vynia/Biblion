@@ -5,8 +5,9 @@
   import { tr } from '../lib/i18n.svelte'
   import type { PageCache } from '../lib/pageCache'
   import type { BookSummary } from '../lib/types'
-  import { CAPTION, GAP, gridMetrics, visibleRows } from '../lib/gridLayout'
+  import { CAPTION, COVER_RATIO, GAP, gridMetrics, visibleRows } from '../lib/gridLayout'
   import { isAudio } from '../lib/format'
+  import { AUDIO_RATIO } from '../lib/audioArt'
   import BookCover from './BookCover.svelte'
   import { COVER_WIDTH, ui } from '../lib/uiSettings.svelte'
 
@@ -15,6 +16,8 @@
     /** Bumped by the parent whenever the cache changes. */
     version: number
     selectedId: number | null
+    /** Only audiobooks: cells with the shape of a CD or a cassette. */
+    audio?: boolean
     onselect: (book: BookSummary) => void
     onopen: (book: BookSummary) => void
     /** Selection mode: clicks tick books instead of opening them. */
@@ -23,7 +26,7 @@
     ontoggle?: (book: BookSummary) => void
   }
 
-  let { cache, version, selectedId, onselect, onopen, selecting = false, picked, ontoggle }: Props = $props()
+  let { cache, version, selectedId, audio = false, onselect, onopen, selecting = false, picked, ontoggle }: Props = $props()
 
   const PADDING = 24
 
@@ -34,7 +37,8 @@
 
   const total = $derived.by(() => (void version, cache.total ?? 0))
   const captions = $derived(ui.value.showCaptions)
-  const metrics = $derived(gridMetrics(width - PADDING * 2, total, COVER_WIDTH[ui.value.coverSize], captions ? CAPTION : 0))
+  const ratio = $derived(AUDIO_RATIO[ui.value.audioLook])
+  const metrics = $derived(gridMetrics(width - PADDING * 2, total, COVER_WIDTH[ui.value.coverSize] * (audio ? ratio : 1), captions ? CAPTION : 0, audio ? 1 / ratio : COVER_RATIO))
   const range = $derived(visibleRows(metrics, Math.max(0, scrollTop - PADDING), height))
 
   $effect(() => {
@@ -169,13 +173,13 @@
                 {#if isPicked}<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5 10 17 19 7" /></svg>{/if}
               </span>
             {/if}
-            <div class="cover" style:height="{metrics.coverHeight}px">
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
+            <div class="cover" class:audio-holder={isAudio(book.format)} style:height="{metrics.coverHeight}px">
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
               {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>
               {/if}
-              <span class="badge">{book.format === 'audio' ? tr('AUDIOBOOK') : book.format.toUpperCase()}</span>
+              {#if !isAudio(book.format)}<span class="badge">{book.format.toUpperCase()}</span>{/if}
             </div>
             {#if captions}
               <div class="caption">
@@ -337,6 +341,28 @@
     bottom: 0;
     height: 4px;
     background: var(--accent);
+  }
+
+  /* On an audiobook, the marks go with the drawing and not with the cell. */
+  .card:is(.selected, .picked) .audio-holder {
+    outline: none;
+  }
+
+  .card:is(.selected, .picked) .audio-holder :global(.audio-art) {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .audio-holder .progress {
+    bottom: -6px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .audio-holder .fav {
+    top: auto;
+    bottom: 4%;
+    left: 5%;
   }
 
   .badge {

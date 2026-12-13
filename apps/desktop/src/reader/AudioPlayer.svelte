@@ -4,9 +4,9 @@
   import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
-  import Cassette from '../components/Cassette.svelte'
+  import AudioArt from '../components/AudioArt.svelte'
   import Icon from '../components/Icon.svelte'
-  import { api, errorMessage } from '../lib/api'
+  import { api, errorMessage, thumbUrl } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
   import { library } from '../lib/library.svelte'
   import { BACK_SECONDS, FORWARD_SECONDS, MAX_SPEED, MIN_SPEED, player, SPEEDS } from '../lib/listen/player.svelte'
@@ -206,9 +206,8 @@
       <section class="deck" class:open={panel !== null}>
         <div class="art">
           <div class="halo" aria-hidden="true"></div>
-          {#if book.cover_key}<div class="sleeve"><BookCover title={player.title} coverKey={book.cover_key} lazy={false} /></div>{/if}
-          <div class="tape" class:alone={!book.cover_key}>
-            <Cassette title={player.title} author={book.metadata.authors[0]} progress={t ? player.position / t.seconds : 0} playing={player.playing} />
+          <div class="object">
+            <AudioArt title={player.title} art={book.cover_key && thumbUrl(book.cover_key)} author={book.metadata.authors[0]} progress={t ? player.position / t.seconds : 0} playing={player.playing} />
           </div>
         </div>
 
@@ -463,31 +462,16 @@
     height: clamp(90px, 26vh, 420px);
   }
 
-  .sleeve {
-    height: 100%;
-    aspect-ratio: 5 / 7;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  .object {
+    height: 92%;
+    max-width: 100%;
+    aspect-ratio: var(--audio-ratio);
     transition: transform 700ms var(--ease);
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
 
-  .playing .sleeve {
+  .playing .object {
     transform: none;
-  }
-
-  /* The cassette, half out of its cover. */
-  .tape {
-    position: absolute;
-    bottom: -2%;
-    height: 56%;
-    aspect-ratio: 200 / 128;
-  }
-
-  .tape.alone {
-    bottom: 5%;
-    height: 90%;
   }
 
   /* A light behind the cover that breathes while the book is being told. */

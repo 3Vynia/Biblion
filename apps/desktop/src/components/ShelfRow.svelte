@@ -57,8 +57,8 @@
         ondblclick={() => onopen(book)}
         title={book.title}
       >
-        <div class="cover">
-          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
+        <div class="cover" class:audio-holder={isAudio(book.format)}>
+          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
           {#if book.progress}
             <div class="progress"><div style:width="{book.progress * 100}%"></div></div>
           {/if}
@@ -144,6 +144,15 @@
     transition:
       transform 260ms var(--ease),
       box-shadow 260ms var(--ease);
+  }
+
+  .cover.audio-holder {
+    width: min(192px * var(--audio-ratio), 236px);
+  }
+
+  .audio-holder .progress {
+    bottom: -5px;
+    height: 3px;
   }
 
   .book:hover .cover {

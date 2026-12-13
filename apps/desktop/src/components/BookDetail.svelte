@@ -218,8 +218,8 @@
       <BookCover {title} coverKey={book.cover_key} lazy={false} />
     </div>
 
-    <div class="cover">
-      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} tape={isAudio(book.format)} progress={book.progress?.percent} />
+    <div class="cover" class:audio-holder={isAudio(book.format)}>
+      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} audio={isAudio(book.format)} progress={book.progress?.percent} />
     </div>
 
     <h2>{title}</h2>
@@ -402,6 +402,12 @@
     overflow: hidden;
     box-shadow: var(--shadow-lift);
     animation: settle 600ms var(--ease) both;
+  }
+
+  .cover.audio-holder {
+    width: min(100%, 200px * var(--audio-ratio));
+    height: auto;
+    margin-top: 30px;
   }
 
   @keyframes settle {

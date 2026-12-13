@@ -294,6 +294,7 @@
         {cache}
         {version}
         {selectedId}
+        audio={onlyAudio || filter.format === 'audio'}
         {onselect}
         {onopen}
         {selecting}
