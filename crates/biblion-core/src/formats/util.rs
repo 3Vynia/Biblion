@@ -216,10 +216,38 @@ fn split_authors(s: &str) -> Vec<String> {
         .collect()
 }
 
+/// "01-10" → 1: the first of the chapters a file holds. Years are not
+/// chapters ("1939-1945").
+fn chapter_range(s: &str) -> Option<f64> {
+    let (from, to) = s.split_once(['-', '–'])?;
+    let number = |n: &str| (1..=4).contains(&n.len()).then(|| n.parse::<u32>().ok()).flatten();
+    let (a, b) = (number(from)?, number(to)?);
+    (a < b && !(is_year(from) && is_year(to))).then_some(f64::from(a))
+}
+
+/// "Leviatán - 01-10.pdf" is chapters 1 to 10 of Leviatán, and not a book
+/// called "01-10" by someone called Leviatán.
+pub fn fill_chapters(m: &mut Metadata, path: &Path) -> bool {
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let name = parse_comic_name(stem);
+    let last = name.title.split_whitespace().last().unwrap_or("");
+    let (Some(series), Some(first)) = (name.series, chapter_range(last)) else { return false };
+    if m.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
+        m.title = Some(format!("{series} {last}"));
+    }
+    if m.series.is_none() {
+        m.series = Some(series);
+        m.series_index = Some(first);
+    }
+    true
+}
+
 /// Fills in title/author from the path when missing: first the file name,
 /// then the folder it sits in (`Author Name/Title.epub`).
 pub fn fill_from_path(m: &mut Metadata, path: &Path) {
-    fill_from_filename(m, path);
+    if !fill_chapters(m, path) {
+        fill_from_filename(m, path);
+    }
     if m.authors.is_empty() {
         if let Some(a) = author_from_folder(path) {
             m.authors.push(a);
@@ -344,7 +372,7 @@ pub fn parse_comic_name(stem: &str) -> ComicName {
     let lower = last.to_lowercase();
     let glued = ISSUE_MARKERS.iter().filter(|m| m.len() < lower.len()).find_map(|m| lower.strip_prefix(m).and_then(issue_number));
     // A bare year is not an issue number ("Batman 1989").
-    let number = issue_number(&lower).filter(|_| !is_year(&lower)).or(glued);
+    let number = issue_number(&lower).filter(|_| !is_year(&lower)).or(glued).or_else(|| chapter_range(&lower));
     let Some(number) = number else { return out };
     words.pop();
     if words.last().is_some_and(|w| ISSUE_MARKERS.contains(&w.to_lowercase().as_str())) {
@@ -621,6 +649,22 @@ mod tests {
         let mut m = Metadata { series: Some("Real".into()), series_index: Some(5.0), title: Some("Real #5".into()), ..Default::default() };
         fill_comic_from_path(&mut m, Path::new("/c/Other 09.cbz"));
         assert_eq!((m.title.as_deref(), m.series.as_deref(), m.series_index), (Some("Real #5"), Some("Real"), Some(5.0)));
+    }
+
+    #[test]
+    fn files_with_several_chapters() {
+        let parse = |p: &str| {
+            let mut m = Metadata::default();
+            fill_from_path(&mut m, Path::new(p));
+            (m.title.unwrap_or_default(), m.authors.join("; "), m.series, m.series_index)
+        };
+        assert_eq!(parse("/c/Leviathan/Leviatán - 01-10.pdf"), ("Leviatán 01-10".into(), "".into(), Some("Leviatán".into()), Some(1.0)));
+        assert_eq!(parse("/c/Leviathan/Leviatán - 101-110.pdf").3, Some(101.0));
+        assert_eq!(parse("/b/Ana Paz - 1939-1945.epub"), ("1939-1945".into(), "Ana Paz".into(), None, None));
+        assert_eq!(parse("/b/Ana Paz - 1984.epub"), ("1984".into(), "Ana Paz".into(), None, None));
+        assert_eq!(parse("/b/Ana Paz - 10-2.epub").1, "Ana Paz");
+        let c = parse_comic_name("Leviatán - 11-20");
+        assert_eq!((c.series.as_deref(), c.number), (Some("Leviatán"), Some(11.0)));
     }
 
     #[test]

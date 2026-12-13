@@ -26,7 +26,8 @@
   let { book, onclose, ondone }: Props = $props()
 
   const m = $derived(book.metadata)
-  const comic = $derived(isComic(book.format))
+  // Comics also come as PDF, where a series is the only sign of it.
+  const comic = $derived(isComic(book.format) || (book.format === 'pdf' && !!m.series))
   // The search starts from what the book has; the user can change it.
   const start = untrack(() => book.metadata)
   let title = $state(start.title ?? '')
@@ -95,7 +96,7 @@
       // What the user typed is tried as it is; a title of the library, without
       // its volume. Sources with nothing get a shorter title.
       const typed = title.trim()
-      const forms = searchForms(typed, m.series)
+      const forms = searchForms(typed, m.series, book.path)
       let found: SourceResults[] | null = null
       for (const form of e ? new Set([typed, ...forms]) : forms.length ? forms : [typed]) {
         const before = found

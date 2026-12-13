@@ -913,6 +913,38 @@ fn a_converted_comic_is_still_the_same_book() {
 }
 
 #[test]
+fn files_with_several_chapters_are_named_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let books = tmp.path().join("Leviathan");
+    std::fs::create_dir_all(&books).unwrap();
+    for name in ["Leviatán - 01-10.txt", "Leviatán - 11-20.txt", "Ana Paz - 1939-1945.txt"] {
+        std::fs::write(books.join(name), name.repeat(4000)).unwrap();
+    }
+    let data = tmp.path().join("data");
+    let lib = Library::open(&data).unwrap();
+    scan(&lib, &books);
+    assert_eq!(find(&lib, "leviatan").iter().filter(|b| b.series.as_deref() == Some("Leviatán")).count(), 2);
+    let edited = find(&lib, "leviatan").iter().find(|b| b.series_index == Some(11.0)).unwrap().id;
+    drop(lib);
+    // As they were before: the range for a title, the series for an author.
+    let db = data.join("library.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "UPDATE books SET title = substr(title, 10), authors = 'Leviatán', series = NULL, series_index = NULL WHERE series IS NOT NULL;
+         PRAGMA user_version = 7;",
+    )
+    .unwrap();
+    conn.execute("UPDATE books SET user_edited = 1 WHERE id = ?1", [edited]).unwrap();
+    drop(conn);
+
+    let lib = Library::open(&data).unwrap();
+    let named = find(&lib, "leviatan").into_iter().find(|b| b.id != edited).unwrap();
+    assert_eq!((named.title.as_str(), named.series.as_deref(), named.series_index, named.authors.len()), ("Leviatán 01-10", Some("Leviatán"), Some(1.0), 0));
+    assert_eq!(lib.get_book(edited).unwrap().metadata.title.as_deref(), Some("11-20"), "edited by the user");
+    assert_eq!(find(&lib, "Ana Paz")[0].title, "1939-1945");
+}
+
+#[test]
 fn misspelled_searches_are_corrected_with_the_librarys_own_words() {
     let tmp = tempfile::tempdir().unwrap();
     let books = tmp.path().join("books");

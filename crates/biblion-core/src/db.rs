@@ -183,7 +183,41 @@ CREATE INDEX progress_finished ON progress(finished_at) WHERE finished = 1;
 /// file and folder names (see `name_comics`).
 const SCHEMA_V7: &str = "";
 
-const MIGRATIONS: &[&str] = &[SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7];
+/// v8: no schema change; files with several chapters get their series (see
+/// `name_chapters`).
+const SCHEMA_V8: &str = "";
+
+const MIGRATIONS: &[&str] = &[SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8];
+
+/// "Leviatán - 01-10.pdf" used to be "01-10" by "Leviatán". Only books whose
+/// title and author are still those are named again.
+fn name_chapters(tx: &Transaction) -> Result<usize> {
+    use crate::formats::util::{fill_chapters, fill_from_filename};
+    let ids: Vec<BookId> = {
+        let mut stmt = tx.prepare("SELECT id FROM books WHERE series IS NULL AND user_edited = 0 AND title GLOB '[0-9]*-[0-9]*'")?;
+        let ids = stmt.query_map([], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+        ids
+    };
+    let mut changed = 0;
+    for id in ids {
+        let book = get_book(tx, id)?;
+        let path = std::path::Path::new(&book.path);
+        let mut before = Metadata::default();
+        fill_from_filename(&mut before, path);
+        if book.metadata.title != before.title || book.metadata.authors != before.authors {
+            continue;
+        }
+        let mut m = Metadata { title: None, authors: Vec::new(), ..book.metadata };
+        if !fill_chapters(&mut m, path) {
+            continue;
+        }
+        crate::formats::util::normalize_metadata(&mut m);
+        write_metadata(tx, id, &m)?;
+        tx.execute("UPDATE books SET user_edited = 0, updated_at = ?2 WHERE id = ?1", params![id, book.updated_at])?;
+        changed += 1;
+    }
+    Ok(changed)
+}
 
 /// Comics already in the library were named like books ("Crossed - Badlands
 /// 001" gave the author "Crossed"). Reads their names again as comics. Only
@@ -323,6 +357,10 @@ pub fn migrate(conn: &mut Connection) -> Result<()> {
         if i + 1 == 7 {
             let n = name_comics(&tx)?;
             tracing::info!("comics named from their files: {n}");
+        }
+        if i + 1 == 8 {
+            let n = name_chapters(&tx)?;
+            tracing::info!("files with several chapters named: {n}");
         }
         tx.pragma_update(None, "user_version", (i + 1) as i64)?;
         tx.commit()?;

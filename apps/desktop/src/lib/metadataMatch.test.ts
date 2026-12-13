@@ -139,6 +139,16 @@ describe('what is searched', () => {
   })
 })
 
+describe('names written otherwise', () => {
+  it('tries the folder when it is nearly the same name', () => {
+    const path = '/c/Comics/Leviathan/Leviatán - 01-10.pdf'
+    expect(searchForms('Leviatán 01-10', 'Leviatán', path)).toEqual(['Leviatán', 'Leviathan'])
+    expect(searchForms('Leviatán 01-10', 'Leviatán', '/c/Comics/Leviatan/x.pdf')).toEqual(['Leviatán'])
+    expect(searchForms('Dune', null, '/b/Frank Herbert/Dune.epub')).toEqual(['Dune'])
+    expect(searchForms('It', null, '/b/In/It.epub')).toEqual(['It'])
+  })
+})
+
 describe('issues of a comic', () => {
   it('borrows the authors of its neighbours only when they agree', () => {
     const issue = (index: number, ...authors: string[]) => ({ id: index, index, authors })

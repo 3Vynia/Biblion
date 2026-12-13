@@ -98,17 +98,32 @@ const EDITION =
  * The same title, from precise to short: without the volume, then without the
  * edition. "Blame! Master Edition Tomo 1" is "Blame! Master Edition" and
  * "Blame!". Catalogues list the work, and not each volume of each edition.
+ * Last comes the folder when it is the same name written otherwise: the files
+ * of "Leviathan/Leviatán - 01-10.pdf" are translated, and the folder is not.
  */
-export function searchForms(title: string, series?: string | null): string[] {
+export function searchForms(title: string, series?: string | null, path?: string): string[] {
   const tidy = (s: string) => s.replace(/[\s,:–—-]+$/u, '').trim()
   const full = title.trim()
   let work = tidy(full.replace(/\s*(?:\[[^\]]*\]|\([^)]*\))/g, '')) || full
   // "Crossed - Badlands 075", of the series "Crossed - Badlands".
   const s = series?.trim()
-  if (s && work.toLowerCase().startsWith(s.toLowerCase()) && /^\W*\d+[a-z]?$/i.test(work.slice(s.length))) work = s
+  if (s && work.toLowerCase().startsWith(s.toLowerCase()) && /^\W*\d+(?:[a-z]|[-–]\d+)?$/i.test(work.slice(s.length))) work = s
   work = tidy(work.replace(VOLUME, '')) || work
   const short = tidy(work.replace(EDITION, '')) || work
-  return [...new Set([work, short])].filter(Boolean)
+  const folder = path?.split(/[\\/]/).at(-2)?.replace(/\s*\([^)]*\)\s*$/, '') ?? ''
+  const alike = folder && !same(folder, short) && distance(norm(folder), norm(short)) <= Math.floor(norm(short).length / 4)
+  return [...new Set([work, short, alike ? folder : ''])].filter(Boolean)
+}
+
+/** Letters to change, add or remove to turn one text into the other. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
 }
 
 /** Fills the sources that had nothing with what a shorter title found. */
