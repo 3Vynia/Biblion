@@ -9,17 +9,30 @@ export const FORMAT_LABEL: Record<Format, string> = {
   azw3: 'AZW3',
   cbz: 'CBZ',
   cbr: 'CBR',
+  fb2: 'FB2',
+  txt: 'TXT',
+  docx: 'DOCX',
+  odt: 'ODT',
+  rtf: 'RTF',
+  djvu: 'DjVu',
+  cb7: 'CB7',
+  cbt: 'CBT',
   audio: 'Audiobook',
 }
 
 /** Formats the built-in reader can open in this version. */
-export const READABLE: ReadonlySet<Format> = new Set(['epub', 'mobi', 'azw3', 'pdf', 'cbz', 'cbr', 'audio'])
+export const READABLE: ReadonlySet<Format> = new Set(Object.keys(FORMAT_LABEL) as Format[])
 
 /** Audiobooks are listened to, the rest is read. */
 export const isAudio = (f: Format) => f === 'audio'
 
-/** Comics open in the comic reader, the rest in the text reader. */
-export const isComic = (f: Format) => f === 'cbz' || f === 'cbr'
+export const isComic = (f: Format) => f === 'cbz' || f === 'cbr' || f === 'cb7' || f === 'cbt'
+
+/** Comics and scanned books are pictures of pages, shown in their own reader. */
+export const isPaged = (f: Format) => isComic(f) || f === 'djvu'
+
+/** Text documents reach the reader already turned into an EPUB. */
+export const isDocument = (f: Format) => f === 'txt' || f === 'docx' || f === 'odt' || f === 'rtf'
 
 export function formatBytes(n: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB']

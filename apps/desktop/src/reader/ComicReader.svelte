@@ -1,10 +1,11 @@
 <script lang="ts">
-  // CBZ / CBR reader. Pages load as images from the `comic://` scheme; the
+  // Comic reader (CBZ, CBR, CB7, CBT), and of scanned books (DjVu). Pages load as images from the `comic://` scheme; the
   // position is saved as "page:N".
   import { onDestroy, onMount, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
   import Icon from '../components/Icon.svelte'
   import { api, comicPageUrl, errorMessage } from '../lib/api'
+  import { isComic } from '../lib/format'
   import { ms, rise } from '../lib/motion'
   import type { Book } from '../lib/types'
   import { pageFromLocator, pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
@@ -44,7 +45,7 @@
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const s = $derived(readerSettings.value)
   const theme = $derived(THEMES[s.theme])
-  const rtl = $derived(s.comicDirection === 'rtl')
+  const rtl = $derived(s.comicDirection === 'rtl' && isComic(book.format))
   const double = $derived(s.comicMode === 'pages' && s.comicSpread === 'auto' && wantsDouble(stageWidth, stageHeight))
   const list = $derived(spreads(count, double))
   const spreadIndex = $derived(spreadOf(list, page))

@@ -138,8 +138,12 @@ fn watch(roots: &[PathBuf], events: Sender<Msg>) -> Option<RecommendedWatcher> {
 }
 
 /// Books, and folders (which may hold books). Partial downloads (`.part`,
-/// `.!qB`…) are not books, so they are skipped.
+/// `.!qB`…) are not books, so they are skipped, and so are notes and logs.
 fn relevant(path: &Path) -> bool {
+    if Format::from_path(path) == Some(Format::Txt) {
+        // One that is gone may have been a book.
+        return path.metadata().map_or(true, |m| biblion_core::formats::txt::may_be_book(path, m.len()));
+    }
     Format::from_path(path).is_some() || path.extension().is_none() || path.is_dir()
 }
 
@@ -221,7 +225,11 @@ mod tests {
         assert!(!relevant(Path::new("/l/a/book.epub.!qB")));
         assert!(hidden_below(Path::new("/l/.cache/book.epub"), Path::new("/l")));
         assert!(!hidden_below(Path::new("/.tmp/l/a/book.epub"), Path::new("/.tmp/l")));
-        assert!(!relevant(Path::new("/l/a/notes.txt")));
+        assert!(!relevant(Path::new("/l/a/notes.md")));
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("log.txt");
+        std::fs::write(&log, "short").unwrap();
+        assert!(!relevant(&log) && relevant(&tmp.path().join("deleted novel.txt")));
     }
 
     #[test]

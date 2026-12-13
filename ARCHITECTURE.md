@@ -12,7 +12,7 @@
 ┌──────────────────────── biblion-core ──────────────┼─────────────────────┐
 │ library.rs   Facade: scan writer + user writer + reader pool (Send + Sync) │
 │ scanner.rs   walk → diff → parallel extraction (rayon) → batched writer    │
-│ formats/     epub · pdf · mobi/azw3 · comic (cbz/cbr) · util               │
+│ formats/     epub · mobi · fb2 · txt · office · rtf · pdf · djvu · comic   │
 │ covers.rs    360×540 JPEG thumbnails on disk (DCT scaling + SIMD resize)   │
 │ db.rs        SQLite WAL + FTS5, migrations, paginated queries              │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -159,6 +159,17 @@ apps/desktop/
   that cover them, and those folders get a light incremental scan (no
   ANALYZE or FTS optimise). The UI hears `library-changed`. It can be turned
   off in Settings.
+- **Text documents** (`formats/{document,txt,rtf,office,fb2}.rs`): TXT, RTF,
+  DOCX and ODT are read into a `Document` and written as an EPUB in memory
+  when the book is opened (`Library::converted`, served by `book://`), so the
+  EPUB reader does the rest. Positions and highlights point into that EPUB:
+  the conversion must stay deterministic, and changing how blocks are made
+  moves old highlights. FB2 goes to foliate-js as it is, out of its zip. A
+  `.txt` counts as a book from 4 KB on, unless it is a readme, a licence…
+- **DjVu** (`formats/djvu.rs`, `djvu-rs`, MIT): pages are drawn as JPEG on
+  demand and shown by the comic reader. There is no text selection or search.
+- **CB7**: a 7z is one long run, so the comic being read is unpacked once and
+  kept in memory (up to 400 MB).
 - **Free books** (`src-tauri/src/{free,gutenberg,librivox}.rs`): Project
   Gutenberg through its OPDS feed, whose terms ask for a contact page in the
   user agent and no more requests than a person would make (one page per

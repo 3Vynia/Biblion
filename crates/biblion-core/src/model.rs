@@ -11,13 +11,38 @@ pub enum Format {
     Cbr,
     Mobi,
     Azw3,
+    /// FictionBook, alone or in a zip.
+    Fb2,
+    Txt,
+    Docx,
+    Odt,
+    Rtf,
+    /// Scanned pages.
+    Djvu,
+    Cb7,
+    Cbt,
     /// An audiobook: one `.m4b`, or a folder of audio files.
     Audio,
 }
 
 impl Format {
-    pub const ALL: [Format; 7] =
-        [Format::Epub, Format::Pdf, Format::Cbz, Format::Cbr, Format::Mobi, Format::Azw3, Format::Audio];
+    pub const ALL: [Format; 15] = [
+        Format::Epub,
+        Format::Pdf,
+        Format::Cbz,
+        Format::Cbr,
+        Format::Mobi,
+        Format::Azw3,
+        Format::Fb2,
+        Format::Txt,
+        Format::Docx,
+        Format::Odt,
+        Format::Rtf,
+        Format::Djvu,
+        Format::Cb7,
+        Format::Cbt,
+        Format::Audio,
+    ];
 
     /// The format of a book file. Audio is never recognised by extension:
     /// an `.mp3` is only a book inside an audiobook folder (`formats::audio`).
@@ -29,11 +54,27 @@ impl Format {
             "cbr" => Format::Cbr,
             "mobi" | "prc" => Format::Mobi,
             "azw3" | "azw" | "kf8" => Format::Azw3,
+            "fb2" | "fbz" => Format::Fb2,
+            "txt" => Format::Txt,
+            "docx" => Format::Docx,
+            "odt" => Format::Odt,
+            "rtf" => Format::Rtf,
+            "djvu" | "djv" => Format::Djvu,
+            "cb7" => Format::Cb7,
+            "cbt" => Format::Cbt,
             _ => return None,
         })
     }
 
     pub fn from_path(path: &std::path::Path) -> Option<Self> {
+        let name = path.file_name()?.to_str()?;
+        // "~$Book.docx" is Word's lock file, not a book.
+        if name.starts_with("~$") {
+            return None;
+        }
+        if name.len() > 8 && name.to_ascii_lowercase().ends_with(".fb2.zip") {
+            return Some(Format::Fb2);
+        }
         path.extension().and_then(|e| e.to_str()).and_then(Self::from_extension)
     }
 
@@ -45,6 +86,14 @@ impl Format {
             Format::Cbr => "cbr",
             Format::Mobi => "mobi",
             Format::Azw3 => "azw3",
+            Format::Fb2 => "fb2",
+            Format::Txt => "txt",
+            Format::Docx => "docx",
+            Format::Odt => "odt",
+            Format::Rtf => "rtf",
+            Format::Djvu => "djvu",
+            Format::Cb7 => "cb7",
+            Format::Cbt => "cbt",
             Format::Audio => "audio",
         }
     }
@@ -54,7 +103,12 @@ impl Format {
     }
 
     pub fn is_comic(self) -> bool {
-        matches!(self, Format::Cbz | Format::Cbr)
+        matches!(self, Format::Cbz | Format::Cbr | Format::Cb7 | Format::Cbt)
+    }
+
+    /// Text documents, shown as a book made when they are opened.
+    pub fn is_document(self) -> bool {
+        matches!(self, Format::Txt | Format::Docx | Format::Odt | Format::Rtf)
     }
 }
 

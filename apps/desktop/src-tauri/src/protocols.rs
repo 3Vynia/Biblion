@@ -4,7 +4,8 @@
 //! - `thumb://localhost/<cover_key>`: cover thumbnails from the on-disk cache.
 //! - `book://localhost/<book_id>`: the book file itself, for the readers.
 //!   Supports `Range` requests, so pdf.js can read large PDFs piece by piece.
-//! - `comic://localhost/<book_id>/<page>`: one page image of a CBZ/CBR.
+//! - `comic://localhost/<book_id>/<page>`: one page image of a comic or a
+//!   scanned book (DjVu).
 //! - `media://localhost/…`: audio, where the web view can play it from a
 //!   scheme (see `media.rs`).
 //!
@@ -65,6 +66,11 @@ pub fn mime_type(format: Format) -> &'static str {
         Format::Azw3 => "application/vnd.amazon.ebook",
         Format::Cbz => "application/vnd.comicbook+zip",
         Format::Cbr => "application/vnd.comicbook-rar",
+        Format::Fb2 => "application/x-fictionbook+xml",
+        // Turned into EPUB on the way (see `Library::converted`).
+        Format::Txt | Format::Docx | Format::Odt | Format::Rtf => "application/epub+zip",
+        // Their pages go through `comic://`.
+        Format::Djvu | Format::Cb7 | Format::Cbt => "application/octet-stream",
         // Played through `media.rs`, file by file.
         Format::Audio => "application/octet-stream",
     }
@@ -102,7 +108,22 @@ pub fn book_file(lib: &Library, path: &str, range: Option<&str>) -> HttpResponse
         Err(biblion_core::Error::NotFound(_)) => return plain(StatusCode::NOT_FOUND, "book not found"),
         Err(e) => return plain(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
     };
-    serve_file(std::path::Path::new(&book.path), mime_type(book.format), range)
+    let path = std::path::Path::new(&book.path);
+    if path.exists() {
+        match lib.converted(&book) {
+            Ok(Some(bytes)) => {
+                return Response::builder()
+                    .header(header::CONTENT_TYPE, mime_type(book.format))
+                    .header(header::CACHE_CONTROL, "no-store")
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .body(bytes)
+                    .unwrap();
+            }
+            Ok(None) => {}
+            Err(e) => return plain(StatusCode::UNPROCESSABLE_ENTITY, &format!("cannot read this book: {e}")),
+        }
+    }
+    serve_file(path, mime_type(book.format), range)
 }
 
 /// An audio file (None: the address names nothing).

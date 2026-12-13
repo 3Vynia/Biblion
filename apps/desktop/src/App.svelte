@@ -8,7 +8,7 @@
   const loadReader = (format: Format) =>
     isAudio(format)
       ? import('./reader/AudioPlayer.svelte')
-      : isComic(format)
+      : isPaged(format)
       ? import('./reader/ComicReader.svelte')
       : format === 'pdf'
         ? import('./reader/PdfReader.svelte')
@@ -31,7 +31,7 @@
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
   import { api, errorMessage } from './lib/api'
-  import { READABLE, formatCount, isAudio, isComic } from './lib/format'
+  import { READABLE, formatCount, isAudio, isPaged } from './lib/format'
   import { library } from './lib/library.svelte'
   import { rise } from './lib/motion'
   import { allBooks, audiobooks, favorites, nav, readingNow, routeKey, type Route } from './lib/nav.svelte'

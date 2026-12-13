@@ -149,6 +149,11 @@ const rows: Row[] = SHOWCASE
     language: LANGUAGES[i % LANGUAGES.length],
   }
 })
+// `?more` adds books in the less common formats.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('more'))
+  for (const format of ['fb2', 'docx', 'djvu'] as Format[])
+    rows.push({ ...rows[1], id: rows.length + 1, title: `Sample in ${format.toUpperCase()}`, format, progress: null, read_at: null, finished: false })
+
 // `?audio` adds an audiobook, the newest of the library.
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('audio'))
   rows.push({
@@ -578,7 +583,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
         series: new Set(rows.map((r) => r.series).filter(Boolean)).size,
         with_cover: 0,
         total_bytes: rows.length * 1_234_567,
-        by_format: (['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'audio'] as Format[]).map((f) => [f, count((r) => r.format === f)]),
+        by_format: (['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'fb2', 'docx', 'djvu', 'audio'] as Format[]).map((f) => [f, count((r) => r.format === f)]),
       }
     case 'list_authors': {
       const prefix = ((args.prefix as string | null) ?? '').toLowerCase()

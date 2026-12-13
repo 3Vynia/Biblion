@@ -32,6 +32,10 @@ flate2 = "1"
 tar = { version = "0.4", default-features = false }
 lzma-rs = "0.3"
 lofty = "0.26"
+encoding_rs = "0.8"
+chardetng = "1"
+djvu-rs = { version = "0.46", default-features = false, features = ["std"] }
+sevenz-rust2 = { version = "0.28", default-features = false, features = ["deflate", "ppmd"] }
 
 [profile.release]
 lto = "thin"

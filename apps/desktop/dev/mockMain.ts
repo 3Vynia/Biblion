@@ -21,7 +21,9 @@ const realFetch = window.fetch.bind(window)
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (url.startsWith('book://')) {
-    const sample = formatOf(Number(url.split('/').pop())) === 'pdf' ? 'sample.pdf' : SHOWCASE ? 'showcase.epub' : 'sample.epub'
+    const format = formatOf(Number(url.split('/').pop()))
+    const samples: Partial<Record<string, string>> = { pdf: 'sample.pdf', fb2: 'sample.fb2', docx: 'converted.epub' }
+    const sample = samples[format ?? ''] ?? (SHOWCASE ? 'showcase.epub' : 'sample.epub')
     return realFetch(`/dev/fixtures/${sample}`, init)
   }
   // Never reach the real Wiktionary from tests: answer with a fixed entry.

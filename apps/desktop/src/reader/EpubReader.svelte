@@ -1,10 +1,12 @@
 <script lang="ts">
-  // EPUB / MOBI / AZW3 reader built on foliate-js. The book file is
+  // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
+  // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
   import { onDestroy, onMount, untrack } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { api, bookUrl, errorMessage } from '../lib/api'
   import type { Annotation, Book, NewAnnotation } from '../lib/types'
+  import { isDocument } from '../lib/format'
   import Icon from '../components/Icon.svelte'
   import { confirm } from '../lib/dialog.svelte'
   import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS, annotationsToMarkdown, highlightValue, type HighlightColor } from '../lib/highlights'
@@ -457,7 +459,7 @@
     const res = await fetch(bookUrl(book.id))
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`)
     const blob = await res.blob()
-    const file = new File([blob], `book.${book.format}`, { type: blob.type })
+    const file = new File([blob], `book.${isDocument(book.format) ? 'epub' : book.format}`, { type: blob.type })
 
     view = document.createElement('foliate-view')
     view.addEventListener('relocate', onRelocate)

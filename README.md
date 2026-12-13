@@ -38,8 +38,12 @@ are reading or have finished, and search everything at once.
 - **Highlights, notes and bookmarks**, all gathered in a Notes screen and
   exportable to Markdown.
 - **A dictionary**: offline StarDict dictionaries, and Wiktionary if you allow it.
+- **Text documents** too: FB2, TXT, DOCX, ODT and RTF open as books, with their
+  chapters, notes and pictures, and everything above works in them.
 - **PDF** with zoom, contents, search and a night mode.
-- **Comics and manga**: single pages, spreads, right-to-left, or a long strip.
+- **Comics and manga** (CBZ, CBR, CB7, CBT): single pages, spreads,
+  right-to-left, or a long strip.
+- **DjVu**, for scanned books.
 
 ![Reading Frankenstein in the sepia theme](docs/screenshots/reader.png)
 

@@ -943,3 +943,71 @@ fn audiobooks_are_folders_or_files_in_their_own_folders() {
     std::fs::remove_dir_all(audio.join("Marianela")).unwrap();
     assert_eq!(lib.scan(&opts, &|_| {}).unwrap().missing, 1);
 }
+
+#[test]
+fn every_kind_of_book_is_found_and_read() {
+    use djvu_rs::djvu_encode::PageEncoder;
+    let tmp = tempfile::tempdir().unwrap();
+    let books = tmp.path().join("books");
+    std::fs::create_dir_all(&books).unwrap();
+    let put = |name: &str, bytes: &[u8]| std::fs::write(books.join(name), bytes).unwrap();
+
+    let chapter = "Era una noche oscura y tormentosa, y nadie dormía en la casa del río.\n\n".repeat(60);
+    put("Ana Paz - Tormenta.txt", format!("Capítulo 1\n\n{chapter}Capítulo 2\n\n{chapter}").as_bytes());
+    put("README.txt", chapter.as_bytes());
+    put("note.txt", b"buy milk");
+    put("~$Draft.docx", b"lock");
+    put("Brisa.rtf", br"{\rtf1\ansi{\info{\title Brisa}{\author Bruno Gil}}Hola, {\b mundo}.\par}");
+    put("Broken.docx", b"not a zip");
+
+    let mut page = djvu_rs::Bitmap::new(600, 800);
+    for i in 100..500 {
+        page.set_black(i, i);
+    }
+    put("Escaneado.djvu", &PageEncoder::from_bitmap(&page).encode().unwrap());
+
+    let pages: Vec<Vec<u8>> = (1..=3).map(cover_jpeg).collect();
+    let mut tar = tar::Builder::new(std::fs::File::create(books.join("Saga 01.cbt")).unwrap());
+    let mut seven = sevenz_rust2::ArchiveWriter::create(books.join("Saga 02.cb7")).unwrap();
+    for i in [2usize, 1, 0] {
+        let name = format!("p{}.jpg", i + 1);
+        let mut h = tar::Header::new_gnu();
+        h.set_size(pages[i].len() as u64);
+        h.set_mode(0o644);
+        tar.append_data(&mut h, &name, pages[i].as_slice()).unwrap();
+        seven.push_archive_entry(sevenz_rust2::ArchiveEntry::new_file(&name), Some(pages[i].as_slice())).unwrap();
+    }
+    tar.finish().unwrap();
+    seven.finish().unwrap();
+
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    let r = scan(&lib, &books);
+    assert_eq!((r.found, r.errors), (6, 1), "{:?}", r.error_samples);
+    let get = |text: &str| lib.get_book(find(&lib, text)[0].id).unwrap();
+
+    let txt = get("tormenta");
+    assert_eq!(txt.metadata.authors, ["Ana Paz"]);
+    assert_eq!(lib.analyze(txt.id).unwrap().chapters, 2);
+    let epub = lib.converted(&txt).unwrap().unwrap();
+    assert!(epub.starts_with(b"PK"));
+    assert_eq!(epub, lib.converted(&txt).unwrap().unwrap(), "positions need the same book every time");
+
+    assert_eq!(get("brisa").metadata.authors, ["Bruno Gil"]);
+    assert!(lib.converted(&get("broken")).is_err());
+
+    let djvu = get("escaneado");
+    assert!(djvu.has_cover);
+    assert_eq!((lib.comic_pages(djvu.id).unwrap().len(), djvu.metadata.page_count), (1, Some(1)));
+    let img = image::load_from_memory(&lib.comic_page(djvu.id, 0).unwrap()).unwrap().to_luma8();
+    assert_eq!(img.dimensions(), (600, 800));
+    assert!(img.get_pixel(300, 300).0[0] < 100 && img.get_pixel(300, 100).0[0] > 200);
+    assert!(lib.comic_page(djvu.id, 1).is_err());
+
+    for name in ["saga 01", "saga 02"] {
+        let comic = get(name);
+        assert_eq!(comic.metadata.series.as_deref(), Some("Saga"));
+        for (i, page) in pages.iter().enumerate() {
+            assert_eq!(&lib.comic_page(comic.id, i).unwrap(), page, "{name} page {i}");
+        }
+    }
+}

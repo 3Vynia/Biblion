@@ -2,7 +2,7 @@
 
 export type BookId = number
 
-export type Format = 'epub' | 'pdf' | 'cbz' | 'cbr' | 'mobi' | 'azw3' | 'audio'
+export type Format = 'epub' | 'pdf' | 'cbz' | 'cbr' | 'mobi' | 'azw3' | 'fb2' | 'txt' | 'docx' | 'odt' | 'rtf' | 'djvu' | 'cb7' | 'cbt' | 'audio'
 
 export type Media = 'books' | 'audiobooks'
 

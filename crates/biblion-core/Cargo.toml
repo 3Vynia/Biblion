@@ -31,8 +31,13 @@ flate2.workspace = true
 tar.workspace = true
 lzma-rs.workspace = true
 lofty.workspace = true
+encoding_rs.workspace = true
+chardetng.workspace = true
+djvu-rs.workspace = true
+sevenz-rust2.workspace = true
 base64 = "0.22"
 
 [dev-dependencies]
+sevenz-rust2 = { workspace = true, features = ["compress"] }
 tempfile = "3"
 zip = { workspace = true, features = ["deflate"] }

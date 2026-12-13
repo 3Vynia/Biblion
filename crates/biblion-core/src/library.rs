@@ -455,9 +455,11 @@ impl Library {
         let format = book.format;
         let stats = std::panic::catch_unwind(move || match format {
             Format::Epub => formats::epub::analyze(&path),
-            Format::Cbz | Format::Cbr => {
+            f if f.is_comic() => {
                 formats::comic::list_pages(&path).map(|p| BookStats::new(0, 0, 0, p.len() as u32))
             }
+            Format::Fb2 => formats::fb2::analyze(&path),
+            f if f.is_document() => Ok(formats::document(&path, f)?.stats()),
             Format::Audio => formats::audio::describe(&path).map(|a| BookStats {
                 words: 0,
                 characters: 0,
@@ -496,11 +498,39 @@ impl Library {
 
     pub fn comic_pages(&self, id: BookId) -> Result<Vec<String>> {
         let book = self.get_book(id)?;
+        if book.format == Format::Djvu {
+            let pages = formats::djvu::page_count(Path::new(&book.path))?;
+            return Ok((1..=pages).map(|n| n.to_string()).collect());
+        }
         formats::comic::list_pages(Path::new(&book.path))
     }
 
     pub fn comic_page(&self, id: BookId, index: usize) -> Result<Vec<u8>> {
         let book = self.get_book(id)?;
+        if book.format == Format::Djvu {
+            return formats::djvu::read_page(Path::new(&book.path), index);
+        }
         formats::comic::read_page(Path::new(&book.path), index)
+    }
+
+    /// What the reader is given when it cannot open the file as it is: a text
+    /// document as EPUB, or a FictionBook out of its zip.
+    pub fn converted(&self, book: &Book) -> Result<Option<Vec<u8>>> {
+        let (path, format) = (PathBuf::from(&book.path), book.format);
+        if format == Format::Fb2 {
+            return formats::fb2::read(&path).map(Some);
+        }
+        if !format.is_document() {
+            return Ok(None);
+        }
+        let mut meta = book.metadata.clone();
+        std::panic::catch_unwind(move || {
+            let mut doc = formats::document(&path, format)?;
+            // The language matters for hyphenation and the title for nothing
+            // else: take what the library knows.
+            std::mem::swap(&mut doc.metadata, &mut meta);
+            doc.to_epub().map(Some)
+        })
+        .map_err(|_| Error::corrupt("document", "panic while reading the file"))?
     }
 }

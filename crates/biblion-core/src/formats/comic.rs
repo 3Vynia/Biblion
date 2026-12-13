@@ -1,4 +1,4 @@
-//! CBZ (zip) and CBR (rar) comics. The real container is detected from the
+//! Comics: CBZ (zip), CBR (rar), CB7 (7z) and CBT (tar). The real container is detected from the
 //! magic bytes, because .cbr files that are really zips (and vice versa) are common.
 
 use std::fs::File;
@@ -15,19 +15,25 @@ use crate::{Error, Metadata, Result};
 enum Container {
     Zip,
     Rar,
+    SevenZip,
+    Tar,
 }
 
 fn sniff(path: &Path) -> Result<Container> {
     let mut f = File::open(path).map_err(|e| Error::io(path, e))?;
-    let mut magic = [0u8; 8];
-    let n = f.read(&mut magic).map_err(|e| Error::io(path, e))?;
-    let magic = &magic[..n];
+    let mut magic = Vec::new();
+    f.by_ref().take(264).read_to_end(&mut magic).map_err(|e| Error::io(path, e))?;
     if magic.starts_with(b"PK") {
         Ok(Container::Zip)
     } else if magic.starts_with(b"Rar!") {
         Ok(Container::Rar)
+    } else if magic.starts_with(b"7z\xbc\xaf\x27\x1c") {
+        Ok(Container::SevenZip)
+    } else if magic.get(257..262) == Some(b"ustar") || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("cbt")) {
+        // Old tars carry no mark, so the extension is all there is to go by.
+        Ok(Container::Tar)
     } else {
-        Err(Error::corrupt("comic", "unknown container (neither zip nor rar)"))
+        Err(Error::corrupt("comic", "unknown container (not zip, rar, 7z or tar)"))
     }
 }
 
@@ -38,15 +44,19 @@ fn is_page(name: &str) -> bool {
         && !lower.rsplit('/').next().is_some_and(|f| f.starts_with('.'))
 }
 
+fn entry_names(path: &Path) -> Result<Vec<String>> {
+    match sniff(path)? {
+        Container::Zip => Ok(zip_names(&open_zip(path)?)),
+        Container::Rar => rar::list(path),
+        Container::SevenZip => sevenz::list(path),
+        Container::Tar => tarball::list(path),
+    }
+}
+
 /// Page list (entry names) in reading order.
 pub fn list_pages(path: &Path) -> Result<Vec<String>> {
-    let mut names = match sniff(path)? {
-        Container::Zip => {
-            let zip = open_zip(path)?;
-            zip_names(&zip).into_iter().filter(|n| is_page(n)).collect::<Vec<_>>()
-        }
-        Container::Rar => rar::list(path)?.into_iter().filter(|n| is_page(n)).collect(),
-    };
+    let mut names = entry_names(path)?;
+    names.retain(|n| is_page(n));
     names.sort_by(|a, b| natural_cmp(a, b));
     Ok(names)
 }
@@ -55,7 +65,8 @@ pub fn list_pages(path: &Path) -> Result<Vec<String>> {
 pub fn read_page(path: &Path, index: usize) -> Result<Vec<u8>> {
     let pages = list_pages(path)?;
     let name = pages.get(index).ok_or_else(|| Error::NotFound(format!("page {index}")))?;
-    read_entry(path, name, MAX_COVER_BYTES)?.ok_or_else(|| Error::NotFound(name.clone()))
+    let page = if sniff(path)? == Container::SevenZip { sevenz::read_kept(path, name, MAX_COVER_BYTES)? } else { read_entry(path, name, MAX_COVER_BYTES)? };
+    page.ok_or_else(|| Error::NotFound(name.clone()))
 }
 
 fn open_zip(path: &Path) -> Result<ZipArchive<BufReader<File>>> {
@@ -71,15 +82,13 @@ fn read_entry(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
             Ok(Some(read_limited(entry, limit).map_err(|e| Error::corrupt("cbz", e))?))
         }
         Container::Rar => rar::read(path, name, limit),
+        Container::SevenZip => sevenz::read(path, name, limit),
+        Container::Tar => tarball::read(path, name, limit),
     }
 }
 
 pub fn extract(path: &Path) -> Result<Extracted> {
-    let container = sniff(path)?;
-    let mut names: Vec<String> = match container {
-        Container::Zip => zip_names(&open_zip(path)?),
-        Container::Rar => rar::list(path)?,
-    };
+    let mut names = entry_names(path)?;
     let comic_info = names.iter().find(|n| n.eq_ignore_ascii_case("comicinfo.xml") || n.to_ascii_lowercase().ends_with("/comicinfo.xml")).cloned();
     names.retain(|n| is_page(n));
     names.sort_by(|a, b| natural_cmp(a, b));
@@ -138,6 +147,116 @@ fn parse_comic_info(xml: &str, m: &mut Metadata) {
     }
     if let Some(p) = get("PageCount").and_then(|p| p.parse().ok()) {
         m.page_count = Some(p);
+    }
+}
+
+mod tarball {
+    use super::*;
+
+    fn open(path: &Path) -> Result<tar::Archive<BufReader<File>>> {
+        let f = File::open(path).map_err(|e| Error::io(path, e))?;
+        Ok(tar::Archive::new(BufReader::new(f)))
+    }
+
+    fn bad(e: std::io::Error) -> Error {
+        Error::corrupt("cbt", e)
+    }
+
+    pub fn list(path: &Path) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        for entry in open(path)?.entries_with_seek().map_err(bad)? {
+            let entry = entry.map_err(bad)?;
+            if entry.header().entry_type().is_file() {
+                out.push(String::from_utf8_lossy(&entry.path_bytes()).into_owned());
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn read(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
+        for entry in open(path)?.entries_with_seek().map_err(bad)? {
+            let entry = entry.map_err(bad)?;
+            if entry.header().entry_type().is_file() && String::from_utf8_lossy(&entry.path_bytes()) == name {
+                return read_limited(entry, limit).map(Some).map_err(bad);
+            }
+        }
+        Ok(None)
+    }
+}
+
+mod sevenz {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use std::time::SystemTime;
+
+    use sevenz_rust2::{ArchiveReader, Password};
+
+    use super::*;
+
+    /// Pages kept from the comic being read, at most.
+    const MAX_KEPT: u64 = 400 * 1024 * 1024;
+
+    type Pages = Arc<HashMap<String, Vec<u8>>>;
+    type Key = (std::path::PathBuf, Option<SystemTime>);
+    /// A 7z is usually one long compressed run: reaching a page means undoing
+    /// all those before it. So the comic being read is undone once and kept.
+    static KEPT: Mutex<Option<(Key, Pages)>> = Mutex::new(None);
+
+    fn open(path: &Path) -> Result<ArchiveReader<File>> {
+        ArchiveReader::open(path, Password::empty()).map_err(|e| Error::corrupt("cb7", e))
+    }
+
+    pub fn list(path: &Path) -> Result<Vec<String>> {
+        let reader = open(path)?;
+        Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.name().replace('\\', "/")).collect())
+    }
+
+    fn first(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
+        let mut found = None;
+        open(path)?
+            .for_each_entries(|entry, r| {
+                if entry.name().replace('\\', "/") == name {
+                    found = Some(read_limited(r, limit)?);
+                    return Ok(false);
+                }
+                std::io::copy(r, &mut std::io::sink())?;
+                Ok(true)
+            })
+            .map_err(|e| Error::corrupt("cb7", e))?;
+        Ok(found)
+    }
+
+    pub fn read(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
+        first(path, name, limit)
+    }
+
+    pub fn read_kept(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
+        let key: Key = (path.to_owned(), std::fs::metadata(path).and_then(|m| m.modified()).ok());
+        let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((k, pages)) = kept.as_ref() {
+            if *k == key {
+                return Ok(pages.get(name).cloned());
+            }
+        }
+        *kept = None;
+        let mut reader = open(path)?;
+        let size: u64 = reader.archive().files.iter().map(|f| f.size()).sum();
+        if size > MAX_KEPT {
+            drop(kept);
+            return first(path, name, limit);
+        }
+        let mut pages = HashMap::new();
+        reader
+            .for_each_entries(|entry, r| {
+                if !entry.is_directory() {
+                    pages.insert(entry.name().replace('\\', "/"), read_limited(r, limit)?);
+                }
+                Ok(true)
+            })
+            .map_err(|e| Error::corrupt("cb7", e))?;
+        let pages = Arc::new(pages);
+        *kept = Some((key, pages.clone()));
+        Ok(pages.get(name).cloned())
     }
 }
 

@@ -8,6 +8,7 @@
   import {
     FORMAT_LABEL,
     READABLE,
+    isComic,
     formatBytes,
     formatCount,
     formatDate,
@@ -42,7 +43,7 @@
   let statsState = $state<'idle' | 'loading' | 'done' | 'unavailable'>('idle')
   let copiedId = $state<string | null>(null)
 
-  const ANALYZABLE = new Set(['epub', 'cbz', 'cbr', 'audio'])
+  const ANALYZABLE = new Set(['epub', 'fb2', 'txt', 'docx', 'odt', 'rtf', 'cbz', 'cbr', 'cb7', 'cbt', 'audio'])
 
   async function analyze(b: Book) {
     stats = null
@@ -70,7 +71,7 @@
   // Generated stats shown as one row of equal tiles.
   const statItems = $derived.by(() => {
     if (!stats || !book) return []
-    const comic = book.format === 'cbz' || book.format === 'cbr'
+    const comic = isComic(book.format)
     const items: { icon: 'clock' | 'text' | 'reading' | 'image'; value: string; label: string }[] = []
     if (stats.words > 0) {
       items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: 'to read' })

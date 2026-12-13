@@ -133,6 +133,9 @@ fn walk(opts: &ScanOptions, known: &HashMap<String, db::KnownFile>, cancel: &Ato
             }
             let Some(format) = Format::from_path(entry.path()) else { continue };
             let Ok(meta) = entry.metadata() else { continue };
+            if format == Format::Txt && !formats::txt::may_be_book(entry.path(), meta.len()) {
+                continue;
+            }
             let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
             out.push(FileEntry { path: entry.into_path(), format, size: meta.len(), mtime });
             if out.len() % 5000 == 0 {

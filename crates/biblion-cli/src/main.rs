@@ -79,6 +79,8 @@ enum Cmd {
         #[arg(long, default_value_t = 1000)]
         count: usize,
     },
+    /// Save a text document (TXT, DOCX, ODT, RTF) as the EPUB the app shows.
+    Convert { file: PathBuf, out: PathBuf },
     /// Benchmark typical UI queries.
     Bench,
     /// Sets details of many books from a JSON file: a list of objects with a
@@ -158,6 +160,13 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    if let Cmd::Convert { file, out } = &cli.cmd {
+        // No library needed, nor wanted, for this one.
+        let format = Format::from_path(file).ok_or_else(|| anyhow::anyhow!("unknown format"))?;
+        let doc = biblion_core::formats::document(file, format)?;
+        println!("{}", serde_json::to_string_pretty(&doc.stats())?);
+        return Ok(std::fs::write(out, doc.to_epub()?)?);
+    }
     let lib = Library::open(&cli.data)?;
     match cli.cmd {
         Cmd::Scan { roots, audio, force, threads } => {
@@ -213,6 +222,7 @@ fn main() -> Result<()> {
                 println!("  #{:<6} {} ({} books)", a.id, a.name, a.book_count);
             }
         }
+        Cmd::Convert { .. } => unreachable!("handled above"),
         Cmd::Stats => println!("{}", serde_json::to_string_pretty(&lib.stats()?)?),
         Cmd::Progress { id, percent, locator } => {
             lib.set_progress(id, &locator, percent, percent >= 1.0)?;

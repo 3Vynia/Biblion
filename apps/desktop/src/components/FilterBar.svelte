@@ -5,9 +5,10 @@
   import Icon from './Icon.svelte'
   import { api } from '../lib/api'
   import { FORMAT_LABEL, formatCount, languageName } from '../lib/format'
+  import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import type { BookFilter } from '../lib/nav.svelte'
-  import type { Format, TagEntry } from '../lib/types'
+  import type { TagEntry } from '../lib/types'
 
   interface Props {
     /** Filters the screen already applies. */
@@ -19,7 +20,8 @@
   let { base, value, onchange }: Props = $props()
 
   type Status = 'any' | 'reading' | 'finished' | 'favorites'
-  const FORMATS: Format[] = ['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'audio']
+  /** Only what the library has, the most common first. */
+  const formats = $derived((library.stats?.by_format ?? []).filter(([f, n]) => n > 0 && (!base.media || f !== 'audio')).map(([f]) => f))
 
   let open = $state(false)
   let root: HTMLDivElement
@@ -134,7 +136,7 @@
       {#if !base.format && base.media !== 'audiobooks'}
         <h4>Format</h4>
         <div class="wrap">
-          {#each FORMATS.filter((f) => !base.media || f !== 'audio') as f (f)}
+          {#each formats as f (f)}
             <button class="pill" class:on={value.format === f} onclick={() => set({ format: value.format === f ? null : f })}>
               {FORMAT_LABEL[f]}
             </button>
