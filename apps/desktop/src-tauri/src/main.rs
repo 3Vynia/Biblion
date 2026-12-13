@@ -105,6 +105,7 @@ fn main() {
                 downloads: Default::default(),
                 freedict: Default::default(),
                 dictionary_download: Default::default(),
+                embedding: Default::default(),
             });
             Ok(())
         })
@@ -199,6 +200,9 @@ fn main() {
             commands::md_details,
             commands::md_cover,
             commands::md_apply_cover,
+            commands::embed_plan,
+            commands::embed_details,
+            commands::cancel_embed,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Biblion");

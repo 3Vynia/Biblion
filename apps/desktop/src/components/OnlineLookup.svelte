@@ -9,7 +9,8 @@
   import Icon from './Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
-  import { formatCount, plainText } from '../lib/format'
+  import { embedding } from '../lib/embed.svelte'
+  import { formatCount, isComic, plainText } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { applyChanges, proposedChanges, mergeAnswers, rankCandidates, searchForms, type FieldId } from '../lib/metadataMatch'
   import { rise } from '../lib/motion'
@@ -40,6 +41,10 @@
   let chosen = $state(new Set<FieldId>())
   let useCover = $state(false)
   let saving = $state(false)
+  /** The other books of its series, and whether they get these details too. */
+  let others = $state<number[]>([])
+  let wholeSeries = $state(false)
+  let intoFiles = $state(false)
   let saveError = $state<string | null>(null)
 
   let box: HTMLDivElement
@@ -137,13 +142,39 @@
     chosen = next
   }
 
+  /** What a series shares. Each volume keeps its own title and cover. */
+  const SHARED: FieldId[] = ['authors', 'published', 'description', 'tags']
+  /** Those not unticked here. */
+  const shared = $derived(SHARED.filter((f) => !changes.some((c) => c.field === f) || chosen.has(f)))
+  const ready = $derived(count > 0 || (wholeSeries && shared.length > 0))
+
+  /** Gives the rest of the series what each book lacks. How many changed. */
+  async function fillSeries(c: MdCandidate): Promise<number> {
+    let changed = 0
+    for (const id of others) {
+      const other = (await api.getBook(id)).metadata
+      const missing = proposedChanges(other, c, work).filter((ch) => ch.suggested && shared.includes(ch.field))
+      if (!missing.length) continue
+      await api.updateMetadata(id, applyChanges(other, missing, new Set(missing.map((ch) => ch.field))))
+      changed++
+    }
+    return changed
+  }
+
   async function apply() {
-    if (!picked || !count || saving) return
+    if (!picked || !ready || saving) return
     const names = [...(useCover ? [tr('cover')] : []), ...changes.filter((c) => chosen.has(c.field)).map((c) => tr(c.label).toLowerCase())]
     const list = formatList(names)
     const ok = await confirm({
       title: tr('Update “{title}”?', { title: m.title ?? tr('this book') }),
-      message: tr('Its {list} will come from {source}. The book file itself is not changed, and Biblion keeps these details after a rescan.', { list, source: sourceLabel(picked.source) }),
+      message: [
+        count ? tr('Its {list} will come from {source}. The book file itself is not changed, and Biblion keeps these details after a rescan.', { list, source: sourceLabel(picked.source) }) : '',
+        wholeSeries
+          ? trn(others.length, 'The other book of “{series}” gets what it lacks of this: author, year, description and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.', { series: m.series ?? '' })
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       confirmLabel: tr('Update book'),
     })
     if (!ok) return
@@ -153,8 +184,11 @@
       const fields = changes.filter((c) => chosen.has(c.field))
       if (fields.length) await api.updateMetadata(book.id, applyChanges(m, changes, chosen))
       if (useCover && picked.cover) await api.mdApplyCover(book.id, picked.cover)
+      const filled = wholeSeries ? await fillSeries(picked) : 0
       library.changed()
-      ondone(trn(count, 'Updated {n} detail from {source}', 'Updated {n} details from {source}', { source: sourceLabel(picked.source) }))
+      if (intoFiles) void embedding.start([book.id, ...(wholeSeries ? others : [])])
+      if (wholeSeries) ondone(trn(filled + (count ? 1 : 0), 'Updated {n} book from {source}', 'Updated {n} books from {source}', { source: sourceLabel(picked.source) }))
+      else ondone(trn(count, 'Updated {n} detail from {source}', 'Updated {n} details from {source}', { source: sourceLabel(picked.source) }))
     } catch (err) {
       saveError = errorMessage(err)
     } finally {
@@ -188,6 +222,11 @@
     firstField?.focus()
     firstField?.select()
     search()
+    if (m.series)
+      api
+        .listBooks({ series: m.series, sort: 'series', offset: 0, limit: 500 })
+        .then((p) => (others = p.items.filter((b) => b.id !== book.id).map((b) => b.id)))
+        .catch(() => {})
   })
 
   const meta = (c: MdCandidate) =>
@@ -370,17 +409,43 @@
     </div>
 
     {#if picked}
+      {#if others.length || isComic(book.format)}
+        <div class="extras">
+          {#if others.length}
+            <label class="check">
+              <input type="checkbox" bind:checked={wholeSeries} />
+              <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
+              {trn(others.length, 'Also the other book of “{series}”', 'Also the other {n} books of “{series}”', { series: m.series ?? '' })}
+            </label>
+          {/if}
+          {#if isComic(book.format)}
+            <label class="check">
+              <input type="checkbox" bind:checked={intoFiles} />
+              <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
+              {tr('Write them inside the files too')}
+            </label>
+          {/if}
+        </div>
+      {/if}
       <footer>
         {#if saveError}<p class="error">{saveError}</p>{/if}
         <span class="selected">{count ? trn(count, '{n} change selected', '{n} changes selected') : tr('Nothing selected')}</span>
         <button onclick={onclose}>{tr('Cancel')}</button>
-        <button class="primary" disabled={!count || saving} onclick={apply}>{saving ? tr('Updating…') : tr('Update book…')}</button>
+        <button class="primary" disabled={!ready || saving} onclick={apply}>{saving ? tr('Updating…') : tr('Update book…')}</button>
       </footer>
     {/if}
   </div>
 </div>
 
 <style>
+  .extras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 26px;
+    padding: 12px 24px;
+    border-top: 1px solid var(--border);
+  }
+
   .backdrop {
     position: fixed;
     inset: 0;

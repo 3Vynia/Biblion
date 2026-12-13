@@ -44,6 +44,16 @@ pub struct Library {
     speller: Mutex<Option<std::sync::Arc<Speller>>>,
 }
 
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct EmbedPlan {
+    /// Files written in place.
+    pub write: usize,
+    /// CBZ copies made, and about how much room they take.
+    pub copy: usize,
+    pub copy_bytes: u64,
+    pub skipped: usize,
+}
+
 impl Library {
     /// Opens (or creates) a library in `data_dir`:
     /// `library.db` + `covers/thumbs/…`.
@@ -271,6 +281,43 @@ impl Library {
         self.user_write(|c| db::update_metadata(c, id, &m))?;
         self.forget_words();
         Ok(())
+    }
+
+    /// What writing the details of these books inside their files would do.
+    pub fn embed_plan(&self, ids: &[BookId]) -> Result<EmbedPlan> {
+        let mut plan = EmbedPlan::default();
+        for &id in ids {
+            let book = self.get_book(id)?;
+            match self.embed_target(&book) {
+                Some(t) if t.copied => {
+                    plan.copy += 1;
+                    plan.copy_bytes += book.size;
+                }
+                Some(_) => plan.write += 1,
+                None => plan.skipped += 1,
+            }
+        }
+        Ok(plan)
+    }
+
+    /// Where a book's details would go; nothing for what is not a comic, is
+    /// not on the disk, or has its CBZ copy already.
+    fn embed_target(&self, book: &Book) -> Option<formats::comic_write::Embedded> {
+        let comic = matches!(book.format, Format::Cbz | Format::Cbr | Format::Cb7 | Format::Cbt);
+        if !comic || book.missing {
+            return None;
+        }
+        formats::comic_write::target(Path::new(&book.path)).ok().filter(|t| !t.copied || !t.path.exists())
+    }
+
+    /// Writes a comic's details inside its file, or in a CBZ copy when the
+    /// format cannot be written. Nothing when there was nothing to do.
+    pub fn embed_details(&self, id: BookId, cancel: &AtomicBool) -> Result<Option<formats::comic_write::Embedded>> {
+        let book = self.get_book(id)?;
+        if self.embed_target(&book).is_none() {
+            return Ok(None);
+        }
+        formats::comic_write::embed(Path::new(&book.path), &book.metadata, cancel).map(Some)
     }
 
     pub fn create_shelf(&self, name: &str) -> Result<i64> {

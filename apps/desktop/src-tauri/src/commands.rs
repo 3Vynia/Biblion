@@ -53,6 +53,8 @@ pub struct AppState {
     pub freedict: Arc<freedict::Client>,
     /// The dictionary being downloaded, one at a time, to stop it.
     pub dictionary_download: Mutex<Option<Arc<AtomicBool>>>,
+    /// Set while details are being written into files; stops it.
+    pub embedding: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -89,6 +91,7 @@ impl From<biblion_core::Error> for CmdError {
         use biblion_core::Error as E;
         let code = match &e {
             E::Cancelled => "cancelled",
+            E::AlreadyExists(_) => "exists",
             E::NotFound(_) => "not_found",
             E::Db(_) => "database",
             E::Io { .. } => "io",
@@ -943,6 +946,82 @@ pub async fn remove_dictionary(state: State<'_, AppState>, id: String) -> CmdRes
     let lib = state.lib.clone();
     blocking(move || lib.remove_dictionary(&id)).await
 }
+
+// ── Details inside the files ─────────────────────────────────────────────
+
+#[derive(Serialize, Default)]
+pub struct EmbedReport {
+    written: usize,
+    copied: usize,
+    /// Books that could not be written, and why.
+    failed: Vec<(String, String)>,
+    cancelled: bool,
+}
+
+#[tauri::command]
+pub async fn embed_plan(state: State<'_, AppState>, ids: Vec<BookId>) -> CmdResult<biblion_core::library::EmbedPlan> {
+    let lib = state.lib.clone();
+    blocking(move || lib.embed_plan(&ids)).await
+}
+
+/// Writes the details of these comics inside their files, one by one.
+#[tauri::command]
+pub async fn embed_details(state: State<'_, AppState>, ids: Vec<BookId>, on_progress: Channel<usize>) -> CmdResult<EmbedReport> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = state.embedding.lock().unwrap();
+        if running.is_some() {
+            return Err(CmdError::new("busy", "Other files are being written"));
+        }
+        *running = Some(cancel.clone());
+    }
+    let lib = state.lib.clone();
+    let result = blocking(move || {
+        let mut report = EmbedReport::default();
+        let mut folders = std::collections::BTreeSet::new();
+        for (i, id) in ids.into_iter().enumerate() {
+            let _ = on_progress.send(i);
+            match lib.embed_details(id, &cancel) {
+                Ok(None) => continue,
+                Ok(Some(done)) => {
+                    if done.copied { report.copied += 1 } else { report.written += 1 }
+                }
+                Err(biblion_core::Error::Cancelled) => {
+                    report.cancelled = true;
+                    break;
+                }
+                Err(e) => {
+                    let title = lib.get_book(id).ok().and_then(|b| b.metadata.title).unwrap_or_default();
+                    report.failed.push((title, e.to_string()));
+                    continue;
+                }
+            }
+            if let Some(dir) = lib.get_book(id).ok().and_then(|b| PathBuf::from(b.path).parent().map(|p| p.to_owned())) {
+                folders.insert(dir);
+            }
+        }
+        // The copies are new books. When folders are watched, the watcher may
+        // get there first, and that is fine.
+        if !folders.is_empty() {
+            if let Err(e) = lib.scan(&ScanOptions { roots: folders.into_iter().collect(), light: true, ..Default::default() }, &|_| {}) {
+                tracing::info!("the new files will be found later: {e}");
+            }
+        }
+        Ok(report)
+    })
+    .await;
+    *state.embedding.lock().unwrap() = None;
+    result
+}
+
+#[tauri::command]
+pub fn cancel_embed(state: State<'_, AppState>) {
+    if let Some(cancel) = &*state.embedding.lock().unwrap() {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+// ── Dictionaries to download ─────────────────────────────────────────────
 
 #[tauri::command]
 pub fn get_online_dictionaries(state: State<'_, AppState>) -> bool {

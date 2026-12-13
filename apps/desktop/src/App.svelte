@@ -27,6 +27,7 @@
   import NotesView from './views/NotesView.svelte'
   import FreeBooksView from './views/FreeBooksView.svelte'
   import { free } from './lib/free.svelte'
+  import EmbedStatus from './components/EmbedStatus.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
@@ -365,6 +366,8 @@
 
 <ConfirmDialog />
 <ShortcutsHelp />
+
+<EmbedStatus />
 
 {#if notice}
   <div class="notice" role="status" in:rise={{ y: 12, duration: 260 }} out:rise={{ y: 12, duration: 180 }}>

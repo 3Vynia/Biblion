@@ -5,6 +5,7 @@
 
 pub mod audio;
 pub mod comic;
+pub mod comic_write;
 pub mod djvu;
 pub mod document;
 pub mod epub;

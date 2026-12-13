@@ -4,6 +4,7 @@
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import OnlineLookup from './OnlineLookup.svelte'
+  import { embedding } from '../lib/embed.svelte'
   import EditDetails from './EditDetails.svelte'
   import { onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -272,6 +273,11 @@
       <button class="icon-btn" onclick={findOnline} title={tr('Find details online')} aria-label={tr('Find details online')}>
         <Icon name="globe" size={18} />
       </button>
+      {#if isComic(book.format) && !book.missing}
+        <button class="icon-btn" onclick={() => book && embedding.start([book.id])} disabled={!!embedding.running} title={tr('Write the details into the file')} aria-label={tr('Write the details into the file')}>
+          <Icon name="save" size={17} />
+        </button>
+      {/if}
     </div>
     {#if updated}
       <p class="updated" role="status" in:rise={{ y: 6, duration: 240 }}><Icon name="check" size={14} strokeWidth={2.6} /> {updated}</p>

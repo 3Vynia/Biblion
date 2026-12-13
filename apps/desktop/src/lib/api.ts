@@ -18,6 +18,8 @@ import type {
   Definition,
   DictionaryInfo,
   DictionaryOffer,
+  EmbedPlan,
+  EmbedReport,
   Format,
   FreeBook,
   FreeDetails,
@@ -68,6 +70,13 @@ export const api = {
   listBooks: (query: BookQuery) => invoke<Page<BookSummary>>('list_books', { query }),
   correctSearch: (text: string) => invoke<{ text: string; total: number } | null>('correct_search', { text }),
   getBook: (id: BookId) => invoke<Book>('get_book', { id }),
+  embedPlan: (ids: BookId[]) => invoke<EmbedPlan>('embed_plan', { ids }),
+  embedDetails(ids: BookId[], onProgress: (done: number) => void): Promise<EmbedReport> {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<EmbedReport>('embed_details', { ids, onProgress: channel })
+  },
+  cancelEmbed: () => invoke<void>('cancel_embed'),
   updateMetadata: (id: BookId, metadata: Metadata) => invoke<void>('update_metadata', { id, metadata }),
   readImage: (path: string) => invoke<ArrayBuffer>('read_image', { path }),
   coverFromFile: (id: BookId, path: string) => invoke<string>('cover_from_file', { id, path }),
@@ -204,6 +213,9 @@ const BACKEND = [
   msg('{site} answered with an error ({code})'),
   msg('{site} sent something unexpected: {reason}'),
   msg('Another dictionary is being downloaded'),
+  msg('Other files are being written'),
+  msg('corrupt or invalid file ({format}): {reason}'),
+  msg('I/O error at {path}: {reason}'),
   msg('Downloading dictionaries is turned off in Settings'),
   msg('This file is too big to be a Biblion backup.'),
   msg('This is not a Biblion backup.'),

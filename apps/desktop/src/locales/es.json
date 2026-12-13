@@ -32,6 +32,10 @@
   "All results": "Todos los resultados",
   "Also reading": "También estás leyendo",
   "Also restore preferences": "Restaurar también las preferencias",
+  "Also the other {n} books of “{series}”": {
+    "one": "También el otro libro de «{series}»",
+    "other": "También los otros {n} libros de «{series}»"
+  },
   "Amber": "Ámbar",
   "Ambience": "Ambiente",
   "Ambience (M)": "Ambiente (M)",
@@ -188,6 +192,7 @@
   "Copy path": "Copiar ruta",
   "Copy text": "Copiar texto",
   "Copy {scheme}": "Copiar {scheme}",
+  "corrupt or invalid file ({format}): {reason}": "archivo dañado o no válido ({format}): {reason}",
   "Could not be read fully: {errors}.": "No se pudieron leer del todo: {errors}.",
   "Could not delete the collection": "No se pudo eliminar la colección",
   "Could not load books: {error}": "No se pudieron cargar los libros: {error}",
@@ -230,6 +235,10 @@
   "description": "descripción",
   "Details": "Detalles",
   "Details saved": "Detalles guardados",
+  "Details written in {n} files.": {
+    "one": "Detalles escritos en {n} archivo.",
+    "other": "Detalles escritos en {n} archivos."
+  },
   "Dictionaries": "Diccionarios",
   "Did you mean": "¿Quisiste decir",
   "Direction": "Dirección",
@@ -356,6 +365,7 @@
   "How your books open. What you change while reading is saved here too.": "Cómo se abren tus libros. Lo que cambies mientras lees también se guarda aquí.",
   "HTTP {status}": "HTTP {status}",
   "Hyphenation": "Dividir palabras con guion",
+  "I/O error at {path}: {reason}": "error al leer o escribir {path}: {reason}",
   "Identical copies": "Copias idénticas",
   "Identifiers": "Identificadores",
   "Illustrated by": "Ilustraciones de",
@@ -427,6 +437,7 @@
   "Low, dark and very slow": "Grave, oscuro y muy lento",
   "Maintenance": "Mantenimiento",
   "Make a copy": "Hacer una copia",
+  "Make the copies": "Crear las copias",
   "Manga (right to left)": "Manga (de derecha a izquierda)",
   "Many": "Muchos",
   "Margins": "Márgenes",
@@ -546,6 +557,7 @@
   "Opening…": "Abriendo…",
   "Options": "Opciones",
   "or": "o",
+  "Other files are being written": "Ya se están escribiendo otros archivos",
   "Page": "Página",
   "Page sound volume": "Volumen del sonido de página",
   "Page {current} of {count}": "Página {current} de {count}",
@@ -795,6 +807,7 @@
   "Stop using it": "Dejar de usarla",
   "Stop using this folder?": "¿Dejar de usar esta carpeta?",
   "Stop using this music folder?": "¿Dejar de usar esta carpeta de música?",
+  "Stopped. The files not reached stay as they were.": "Detenido. Los archivos que faltaban quedan como estaban.",
   "Stopping…": "Deteniendo…",
   "Strip": "Tira",
   "Subject": "Tema",
@@ -817,6 +830,10 @@
     "other": "Se eliminará la colección. Sus {n} libros siguen en tu biblioteca."
   },
   "The description and subjects could not be loaded.": "No se pudieron cargar la descripción ni los temas.",
+  "The details are written inside {n} CBZ files. Their pages do not change.": {
+    "one": "Los detalles se escriben dentro de {n} archivo CBZ. Sus páginas no cambian.",
+    "other": "Los detalles se escriben dentro de {n} archivos CBZ. Sus páginas no cambian."
+  },
   "The file could not be read.": "No se pudo leer el archivo.",
   "The file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.": "El archivo va a la papelera del sistema, así que aún puedes restaurarlo. Biblion olvida su progreso y sus notas.",
   "The file is missing from disk. It will be matched again if it reappears.": "El archivo ya no está en el disco. Si reaparece, Biblion lo reconocerá.",
@@ -827,6 +844,10 @@
   "The new edition ({edition}) is downloaded and takes the place of the one you have.": "Se descarga la edición nueva ({edition}) y reemplaza a la que tienes.",
   "The online dictionary could not be reached ({error}).": "No se pudo conectar con el diccionario en línea ({error}).",
   "The open-source software inside Biblion, with its authors and terms.": "El software de código abierto que lleva Biblion, con sus autores y condiciones.",
+  "The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.": {
+    "one": "El otro libro de «{series}» recibe lo que le falte de esto: autor, año, descripción y temas. Su título y su portada no cambian.",
+    "other": "Los otros {n} libros de «{series}» reciben lo que le falte a cada uno de esto: autor, año, descripción y temas. Sus títulos y portadas no cambian."
+  },
   "The previous text of the note will be replaced.": "Se reemplazará el texto anterior de la nota.",
   "The same file more than once, byte for byte.": "El mismo archivo más de una vez, byte a byte.",
   "The scan failed: {error}": "El escaneo falló: {error}",
@@ -835,6 +856,7 @@
   "Theme": "Tema",
   "There is no dictionary between these two languages.": "No hay un diccionario entre estos dos idiomas.",
   "There is no version of this one that Biblion can open.": "No hay una versión de este que Biblion pueda abrir.",
+  "There is nothing to write: these comics have their CBZ copies already.": "No hay nada que escribir: estos cómics ya tienen sus copias en CBZ.",
   "These files are no longer where they were. If they come back (a drive plugged in again, say), they are matched with their progress and notes.": "Estos archivos ya no están donde estaban. Si vuelven (al conectar otra vez un disco, por ejemplo), recuperan su progreso y sus notas.",
   "They are still in the library, with the details taken from the file name.": "Siguen en la biblioteca, con los detalles sacados del nombre del archivo.",
   "They stay in your library; only the collection changes.": {
@@ -852,6 +874,7 @@
   "This can't be undone.": "No se puede deshacer.",
   "this collection": "esta colección",
   "This comic could not be opened.": "No se pudo abrir este cómic.",
+  "This comic has its CBZ copy already. Open that copy to update it.": "Este cómic ya tiene su copia en CBZ. Abre esa copia para actualizarla.",
   "This comic has no pages.": "Este cómic no tiene páginas.",
   "This computer could not play the file. It may be damaged, or the system may lack a decoder for {kind} files.": "Este ordenador no pudo reproducir el archivo. Puede estar dañado, o al sistema le falta un decodificador para archivos {kind}.",
   "This file is too big to be a Biblion backup.": "Este archivo es demasiado grande para ser una copia de Biblion.",
@@ -895,6 +918,10 @@
   "Update book…": "Actualizar libro…",
   "Update {from} → {to}?": "¿Actualizar {from} → {to}?",
   "Update “{title}”?": "¿Actualizar «{title}»?",
+  "Updated {n} books from {source}": {
+    "one": "{n} libro actualizado con {source}",
+    "other": "{n} libros actualizados con {source}"
+  },
   "Updated {n} details from {source}": {
     "one": "{n} detalle actualizado desde {source}",
     "other": "{n} detalles actualizados desde {source}"
@@ -935,7 +962,13 @@
     "other": "palabras"
   },
   "Words in": "Palabras en",
+  "Write": "Escribir",
   "Write a note…": "Escribe una nota…",
+  "Write the details into the file": "Escribir los detalles en el archivo",
+  "Write the details into the files?": "¿Escribir los detalles en los archivos?",
+  "Write them inside the files too": "Escribirlos también dentro de los archivos",
+  "Writing details: {n} of {total}": "Escribiendo los detalles: {n} de {total}",
+  "Writing details…": "Escribiendo los detalles…",
   "Year": "Año",
   "Yellow": "Amarillo",
   "Your data": "Tus datos",
@@ -1015,6 +1048,10 @@
     "one": "{n} libro con progreso más reciente",
     "other": "{n} libros con progreso más reciente"
   },
+  "{n} CBZ copies made.": {
+    "one": "{n} copia en CBZ creada.",
+    "other": "{n} copias en CBZ creadas."
+  },
   "{n} changes selected": {
     "one": "{n} cambio seleccionado",
     "other": "{n} cambios seleccionados"
@@ -1030,6 +1067,10 @@
   "{n} collections": {
     "one": "{n} colección",
     "other": "{n} colecciones"
+  },
+  "{n} comics are in a format that cannot be written (such as CBR), so a CBZ copy is made beside each one. The originals stay as they are, and the copies take about {size} and appear as other books.": {
+    "one": "{n} cómic está en un formato que no se puede modificar (como CBR), así que se crea una copia en CBZ a su lado. El original queda como está; la copia ocupa unos {size} y aparece como otro libro.",
+    "other": "{n} cómics están en un formato que no se puede modificar (como CBR), así que se crea una copia en CBZ al lado de cada uno. Los originales quedan como están; las copias ocupan unos {size} y aparecen como otros libros."
   },
   "{n} copies": {
     "one": "{n} copia",
@@ -1066,6 +1107,10 @@
   "{n} files could not be read completely": {
     "one": "{n} archivo no se pudo leer del todo",
     "other": "{n} archivos no se pudieron leer del todo"
+  },
+  "{n} files could not be written; they stay as they were.": {
+    "one": "{n} archivo no se pudo escribir; queda como estaba.",
+    "other": "{n} archivos no se pudieron escribir; quedan como estaban."
   },
   "{n} files still could not be read. If they are downloading, try again when the download finishes.": {
     "one": "{n} archivo sigue sin poder leerse. Si se está descargando, inténtalo cuando termine la descarga.",

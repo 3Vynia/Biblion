@@ -177,6 +177,11 @@ apps/desktop/
   demand and shown by the comic reader. There is no text selection or search.
 - **CB7**: a 7z is one long run, so the comic being read is unpacked once and
   kept in memory (up to 400 MB).
+- **Details inside the files** (`formats/comic_write.rs`): only when asked, and
+  only for comics, as `ComicInfo.xml`. A CBZ is written to a hidden file beside
+  it, checked whole and renamed into place; its pages are copied without being
+  compressed again, and the fields Biblion does not know are kept. CBR, CB7 and
+  CBT get a CBZ copy and are never touched.
 - **Dictionary downloads** (`src-tauri/src/freedict.rs`): off until turned on.
   The list is FreeDict's own `freedict-database.json`, made for programs like
   this one. Only StarDict files with a checksum and a known licence are offered;

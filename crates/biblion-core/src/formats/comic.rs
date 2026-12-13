@@ -12,14 +12,14 @@ use super::{Extracted, MAX_COVER_BYTES, MAX_META_BYTES};
 use crate::{Error, Metadata, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Container {
+pub(super) enum Container {
     Zip,
     Rar,
     SevenZip,
     Tar,
 }
 
-fn sniff(path: &Path) -> Result<Container> {
+pub(super) fn sniff(path: &Path) -> Result<Container> {
     let mut f = File::open(path).map_err(|e| Error::io(path, e))?;
     let mut magic = Vec::new();
     f.by_ref().take(264).read_to_end(&mut magic).map_err(|e| Error::io(path, e))?;
@@ -69,7 +69,7 @@ pub fn read_page(path: &Path, index: usize) -> Result<Vec<u8>> {
     page.ok_or_else(|| Error::NotFound(name.clone()))
 }
 
-fn open_zip(path: &Path) -> Result<ZipArchive<BufReader<File>>> {
+pub(super) fn open_zip(path: &Path) -> Result<ZipArchive<BufReader<File>>> {
     let f = File::open(path).map_err(|e| Error::io(path, e))?;
     Ok(ZipArchive::new(BufReader::new(f))?)
 }
@@ -84,6 +84,19 @@ fn read_entry(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
         Container::Rar => rar::read(path, name, limit),
         Container::SevenZip => sevenz::read(path, name, limit),
         Container::Tar => tarball::read(path, name, limit),
+    }
+}
+
+/// A file this big inside a comic is not a page.
+const MAX_FILE: u64 = 512 * 1024 * 1024;
+
+/// Reads every file of a comic that is not a zip, in the order it keeps them.
+pub(super) fn each_file(path: &Path, f: &mut dyn FnMut(&str, Vec<u8>) -> Result<()>) -> Result<()> {
+    match sniff(path)? {
+        Container::Zip => Err(Error::UnsupportedFormat("zip".into())),
+        Container::Rar => rar::each(path, f),
+        Container::SevenZip => sevenz::each(path, f),
+        Container::Tar => tarball::each(path, f),
     }
 }
 
@@ -173,6 +186,17 @@ mod tarball {
         Ok(out)
     }
 
+    pub fn each(path: &Path, f: &mut dyn FnMut(&str, Vec<u8>) -> Result<()>) -> Result<()> {
+        for entry in open(path)?.entries_with_seek().map_err(bad)? {
+            let entry = entry.map_err(bad)?;
+            if entry.header().entry_type().is_file() {
+                let name = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
+                f(&name, read_limited(entry, MAX_FILE).map_err(bad)?)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn read(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
         for entry in open(path)?.entries_with_seek().map_err(bad)? {
             let entry = entry.map_err(bad)?;
@@ -209,6 +233,21 @@ mod sevenz {
     pub fn list(path: &Path) -> Result<Vec<String>> {
         let reader = open(path)?;
         Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.name().replace('\\', "/")).collect())
+    }
+
+    pub fn each(path: &Path, f: &mut dyn FnMut(&str, Vec<u8>) -> Result<()>) -> Result<()> {
+        let mut failed = None;
+        open(path)?
+            .for_each_entries(|entry, r| {
+                if entry.is_directory() {
+                    return Ok(true);
+                }
+                let bytes = read_limited(r, MAX_FILE)?;
+                failed = f(&entry.name().replace('\\', "/"), bytes).err();
+                Ok(failed.is_none())
+            })
+            .map_err(|e| Error::corrupt("cb7", e))?;
+        failed.map_or(Ok(()), Err)
     }
 
     fn first(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
@@ -276,6 +315,24 @@ mod rar {
         Ok(out)
     }
 
+    pub fn each(path: &Path, f: &mut dyn FnMut(&str, Vec<u8>) -> Result<()>) -> Result<()> {
+        let mut archive = unrar::Archive::new(path).open_for_processing().map_err(|e| Error::corrupt("cbr", e))?;
+        while let Some(header) = archive.read_header().map_err(|e| Error::corrupt("cbr", e))? {
+            if !header.entry().is_file() {
+                archive = header.skip().map_err(|e| Error::corrupt("cbr", e))?;
+                continue;
+            }
+            let name = header.entry().filename.to_string_lossy().replace('\\', "/");
+            if header.entry().unpacked_size > MAX_FILE {
+                return Err(Error::corrupt("cbr", "entry too large"));
+            }
+            let (data, next) = header.read().map_err(|e| Error::corrupt("cbr", e))?;
+            f(&name, data)?;
+            archive = next;
+        }
+        Ok(())
+    }
+
     pub fn read(path: &Path, name: &str, limit: u64) -> Result<Option<Vec<u8>>> {
         let mut archive = unrar::Archive::new(path).open_for_processing().map_err(|e| Error::corrupt("cbr", e))?;
         while let Some(header) = archive.read_header().map_err(|e| Error::corrupt("cbr", e))? {
@@ -298,6 +355,9 @@ mod rar {
     use super::*;
     pub fn list(_: &Path) -> Result<Vec<String>> {
         Err(Error::UnsupportedFormat("cbr (built without the `cbr` feature)".into()))
+    }
+    pub fn each(_: &Path, _: &mut dyn FnMut(&str, Vec<u8>) -> Result<()>) -> Result<()> {
+        Err(Error::UnsupportedFormat("cbr".into()))
     }
     pub fn read(_: &Path, _: &str, _: u64) -> Result<Option<Vec<u8>>> {
         Err(Error::UnsupportedFormat("cbr".into()))

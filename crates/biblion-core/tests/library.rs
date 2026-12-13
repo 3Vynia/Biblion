@@ -826,6 +826,52 @@ fn comics_are_named_from_their_files_and_folders() {
 }
 
 #[test]
+fn edited_details_are_written_into_comics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let comics = tmp.path().join("Comics");
+    write_cbz(&comics.join("Blame! 01.cbz"));
+    // The same comic as a tar, which gets a copy.
+    let mut tar = tar::Builder::new(std::fs::File::create(comics.join("Blame! 02.cbt")).unwrap());
+    let page = cover_jpeg(9);
+    let mut h = tar::Header::new_ustar();
+    h.set_size(page.len() as u64);
+    h.set_mode(0o644);
+    h.set_cksum();
+    tar.append_data(&mut h, "1.jpg", page.as_slice()).unwrap();
+    tar.into_inner().unwrap();
+    write_epub(&comics.join("a.epub"), "A Book", "Someone", 3);
+
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    scan(&lib, &comics);
+    let mut ids: Vec<_> = find(&lib, "blame").iter().map(|b| b.id).collect();
+    ids.sort();
+    for &id in &ids {
+        let mut m = lib.get_book(id).unwrap().metadata;
+        m.description = Some("A city without end.".into());
+        lib.update_metadata(id, m).unwrap();
+    }
+    ids.push(find(&lib, "A Book")[0].id);
+    let plan = lib.embed_plan(&ids).unwrap();
+    assert_eq!((plan.write, plan.copy, plan.skipped), (1, 1, 1));
+    let go = std::sync::atomic::AtomicBool::new(false);
+    for &id in &ids {
+        lib.embed_details(id, &go).unwrap();
+    }
+    // The copy is there now, so it is not made again.
+    let plan = lib.embed_plan(&ids).unwrap();
+    assert_eq!((plan.write, plan.copy, plan.skipped), (1, 0, 2));
+
+    let report = scan(&lib, &comics);
+    assert_eq!((report.added, report.updated, report.missing, report.errors), (1, 1, 0, 0));
+    assert_eq!(find(&lib, "blame").len(), 3);
+    // Another library reads the details from the files alone.
+    let fresh = Library::open(tmp.path().join("other")).unwrap();
+    scan(&fresh, &comics);
+    let told = find(&fresh, "blame").iter().filter(|b| fresh.get_book(b.id).unwrap().metadata.description.as_deref() == Some("A city without end.")).count();
+    assert_eq!(told, 2);
+}
+
+#[test]
 fn misspelled_searches_are_corrected_with_the_librarys_own_words() {
     let tmp = tempfile::tempdir().unwrap();
     let books = tmp.path().join("books");

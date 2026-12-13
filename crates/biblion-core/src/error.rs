@@ -18,6 +18,8 @@ pub enum Error {
     Image(#[from] image::ImageError),
     #[error("not found: {0}")]
     NotFound(String),
+    #[error("there is already a file at {0}")]
+    AlreadyExists(PathBuf),
     #[error("scan cancelled")]
     Cancelled,
 }

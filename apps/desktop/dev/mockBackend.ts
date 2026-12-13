@@ -172,6 +172,24 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).has(
     tags: ['Classics', 'Horror'],
   })
 
+// `?manga` adds three volumes of a manga nobody has filled in.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('manga'))
+  for (const n of [1, 2, 3])
+    rows.push({
+      ...rows[0],
+      id: rows.length + 1,
+      title: `Blame! Master Edition Tomo ${n}`,
+      authors: [],
+      series: 'Blame! Master Edition',
+      series_index: n,
+      format: 'cbr',
+      progress: null,
+      favorite: false,
+      read_at: null,
+      finished: false,
+      tags: [],
+    })
+
 /** Three chapters in two files; the sample sound lasts three seconds. */
 function audioBook() {
   if (SHOWCASE) {
@@ -293,8 +311,8 @@ function mockBook(r: Row, id: number): Book {
       publisher: 'Mock Press',
       language: r.language,
       isbn: null,
-      published: '2019-04-12',
-      description: 'A mock book used to test the interface.',
+      published: r.tags.length ? '2019-04-12' : null,
+      description: r.tags.length ? 'A mock book used to test the interface.' : null,
       tags: r.tags,
       page_count: null,
       subtitle: id % 2 ? 'A Novel' : null,
@@ -574,6 +592,20 @@ async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], pro
   return dictionaries
 }
 
+let embedStop = false
+async function embedDetails(ids: number[], progress: { onmessage: (n: number) => void }) {
+  embedStop = false
+  const report = { written: 0, copied: 0, failed: [] as [string, string][], cancelled: false }
+  for (const [i, id] of ids.entries()) {
+    progress.onmessage(i)
+    await new Promise((r) => setTimeout(r, 120))
+    if (embedStop) return { ...report, cancelled: true }
+    if (rows[id - 1].format === 'cbr') report.copied++
+    else report.written++
+  }
+  return report
+}
+
 export function handle(cmd: string, args: Record<string, unknown>): unknown {
   window.__calls.push({ cmd, args })
   const count = (f: (r: Row) => boolean) => rows.filter(f).length
@@ -734,6 +766,17 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return onlineMetadata
     case 'set_online_metadata':
       onlineMetadata = args.on as boolean
+      return null
+    case 'embed_plan': {
+      const formats = (args.ids as number[]).map((id) => rows[id - 1].format)
+      const copy = formats.filter((f) => f === 'cbr').length
+      const write = formats.filter((f) => f === 'cbz').length
+      return { write, copy, copy_bytes: copy * 300_000_000, skipped: formats.length - copy - write }
+    }
+    case 'embed_details':
+      return embedDetails(args.ids as number[], args.onProgress as { onmessage: (n: number) => void })
+    case 'cancel_embed':
+      embedStop = true
       return null
     case 'update_metadata':
       editedMetadata.set(args.id as number, args.metadata as Metadata)

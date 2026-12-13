@@ -67,6 +67,22 @@ export interface Metadata {
   format_version?: string | null
 }
 
+/** What writing details into files would do (Library::embed_plan). */
+export interface EmbedPlan {
+  write: number
+  copy: number
+  copy_bytes: number
+  skipped: number
+}
+
+export interface EmbedReport {
+  written: number
+  copied: number
+  /** Title and reason. */
+  failed: [string, string][]
+  cancelled: boolean
+}
+
 export interface BookStats {
   words: number
   characters: number
