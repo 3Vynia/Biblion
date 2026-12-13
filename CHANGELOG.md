@@ -1,0 +1,63 @@
+# Changelog
+
+## 0.2.0 (13 December 2026)
+
+This version is about comics, dictionaries and languages: comics get real details, words are explained in their own language, and Biblion now speaks Spanish.
+
+### New
+
+- **Spanish interface.** Biblion starts in the language of your system, and you can change it in *Settings → Appearance*.
+- **More formats**: FB2, TXT, DOCX, ODT, RTF, DjVu, CB7 and CBT.
+- **Details for comics**, from the Grand Comics Database: authors, date, publisher and genre of each issue. Manga volumes are found by the name of their work.
+- **A whole series at once**: fill in what each book lacks with one search.
+- **Details inside your comics**, for other programs to read. CBZ files are updated in place; a CBR becomes a CBZ with the same pages, and you choose whether the original is deleted.
+- **Dictionaries to download**, from Wiktionary and FreeDict. Many explain a language in itself, and they find a word from its other forms: "dijeron" leads to *decir*, "went" to *go*.
+- **Free books and audiobooks** from Project Gutenberg and LibriVox.
+- **Audiobooks look the part**: as a CD, a cassette or a classic cover. They now have a place of their own, apart from books.
+
+### Better
+
+- Settings are reorganised, with a search of their own and a new look.
+- Files with several chapters, such as "Series - 01-10.pdf", are recognised as a series.
+- If a source does not know who made an issue, Biblion suggests the authors of the issues around it, when they agree.
+
+### Fixed
+
+- Opening a book with a double click did not work in narrow windows.
+- A comic page that failed to load once stayed blank until the comic was closed. Now it is asked for again, and there is a button to try by hand.
+- After choosing a result in *Find details online*, Escape acted on the library behind the window.
+
+### Privacy
+
+Everything that uses the internet is still off until you turn it on in *Settings → Privacy & online*, and it only sends what you search for. No account, no usage data.
+
+### Good to know
+
+- Your library is updated the first time you open this version. Your files are not changed.
+- The Grand Comics Database answers 30 searches an hour, so a long series is filled in over several goes.
+- This version has been tested on Linux. The Windows installer is built automatically and has not been tried by hand yet: if something fails, please [open an issue](https://github.com/3Vynia/Biblion/issues).
+- On Linux, M4B audiobooks need an AAC decoder. The `.deb` and `.rpm` packages recommend one; the AppImage does not include it, so it may play MP3 but not M4B.
+
+## 0.1.1 (13 December 2026)
+
+Biblion can now play your audiobooks, and two problems of the first release are fixed.
+
+### New
+
+- **Audiobooks**: choose their folder in *Settings → Library*. An M4B file is a book, and so is a folder of MP3 files. The player has chapters, speed, a sleep timer and bookmarks, remembers where you were, and goes on in a small bar while you browse.
+- **Search forgives typos**: it suggests the right word, or uses it when nothing else is found.
+- **Licences** of everything Biblion is built with, in *Settings → About*.
+
+### Fixed
+
+- Your own music did not play in the ambience on Linux.
+- Looking words up on Wiktionary was on from the start. Now it is off until you turn it on, also if you are updating: you will find it in *Settings → Privacy & online*.
+
+### Good to know
+
+- On Linux, M4B audiobooks need an AAC decoder. The `.deb` and `.rpm` packages recommend one; the AppImage does not include it, so it plays MP3 but not M4B.
+- Audiobooks have been tested on Linux, but not yet on Windows.
+
+## 0.1.0 (14 November 2026)
+
+The first release.

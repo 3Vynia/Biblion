@@ -61,7 +61,7 @@ interface WiktionaryEntry {
 async function wiktionary(word: string, bookLanguage: string | null): Promise<LookupResult['online']> {
   for (const candidate of [word, word.toLowerCase()]) {
     const res = await fetch(WIKTIONARY + encodeURIComponent(candidate.replace(/ /g, '_')), {
-      headers: { 'Api-User-Agent': 'Biblion/0.1 (desktop e-book reader)' },
+      headers: { 'Api-User-Agent': 'Biblion/0.2 (desktop e-book reader)' },
     })
     if (res.status === 404) continue
     if (!res.ok) throw new Error(`Wiktionary answered ${res.status}`)

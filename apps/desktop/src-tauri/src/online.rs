@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::{anilist, gcd, openlibrary};
 
 /// Sources identify clients; no personal details are sent.
-const USER_AGENT: &str = "Biblion/0.1 (local library manager)";
+const USER_AGENT: &str = "Biblion/0.2 (local library manager)";
 pub const MAX_JSON_BYTES: u64 = 4 * 1024 * 1024;
 pub const MAX_COVER_BYTES: u64 = 12 * 1024 * 1024;
 

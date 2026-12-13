@@ -341,7 +341,9 @@ const annotations: Annotation[] = []
 let nextAnnotation = 1
 let clock = NOW
 
-let dictionaries: { id: string; name: string; word_count: number; about: string | null }[] = [
+let dictionaries: { id: string; name: string; word_count: number; about: string | null }[] = SHOWCASE
+  ? [{ id: 'wiktionary-en-en-20261207/en-en.ifo', name: 'Wiktionary English-English', word_count: 812474, about: null }]
+  : [
   { id: 'en/test.ifo', name: 'Test English Dictionary', word_count: 2, about: 'Made by <b>Someone</b>.<br>Licence: CC BY-SA' },
   { id: 'freedict-cat-spa-2025.11.23.stardict/cat-spa.ifo', name: 'Català-español', word_count: 27177, about: null },
 ]
@@ -978,7 +980,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       if (!String(args.path).endsWith('.json')) throw { code: 'invalid_backup', message: 'This is not a Biblion backup.' }
       return {
         created_at: Math.floor(Date.now() / 1000) - 3 * 86_400,
-        app_version: '0.1.1',
+        app_version: '0.2.0',
         has_settings: true,
         report: { books: 64, matched: 61, progress: 12, annotations: 9, shelves_created: 1, shelf_books: 4, marks: 2, reading_days: 30, missing_samples: ['Lost Book (Some One)'] },
       }

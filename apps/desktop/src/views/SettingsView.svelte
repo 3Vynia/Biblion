@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { version } from '../../package.json'
   import type { SettingsPanelId } from '../lib/nav.svelte'
 
   /** Settings opens where it was left. */
@@ -383,7 +384,7 @@
       : tr('Automatic backups off'),
     privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
-    about: 'Biblion 0.1.1',
+    about: `Biblion ${version}`,
   })
 </script>
 
@@ -877,7 +878,7 @@
       <div class="card about">
         <div class="logo" aria-hidden="true"><Icon name="reading" size={26} strokeWidth={2} /></div>
         <div>
-          <strong>Biblion</strong> <span class="muted">{tr('version {version}', { version: '0.1.1' })}</span>
+          <strong>Biblion</strong> <span class="muted">{tr('version {version}', { version })}</span>
           <p class="hint">{tr('A local library manager for large collections. Everything stays on this computer.')}</p>
         </div>
       </div>
