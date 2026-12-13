@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, formatMinutes, normalizeSettings, readerCss, rendererAttributes } from './readerSettings'
+import { DEFAULT_SETTINGS, formatMinutes, GROUPS, normalizeSettings, pagedPatch, pagedSettings, readerCss, rendererAttributes } from './readerSettings'
 
 describe('normalizeSettings', () => {
   it('returns the defaults for missing or broken values', () => {
@@ -21,6 +21,24 @@ describe('normalizeSettings', () => {
     const s = normalizeSettings({ comicMode: 'strip', comicFit: 'width', comicSpread: 'single', comicDirection: 'rtl' })
     expect(s).toMatchObject({ comicMode: 'strip', comicFit: 'width', comicSpread: 'single', comicDirection: 'rtl' })
     expect(normalizeSettings({ comicDirection: 'up' }).comicDirection).toBe('ltr')
+  })
+
+  it('gives each kind of book what they all shared before', () => {
+    const before = normalizeSettings({ theme: 'night', comicMode: 'strip', comicFit: 'width', comicDirection: 'rtl' })
+    expect(before).toMatchObject({ theme: 'night', comicTheme: 'night', scanTheme: 'night', pdfTheme: 'night', scanMode: 'strip', scanFit: 'width', scanDirection: 'ltr' })
+    // Once saved, each one goes its own way.
+    const after = normalizeSettings({ ...before, theme: 'sepia', comicMode: 'pages', pdfBrightness: 999 })
+    expect(after).toMatchObject({ theme: 'sepia', comicTheme: 'night', pdfTheme: 'night', comicMode: 'pages', scanMode: 'strip', pdfBrightness: 130 })
+    expect(normalizeSettings(after)).toEqual(after)
+  })
+
+  it('reads and writes the settings of comics and scans apart', () => {
+    const s = normalizeSettings({ ...DEFAULT_SETTINGS, ...pagedPatch('scan', { mode: 'strip', stripWidth: 'full' }) })
+    expect(pagedSettings(s, 'scan')).toMatchObject({ mode: 'strip', stripWidth: 'full' })
+    expect(pagedSettings(s, 'comic')).toMatchObject({ mode: 'pages', stripWidth: 'normal' })
+    const all = Object.values(GROUPS).flat()
+    expect(new Set(all).size).toBe(all.length)
+    expect(all.sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort())
   })
 
   it('rounds the line height to one decimal', () => {

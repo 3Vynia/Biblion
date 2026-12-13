@@ -16,7 +16,8 @@
   import DictionaryCard from './DictionaryCard.svelte'
   import { pageAt as findPage, piecesBetween, SLICE, type Piece } from './pdfLayout'
   import { openPdf, pdfjs, renderCover, type PDFDocumentProxy } from './pdf'
-  import { THEMES, type ThemeId } from './readerSettings'
+  import PdfSettings from './PdfSettings.svelte'
+  import { THEMES, type PdfFit, type ThemeId } from './readerSettings'
   import SelectionMenu from './SelectionMenu.svelte'
   import { readerSettings } from './settingsStore.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
@@ -33,7 +34,6 @@
 
   let { book, startAt, onclose }: Props = $props()
 
-  const GAP = 16
   const PADDING = 24
   const SAVE_DELAY_MS = 800
   const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
@@ -42,7 +42,7 @@
   /** Documents longer than this are measured as they are read. */
   const MEASURE_PAGES = 1000
 
-  type FitMode = 'width' | 'page' | 'custom'
+  type FitMode = PdfFit | 'custom'
   type Panel = 'outline' | 'search' | 'view' | 'ambience' | null
   interface OutlineItem {
     title: string
@@ -73,13 +73,17 @@
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const s = $derived(readerSettings.value)
-  const theme = $derived(THEMES[s.theme])
+  const theme = $derived(THEMES[s.pdfTheme])
+  const gap = $derived(s.pdfGap === 'none' ? 0 : 16)
   const FILTERS: Record<ThemeId, string> = {
     day: 'none',
     sepia: 'sepia(0.35) contrast(0.95)',
     night: 'invert(0.9) hue-rotate(180deg)',
     console: 'invert(1) hue-rotate(180deg) contrast(1.15)',
   }
+
+  // Inverted pages get darker with a higher brightness unless it comes last.
+  const pageFilter = $derived([s.pdfTheme === 'day' ? '' : FILTERS[s.pdfTheme], s.pdfBrightness === 100 ? '' : `brightness(${s.pdfBrightness}%)`].join(' ').trim() || 'none')
 
   const widest = $derived(Math.max(1, ...sizes.map((p) => p.w)))
   const scale = $derived.by(() => {
@@ -96,9 +100,9 @@
     for (const p of sizes) {
       out.push(y)
       // Whole pixels, so that the slices of a page join without a seam.
-      y = Math.round(y + p.h * scale + GAP)
+      y = Math.round(y + p.h * scale + gap)
     }
-    out.push(y - GAP + PADDING)
+    out.push(y - gap + PADDING)
     return out
   })
   const totalHeight = $derived(tops.at(-1) ?? 0)
@@ -543,6 +547,7 @@
     ambience.bookOpened()
     ;(async () => {
       await readerSettings.load()
+      fit = s.pdfFit
       doc = await openPdf(book.id)
       const first = (await doc.getPage(1)).getViewport({ scale: 1 })
       count = doc.numPages
@@ -601,7 +606,7 @@
   style:--r-border={theme.chromeBorder}
   style:--r-muted={theme.muted}
   style:--r-hover={theme.dark ? 'rgb(255 255 255 / 0.06)' : 'rgb(0 0 0 / 0.05)'}
-  style:--page-filter={FILTERS[s.theme]}
+  style:--page-filter={pageFilter}
 >
   <header class:hidden={!barsVisible}>
     <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}
@@ -701,26 +706,7 @@
           {/each}
         {:else}
           <h3>{tr('View settings')}</h3>
-          <span class="label">{tr('Fit')}</span>
-          <div class="segmented">
-            <button class:on={fit === 'width'} onclick={() => zoomTo('width')}>{tr('Width')}</button>
-            <button class:on={fit === 'page'} onclick={() => zoomTo('page')}>{tr('Whole page')}</button>
-          </div>
-          <span class="label">{tr('Theme')}</span>
-          <div class="themes">
-            {#each Object.entries(THEMES) as [id, t] (id)}
-              <button
-                class="theme"
-                class:on={s.theme === id}
-                style:background={t.bg}
-                style:color={t.fg}
-                aria-label={tr('{theme} theme', { theme: tr(t.label) })}
-                title={tr(t.label)}
-                onclick={() => readerSettings.update({ theme: id as ThemeId })}>Aa</button
-              >
-            {/each}
-          </div>
-          <p class="muted-text small">{tr('Night and console themes invert the page colours.')}</p>
+          <PdfSettings {fit} onfit={(mode) => zoomTo(mode)} />
         {/if}
       </aside>
     {/if}
@@ -1026,8 +1012,7 @@
     border-color: var(--r-border);
   }
 
-  form button,
-  .segmented button {
+  form button {
     background: var(--r-bg);
     color: var(--r-fg);
     border-color: var(--r-border);
@@ -1068,75 +1053,6 @@
   .muted-text {
     color: var(--r-muted);
     font-size: 13px;
-  }
-
-  .small {
-    font-size: 12px;
-  }
-
-  .label {
-    display: block;
-    margin: 12px 0 7px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--r-muted);
-  }
-
-  .segmented {
-    display: flex;
-    gap: 3px;
-    padding: 3px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--r-fg) 8%, transparent);
-  }
-
-  .segmented button {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-width: 0;
-    padding: 7px 6px;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: color-mix(in srgb, var(--r-fg) 72%, transparent);
-    font-size: 13px;
-  }
-
-  .segmented button:hover:not(:disabled, .on) {
-    background: var(--r-hover, transparent);
-    color: var(--r-fg);
-  }
-
-  .segmented button.on {
-    background: color-mix(in srgb, var(--r-link) 13%, var(--r-bg));
-    color: var(--r-link);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
-  }
-
-  .themes {
-    display: flex;
-    gap: 6px;
-  }
-
-  /* Each theme is a small page in its own colours. */
-  .theme {
-    flex: 1;
-    padding: 9px 0;
-    border-radius: 4px 8px 8px 4px;
-    border-color: var(--r-border);
-    box-shadow: inset 5px 0 6px -5px rgb(0 0 0 / 0.35);
-    font-family: var(--serif);
-    font-size: 16px;
-  }
-
-  .theme.on {
-    border-color: var(--r-link);
-    outline: 2px solid var(--r-link);
-    outline-offset: 1px;
   }
 
   .goto {

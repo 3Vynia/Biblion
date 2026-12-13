@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatNumber, tr } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
-  import { FONTS, FONT_SIZE, LINE_HEIGHT, THEMES, type FontId, type ThemeId } from './readerSettings'
+  import { FONTS, FONT_SIZE, GROUPS, LINE_HEIGHT, THEMES, type FontId, type ThemeId } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
 
   const s = $derived(readerSettings.value)
@@ -111,7 +111,7 @@
   >
 </div>
 
-<button class="reset" onclick={() => readerSettings.reset()}>{tr('Reset to defaults')}</button>
+<button class="reset" onclick={() => readerSettings.reset(GROUPS.text)}>{tr('Reset to defaults')}</button>
 
 <style>
   .group {

@@ -10,7 +10,7 @@
   import { ms, rise } from '../lib/motion'
   import type { Book } from '../lib/types'
   import { pageFromLocator, pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
-  import { THEMES, type ComicDirection, type ComicFit, type ComicMode, type ComicSpread, type ThemeId } from './readerSettings'
+  import { pagedSettings, THEMES } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
   import ComicSettings from './ComicSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
@@ -50,10 +50,11 @@
   let strip = $state<HTMLDivElement>()
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
-  const s = $derived(readerSettings.value)
+  const kind = $derived(isComic(book.format) ? ('comic' as const) : ('scan' as const))
+  const s = $derived(pagedSettings(readerSettings.value, kind))
   const theme = $derived(THEMES[s.theme])
-  const rtl = $derived(s.comicDirection === 'rtl' && isComic(book.format))
-  const double = $derived(s.comicMode === 'pages' && s.comicSpread === 'auto' && wantsDouble(stageWidth, stageHeight))
+  const rtl = $derived(s.direction === 'rtl')
+  const double = $derived(s.mode === 'pages' && s.spread === 'auto' && wantsDouble(stageWidth, stageHeight))
   const list = $derived(spreads(count, double))
   const spreadIndex = $derived(spreadOf(list, page))
   const visible = $derived(list[spreadIndex] ?? [])
@@ -98,7 +99,7 @@
     const target = Math.max(0, Math.min(count - 1, p))
     direction = target >= page ? 1 : -1
     page = target
-    if (s.comicMode === 'strip') scrollStripTo(target)
+    if (s.mode === 'strip') scrollStripTo(target)
   }
 
   const next = () => (list[spreadIndex + 1] ? goTo(list[spreadIndex + 1][0]) : undefined)
@@ -110,7 +111,7 @@
     if (handleGlobalKey(e)) return
     if (status !== 'ready') return
     if (typing(e)) return
-    const pages = s.comicMode === 'pages'
+    const pages = s.mode === 'pages'
     const letter = plain(e) ? e.key.toLowerCase() : ''
     if (letter === 'a' || letter === 'm') {
       e.preventDefault()
@@ -166,8 +167,8 @@
     }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const rel = (e.clientX - rect.left) / rect.width
-    if (s.comicMode === 'pages' && rel < TAP_ZONE) goLeft()
-    else if (s.comicMode === 'pages' && rel > 1 - TAP_ZONE) goRight()
+    if (s.mode === 'pages' && rel < TAP_ZONE) goLeft()
+    else if (s.mode === 'pages' && rel > 1 - TAP_ZONE) goRight()
     else barsVisible = !barsVisible
   }
 
@@ -228,7 +229,7 @@
 
   // Keep the place when switching to the strip.
   $effect(() => {
-    if (s.comicMode === 'strip' && status === 'ready') queueMicrotask(() => scrollStripTo(untrack(() => page)))
+    if (s.mode === 'strip' && status === 'ready') queueMicrotask(() => scrollStripTo(untrack(() => page)))
   })
 
   function commitSlider() {
@@ -283,7 +284,6 @@
     flush()
   })
 
-  const set = readerSettings.update.bind(readerSettings)
 </script>
 
 {#snippet missing(p: number)}
@@ -299,6 +299,7 @@
   aria-modal="true"
   aria-label={tr('Reading {title}', { title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
+  style:--page-filter={s.brightness === 100 ? null : `brightness(${s.brightness}%)`}
   style:--r-bg={theme.dark ? theme.bg : '#1b1b1d'}
   style:--r-fg={theme.fg}
   style:--r-link={theme.link}
@@ -341,9 +342,9 @@
         <p>{error}</p>
         <button onclick={onclose}>{tr('Back to the library')}</button>
       </div>
-    {:else if s.comicMode === 'pages'}
+    {:else if s.mode === 'pages'}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="pages fit-{s.comicFit}" role="presentation" onclick={onStageClick}>
+      <div class="pages fit-{s.fit}" role="presentation" onclick={onStageClick}>
         {#key spreadIndex}
           <div
             class="spread"
@@ -363,7 +364,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="strip" bind:this={strip} use:trackPages={count} role="presentation" onclick={onStageClick}>
+      <div class="strip width-{s.stripWidth}" class:gaps={s.gap === 'small'} bind:this={strip} use:trackPages={count} role="presentation" onclick={onStageClick}>
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
           <div class="strip-page" data-page={p} style:aspect-ratio={broken.has(p) ? null : (shapes[p] ?? usualShape)}>
             {#if !near.has(p)}
@@ -386,21 +387,7 @@
 
     {#if showSettings}
       <aside class="settings" aria-label={tr('Comic settings')} in:rise={{ y: -6, duration: 180 }}>
-        <ComicSettings />
-        <span class="label">{tr('Theme')}</span>
-        <div class="themes">
-          {#each Object.entries(THEMES) as [id, t] (id)}
-            <button
-              class="theme"
-              class:on={s.theme === id}
-              style:background={t.bg}
-              style:color={t.fg}
-              title={tr(t.label)}
-              aria-label={tr('{theme} theme', { theme: tr(t.label) })}
-              onclick={() => set({ theme: id as ThemeId })}>Aa</button
-            >
-          {/each}
-        </div>
+        <ComicSettings {kind} />
       </aside>
     {/if}
   </div>
@@ -591,9 +578,27 @@
     align-items: center;
   }
 
+  .width-narrow {
+    --strip-width: 620px;
+  }
+
+  .width-full {
+    --strip-width: 100%;
+  }
+
+  .gaps {
+    gap: 14px;
+    padding: 14px 0;
+  }
+
+  .pages img,
+  .strip img {
+    filter: var(--page-filter, none);
+  }
+
   .strip-page {
     flex-shrink: 0;
-    width: min(100%, 900px);
+    width: min(100%, var(--strip-width, 900px));
   }
 
   .strip-page img {
@@ -638,7 +643,9 @@
     top: 10px;
     right: 12px;
     z-index: 3;
-    width: 270px;
+    width: 290px;
+    max-height: calc(100% - 20px);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -659,35 +666,6 @@
     color: var(--r-link);
   }
 
-  .label {
-    margin-top: 8px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--r-muted);
-  }
-
-  .themes {
-    display: flex;
-    gap: 6px;
-  }
-
-  /* Each theme is a small page in its own colours. */
-  .theme {
-    flex: 1;
-    padding: 9px 0;
-    border-radius: 4px 8px 8px 4px;
-    border-color: var(--r-border);
-    box-shadow: inset 5px 0 6px -5px rgb(0 0 0 / 0.35);
-    font-family: var(--serif);
-    font-size: 16px;
-  }
-
-  .theme.on {
-    border-color: var(--r-link);
-    outline: 2px solid var(--r-link);
-    outline-offset: 1px;
-  }
-
   .meta {
     min-width: 80px;
     font-size: 12px;
@@ -699,7 +677,7 @@
     text-align: right;
   }
 
-  input[type='range'] {
+  footer input[type='range'] {
     flex: 1;
   }
 </style>

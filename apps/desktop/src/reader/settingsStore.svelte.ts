@@ -36,8 +36,9 @@ class SettingsStore {
     }, SAVE_DELAY_MS)
   }
 
-  reset() {
-    this.update({ ...DEFAULT_SETTINGS })
+  /** Puts back the settings of one kind of book. */
+  reset(keys: readonly (keyof ReaderSettings)[]) {
+    this.update(Object.fromEntries(keys.map((k) => [k, DEFAULT_SETTINGS[k]])))
   }
 }
 

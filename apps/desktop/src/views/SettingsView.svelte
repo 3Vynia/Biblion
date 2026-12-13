@@ -26,6 +26,7 @@
   import SettingRow from '../components/SettingRow.svelte'
   import SettingsPanel from '../reader/SettingsPanel.svelte'
   import ComicSettings from '../reader/ComicSettings.svelte'
+  import PdfSettings from '../reader/PdfSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import ShortcutList from '../components/ShortcutList.svelte'
   import { FONTS, THEMES } from '../reader/readerSettings'
@@ -67,7 +68,7 @@
     {
       title: msg('While you read'),
       sections: [
-        { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction audiobooks speed yearly goal') },
+        { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction pdf djvu scans brightness audiobooks speed yearly goal') },
         { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup download languages') },
         { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
       ],
@@ -658,6 +659,32 @@
         style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
       >
         <ComicSettings />
+      </div>
+
+      <h3>{tr('PDF files')}</h3>
+      <div
+        class="card reader-settings"
+        style:--r-bg="var(--surface)"
+        style:--r-fg="var(--text)"
+        style:--r-link="var(--accent)"
+        style:--r-border="var(--border)"
+        style:--r-muted="var(--muted)"
+        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
+      >
+        <PdfSettings />
+      </div>
+
+      <h3>{tr('Scanned books (DjVu)')}</h3>
+      <div
+        class="card reader-settings"
+        style:--r-bg="var(--surface)"
+        style:--r-fg="var(--text)"
+        style:--r-link="var(--accent)"
+        style:--r-border="var(--border)"
+        style:--r-muted="var(--muted)"
+        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
+      >
+        <ComicSettings kind="scan" />
       </div>
 
       <h3>{tr('Audiobooks')}</h3>
