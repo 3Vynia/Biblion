@@ -377,7 +377,6 @@
 
 <div class="settings">
   <nav class="index" aria-label={tr('Settings sections')} in:rise={{ y: 6 }}>
-    <span class="subtitle">{tr('Preferences')}</span>
     <h1>{tr('Settings')}</h1>
     <label class="find">
       <Icon name="search" size={15} />
@@ -407,9 +406,14 @@
 
   <div class="scroller" bind:this={scroller}>
     {#snippet head(id: string, title: string)}
-      <header>
-        <h2>{tr(title)}</h2>
-        <p class="summary">{summary[id]}</p>
+      {@const icon = SECTIONS.find((s) => s.id === id)!.icon}
+      <header style:--cloth={ACCENTS[ui.value.accent].light}>
+        <span class="stamp" aria-hidden="true"><Icon name={icon} size={24} /></span>
+        <div class="titles">
+          <h2>{title}</h2>
+          <p class="summary">{summary[id]}</p>
+        </div>
+        <span class="emboss" aria-hidden="true"><Icon name={icon} size={150} strokeWidth={1} /></span>
       </header>
     {/snippet}
 
@@ -510,7 +514,7 @@
         <p class="hint">{tr('Biblion looks for books in these folders and all their subfolders. The formats it reads are listed under Formats.')}</p>
         {#each roots as root (root)}
           <div class="folder" in:rise={{ y: 4, duration: 200 }}>
-            <Icon name="folder" size={17} />
+            <span class="chip"><Icon name="folder" size={16} /></span>
             <span class="path" title={root}>{root}</span>
             <button class="ghost" disabled={scan.running} onclick={() => removeFolder(root)}>{tr('Remove')}</button>
           </div>
@@ -530,7 +534,7 @@
         </p>
         {#each audioRoots as root (root)}
           <div class="folder" in:rise={{ y: 4, duration: 200 }}>
-            <Icon name="headphones" size={17} />
+            <span class="chip"><Icon name="headphones" size={16} /></span>
             <span class="path" title={root}>{root}</span>
             <button class="ghost" disabled={scan.running} onclick={() => removeAudioFolder(root)}>{tr('Remove')}</button>
           </div>
@@ -601,7 +605,7 @@
           <SettingsPanel />
         </div>
         <div
-          class="preview"
+          class="preview margin-{r.margin}"
           style:background={readerTheme.bg}
           style:color={readerTheme.fg}
           style:font-family={FONTS[r.font].stack ?? 'var(--serif)'}
@@ -617,6 +621,7 @@
             {tr('It was a quiet evening, and the library smelled of paper and rain. Somewhere between the shelves a page turned, as if the books themselves were reading one another in the dark.')}
           </p>
           <p>{tr('She chose a volume at random, opened it near the middle, and began to read.')}</p>
+          <span class="folio" style:color={readerTheme.muted}>7</span>
         </div>
       </div>
 
@@ -647,18 +652,25 @@
       <h3>{tr('Reading goal')}</h3>
       <div class="card">
         <SettingRow label={tr('Books to finish each year')} description={tr('Your progress is shown in Stats. Leave it at 0 for no goal.')}>
-          <input
-            class="goal"
-            type="number"
-            min="0"
-            max="1000"
-            aria-label={tr('Books to finish each year')}
-            value={ui.value.readingGoal}
-            onchange={(e) => {
-              ui.update({ readingGoal: Number(e.currentTarget.value) || 0 })
-              e.currentTarget.value = String(ui.value.readingGoal)
-            }}
-          />
+          <div class="goal">
+            <button aria-label={tr('One book less')} disabled={ui.value.readingGoal <= 0} onclick={() => ui.update({ readingGoal: ui.value.readingGoal - 1 })}>
+              <Icon name="minus" size={14} />
+            </button>
+            <input
+              type="number"
+              min="0"
+              max="1000"
+              aria-label={tr('Books to finish each year')}
+              value={ui.value.readingGoal}
+              onchange={(e) => {
+                ui.update({ readingGoal: Number(e.currentTarget.value) || 0 })
+                e.currentTarget.value = String(ui.value.readingGoal)
+              }}
+            />
+            <button aria-label={tr('One book more')} disabled={ui.value.readingGoal >= 1000} onclick={() => ui.update({ readingGoal: ui.value.readingGoal + 1 })}>
+              <Icon name="plus" size={14} />
+            </button>
+          </div>
         </SettingRow>
       </div>
     </section>
@@ -673,7 +685,7 @@
       <div class="card">
         {#each dictionaries as d (d.id)}
           <div class="folder" in:rise={{ y: 4, duration: 200 }}>
-            <Icon name="define" size={17} />
+            <span class="chip"><Icon name="define" size={16} /></span>
             <span class="dict-name">{d.name}</span>
             <span class="muted dict-count">{trn(d.word_count, '{n} word', '{n} words')}</span>
             <button class="ghost" onclick={() => removeDictionary(d)}>{tr('Remove')}</button>
@@ -858,13 +870,7 @@
     overflow-y: auto;
   }
 
-  .subtitle {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
-  }
+
 
   h1 {
     margin: 0 0 14px;
@@ -939,10 +945,31 @@
     text-align: left;
   }
 
+  /* A ribbon marks the open panel, as in a book. */
   .index button.current {
+    position: relative;
     color: var(--accent);
     background: var(--accent-soft);
     font-weight: 600;
+  }
+
+  .index button.current::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: 5px;
+    width: 8px;
+    height: 24px;
+    background: var(--accent);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    transform-origin: top;
+    animation: ribbon 320ms var(--ease);
+  }
+
+  @keyframes ribbon {
+    from {
+      transform: scaleY(0);
+    }
   }
 
   .scroller {
@@ -975,38 +1002,90 @@
     }
   }
 
+  /* Each panel opens like a cloth-bound cover: woven texture, a gilt fillet
+     and its sign stamped on it, in the colour the user chose. */
   header {
-    margin-bottom: 10px;
+    --gilt: #f0d9a4;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 112px;
+    margin-bottom: 20px;
+    padding: 24px 30px 24px 40px;
+    overflow: hidden;
+    border-radius: 5px 14px 14px 5px;
+    color: #fdf6e6;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.1) 12px, rgb(0 0 0 / 0.22) 16px, transparent 26px),
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px),
+      color-mix(in srgb, var(--cloth) 62%, #22140c);
+    box-shadow: var(--shadow);
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    inset: 9px 9px 9px 25px;
+    border: 1px solid color-mix(in srgb, var(--gilt) 50%, transparent);
+    border-radius: 3px 8px 8px 3px;
+    pointer-events: none;
+  }
+
+  .stamp {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent);
+    border-radius: 50%;
+    color: var(--gilt);
+  }
+
+  .titles {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+  }
+
+  .emboss {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    translate: 0 -50%;
+    line-height: 0;
+    color: rgb(0 0 0 / 0.2);
   }
 
   h2 {
-    margin: 4px 0 2px;
+    margin: 0 0 3px;
     font-family: var(--serif);
-    font-size: 24px;
+    font-size: 28px;
     font-weight: 600;
+    line-height: 1.15;
   }
 
   .summary {
     margin: 0;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--accent);
+    font-size: 13px;
+    color: color-mix(in srgb, var(--gilt) 82%, white);
   }
 
   h3 {
-    margin: 22px 0 8px;
-    font-size: 12px;
+    margin: 28px 0 10px;
+    font-family: var(--serif);
+    font-size: 17px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
   }
 
   .hint {
+    max-width: 88ch;
     margin: 4px 0 10px;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
-    line-height: 1.5;
+    line-height: 1.55;
   }
 
   .card {
@@ -1015,6 +1094,10 @@
     border-radius: 14px;
     border: 1px solid var(--border);
     background: var(--surface);
+  }
+
+  .card :is(button:not(.swatch, .theme-card), select, input) {
+    border-radius: 9px;
   }
 
   .card > .hint:first-child {
@@ -1137,6 +1220,7 @@
   .swatch {
     display: grid;
     place-items: center;
+    justify-content: center;
     width: 28px;
     height: 28px;
     padding: 0;
@@ -1201,6 +1285,17 @@
     color: var(--muted);
   }
 
+  .chip {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
   .path {
     flex: 1;
     min-width: 0;
@@ -1259,8 +1354,36 @@
   }
 
   .goal {
-    width: 84px;
-    text-align: right;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--surface-2);
+  }
+
+  .goal button {
+    justify-content: center;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+  }
+
+  .goal input {
+    width: 56px;
+    padding: 4px;
+    border: none;
+    background: none;
+    font-weight: 600;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .goal input::-webkit-inner-spin-button {
+    display: none;
   }
 
   .spacer {
@@ -1288,28 +1411,58 @@
   }
 
   .reader-settings {
-    padding: 16px;
+    padding: 20px;
   }
 
+  /* The right-hand page of an open book, with the reader's own settings. */
   .preview {
     position: sticky;
     top: 0;
+    min-height: 420px;
     margin-top: 12px;
-    padding: 28px 32px;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
+    padding: 34px var(--side) 56px;
+    border-radius: 3px 8px 8px 3px;
+    background-clip: padding-box;
+    box-shadow:
+      inset 22px 0 26px -22px rgb(0 0 0 / 0.4),
+      3px 3px 0 -1px var(--surface),
+      4px 4px 0 -1px var(--border),
+      7px 7px 0 -2px var(--surface),
+      8px 8px 0 -2px var(--border),
+      var(--shadow-lift);
     transition:
       background 300ms ease,
       color 300ms ease,
+      padding 300ms var(--ease),
       font-size 200ms ease;
   }
 
+  .preview.margin-narrow {
+    --side: 22px;
+  }
+
+  .preview.margin-normal {
+    --side: 36px;
+  }
+
+  .preview.margin-wide {
+    --side: 56px;
+  }
+
+  .folio {
+    position: absolute;
+    inset: auto 0 22px;
+    font-family: var(--serif);
+    font-size: 13px;
+    text-align: center;
+  }
+
   .preview-label {
+    display: block;
     font-family: var(--font);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
   }
 
   .preview h4 {

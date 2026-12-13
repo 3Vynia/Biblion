@@ -943,30 +943,45 @@
 
   .label {
     display: block;
-    margin: 10px 0 6px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    margin: 12px 0 7px;
+    font-size: 12.5px;
+    font-weight: 500;
     color: var(--r-muted);
   }
 
   .segmented {
     display: flex;
-    gap: 4px;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--r-fg) 8%, transparent);
   }
 
   .segmented button {
     flex: 1;
-    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 7px 6px;
+    border: none;
     border-radius: 8px;
+    background: transparent;
+    color: color-mix(in srgb, var(--r-fg) 72%, transparent);
+    font-size: 13px;
   }
 
-  .segmented .on,
-  .theme.on {
-    border-color: var(--r-link);
-    box-shadow: inset 0 0 0 1px var(--r-link);
+  .segmented button:hover:not(:disabled, .on) {
+    background: var(--r-hover, transparent);
+    color: var(--r-fg);
+  }
+
+  .segmented button.on {
+    background: color-mix(in srgb, var(--r-link) 13%, var(--r-bg));
+    color: var(--r-link);
     font-weight: 600;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   }
 
   .themes {
@@ -974,12 +989,21 @@
     gap: 6px;
   }
 
+  /* Each theme is a small page in its own colours. */
   .theme {
     flex: 1;
-    padding: 6px 0;
-    border-radius: 8px;
+    padding: 9px 0;
+    border-radius: 4px 8px 8px 4px;
     border-color: var(--r-border);
+    box-shadow: inset 5px 0 6px -5px rgb(0 0 0 / 0.35);
     font-family: var(--serif);
+    font-size: 16px;
+  }
+
+  .theme.on {
+    border-color: var(--r-link);
+    outline: 2px solid var(--r-link);
+    outline-offset: 1px;
   }
 
   .goto {

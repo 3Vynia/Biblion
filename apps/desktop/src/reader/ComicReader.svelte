@@ -563,6 +563,8 @@
   }
 
   .settings {
+    /* The stage is always dark; this panel follows the theme. */
+    --r-bg: var(--r-chrome);
     position: absolute;
     top: 10px;
     right: 12px;
@@ -589,18 +591,10 @@
   }
 
   .label {
-    margin-top: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    margin-top: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
     color: var(--r-muted);
-  }
-
-  .theme.on {
-    border-color: var(--r-link);
-    box-shadow: inset 0 0 0 1px var(--r-link);
-    font-weight: 600;
   }
 
   .themes {
@@ -608,12 +602,21 @@
     gap: 6px;
   }
 
+  /* Each theme is a small page in its own colours. */
   .theme {
     flex: 1;
-    padding: 6px 0;
-    border-radius: 8px;
+    padding: 9px 0;
+    border-radius: 4px 8px 8px 4px;
     border-color: var(--r-border);
+    box-shadow: inset 5px 0 6px -5px rgb(0 0 0 / 0.35);
     font-family: var(--serif);
+    font-size: 16px;
+  }
+
+  .theme.on {
+    border-color: var(--r-link);
+    outline: 2px solid var(--r-link);
+    outline-offset: 1px;
   }
 
   .meta {

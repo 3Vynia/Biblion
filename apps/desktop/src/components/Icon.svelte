@@ -56,6 +56,16 @@
     save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
     define: 'M3 5c2.3-1 4.7-1 7 0v14c-2.3-1-4.7-1-7 0zM10 5c2.3-1 4.7-1 7 0v5M17 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.2 17.2 22 20',
     globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z',
+    // How pages are laid out, drawn as what they look like.
+    onePage: 'M7 3h10v18H7zM10 8h4M10 12h4',
+    twoPages: 'M3 5h8.5v14H3zM12.5 5H21v14h-8.5z',
+    strip: 'M7 1v5h10V1M7 9h10v6H7zM7 23v-5h10v5',
+    scroll: 'M5 3v18M19 3v18M12 5v14M9 8l3-3 3 3M9 16l3 3 3-3',
+    fitScreen: 'M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M9 9h6v6H9z',
+    fitWidth: 'M3 4v16M21 4v16M6.5 12h11M9 9l-3 3 3 3M15 9l3 3-3 3',
+    fitHeight: 'M4 3h16M4 21h16M12 6.5v11M9 9l3-3 3 3M9 15l3 3 3-3',
+    arrowRight: 'M4 12h16M14 6l6 6-6 6',
+    arrowLeft: 'M20 12H4M10 6l-6 6 6 6',
   } as const
 
   export type IconName = keyof typeof PATHS
