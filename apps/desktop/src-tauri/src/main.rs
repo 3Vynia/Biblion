@@ -45,7 +45,23 @@ fn file_scheme<R: Runtime>(
     }
 }
 
+/// WebKitGTK keeps hundreds of megabytes of graphics memory when it paints on
+/// the graphics card, and gives none back: with an integrated one, a long
+/// comic took the memory of the whole computer. Painting on the processor
+/// looks the same, and the card still puts the window together.
+#[cfg(target_os = "linux")]
+fn paint_on_the_processor() {
+    const KEY: &str = "WEBKIT_SKIA_ENABLE_CPU_RENDERING";
+    if std::env::var_os(KEY).is_none() {
+        // SAFETY: the first thing `main` does, before there is any other thread.
+        unsafe { std::env::set_var(KEY, "1") };
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    paint_on_the_processor();
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,lopdf=error".into()),

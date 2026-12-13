@@ -1,6 +1,6 @@
 <script lang="ts">
-  // PDF reader on pdf.js: a continuous column of pages where only the pages
-  // near the screen are rendered. The file is read in ranges, the position is
+  // PDF reader on pdf.js: a continuous column of pages where only what is
+  // near the screen is drawn. The file is read in ranges, the position is
   // saved as "page:N", and pages carry a text layer for selection, copy and
   // the dictionary.
   import { msg, tr, trn } from '../lib/i18n.svelte'
@@ -14,6 +14,7 @@
   import { ui } from '../lib/uiSettings.svelte'
   import { pageFromLocator, pageLocator } from './comicLayout'
   import DictionaryCard from './DictionaryCard.svelte'
+  import { pageAt as findPage, piecesBetween, SLICE, type Piece } from './pdfLayout'
   import { openPdf, pdfjs, renderCover, type PDFDocumentProxy } from './pdf'
   import { THEMES, type ThemeId } from './readerSettings'
   import SelectionMenu from './SelectionMenu.svelte'
@@ -36,8 +37,10 @@
   const PADDING = 24
   const SAVE_DELAY_MS = 800
   const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
-  /** How many screens above and below the viewport stay rendered. */
-  const OVERSCAN = 1
+  /** How many screens above and below the viewport stay drawn. */
+  const OVERSCAN = 0.75
+  /** Documents longer than this are measured as they are read. */
+  const MEASURE_PAGES = 1000
 
   type FitMode = 'width' | 'page' | 'custom'
   type Panel = 'outline' | 'search' | 'view' | 'ambience' | null
@@ -92,23 +95,15 @@
     let y = PADDING
     for (const p of sizes) {
       out.push(y)
-      y += p.h * scale + GAP
+      // Whole pixels, so that the slices of a page join without a seam.
+      y = Math.round(y + p.h * scale + GAP)
     }
     out.push(y - GAP + PADDING)
     return out
   })
   const totalHeight = $derived(tops.at(-1) ?? 0)
 
-  function pageAt(y: number): number {
-    let lo = 0
-    let hi = count - 1
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1
-      if (tops[mid] <= y) lo = mid
-      else hi = mid - 1
-    }
-    return Math.max(0, lo)
-  }
+  const pageAt = (y: number) => findPage(tops, count, y)
 
   // Current page: the one crossing a line a third down the viewport.
   $effect(() => {
@@ -118,7 +113,7 @@
   // The reading position as page + fraction of it, so it survives any change
   // of scale (zoom, a panel opening, the window resizing).
   let anchor = { page: 0, within: 0 }
-  let lastScale = 0
+  let lastTops: number[] | null = null
 
   function saveAnchor() {
     if (!scroller || count === 0) return
@@ -127,91 +122,218 @@
   }
 
   $effect(() => {
-    const now = scale
-    void tops
+    const now = tops
     if (status !== 'ready' || !scroller) return
-    if (lastScale && Math.abs(now - lastScale) > 0.0001) {
+    if (lastTops && now !== lastTops) {
       const { page, within } = anchor
-      scroller.scrollTop = tops[page] + within * sizes[page].h * now
+      scroller.scrollTop = now[page] + within * sizes[page].h * scale
     }
-    lastScale = now
+    lastTops = now
   })
 
   // ── Rendering ────────────────────────────────────────────────────────────
-  interface Rendered {
-    scale: number
-    cancel: () => void
-  }
-  const rendered = new Map<number, Rendered>()
   const textCache = new Map<number, string>()
   let highlightQuery = $state('')
+
+  interface Drawn {
+    page: number
+    scale: number
+    canvas: HTMLCanvasElement
+  }
+  const keyOf = (p: Piece) => `${p.page}:${p.slice}`
+  const drawn = new Map<string, Drawn>()
+  /** Canvases of another zoom, shown until the new ones are ready. */
+  const stale = new Map<number, HTMLCanvasElement[]>()
+  const layers = new Map<number, { layer: HTMLElement; cancel: () => void }>()
+  let wanted: Piece[] = []
+  let drawing: { key: string; scale: number; cancel: () => void } | null = null
+  let closed = false
 
   function slot(p: number) {
     return scroller?.querySelector<HTMLElement>(`[data-page="${p}"]`) ?? null
   }
 
-  function release(p: number) {
-    rendered.get(p)?.cancel()
-    rendered.delete(p)
-    const el = slot(p)
-    el?.querySelector('canvas')?.remove()
-    el?.querySelector('.textLayer')?.remove()
+  /** Without a size, a canvas gives its memory back at once. */
+  function discard(canvas: HTMLCanvasElement) {
+    canvas.remove()
+    canvas.width = canvas.height = 0
   }
 
-  async function render(p: number, at: number) {
-    if (!doc) return
-    const el = slot(p)
-    if (!el) return
+  function discardStale(p: number) {
+    stale.get(p)?.forEach(discard)
+    stale.delete(p)
+  }
+
+  /** Frees a page that is no longer near the screen, with its decoded pictures. */
+  function release(p: number) {
+    for (const [key, d] of drawn) {
+      if (d.page !== p) continue
+      discard(d.canvas)
+      drawn.delete(key)
+    }
+    discardStale(p)
+    layers.get(p)?.cancel()
+    layers.get(p)?.layer.remove()
+    layers.delete(p)
+    doc?.getPage(p + 1).then((page) => {
+      if (!wanted.some((w) => w.page === p)) page.cleanup()
+    }, () => {})
+  }
+
+  async function draw(piece: Piece, at: number) {
+    const key = keyOf(piece)
+    const el = slot(piece.page)
+    if (!doc || !el) {
+      wanted = wanted.filter((w) => keyOf(w) !== key)
+      return
+    }
     let cancelled = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let task: any = null
-    rendered.set(p, { scale: at, cancel: () => ((cancelled = true), task?.cancel()) })
+    drawing = { key, scale: at, cancel: () => ((cancelled = true), task?.cancel()) }
+    const canvas = document.createElement('canvas')
     try {
-      const page = await doc.getPage(p + 1)
+      const page = await doc.getPage(piece.page + 1)
       if (cancelled) return
       const base = page.getViewport({ scale: 1 })
-      if (Math.abs(base.width - sizes[p].w) > 0.5 || Math.abs(base.height - sizes[p].h) > 0.5) {
-        sizes[p] = { w: base.width, h: base.height }
+      const size = sizes[piece.page]
+      if (Math.abs(base.width - size.w) > 0.5 || Math.abs(base.height - size.h) > 0.5) {
+        // The layout changes, and with it what has to be drawn.
+        sizes[piece.page] = { w: base.width, h: base.height }
+        return
       }
       const viewport = page.getViewport({ scale: at })
       const dpr = window.devicePixelRatio || 1
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width * dpr)
-      canvas.height = Math.floor(viewport.height * dpr)
-      task = page.render({ canvas, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined })
+      const top = Math.round(piece.slice * SLICE * dpr)
+      const bottom = Math.min(Math.round((piece.slice + 1) * SLICE * dpr), Math.ceil(viewport.height * dpr))
+      if (bottom <= top) {
+        drawn.set(key, { page: piece.page, scale: at, canvas })
+        return
+      }
+      canvas.width = Math.ceil(viewport.width * dpr)
+      canvas.height = bottom - top
+      canvas.style.top = `${top / dpr}px`
+      canvas.style.width = `${canvas.width / dpr}px`
+      canvas.style.height = `${canvas.height / dpr}px`
+      task = page.render({ canvas, viewport, transform: [dpr, 0, 0, dpr, 0, -top] })
       await task.promise
       if (cancelled) return
-      el.querySelector('canvas')?.remove()
-      el.querySelector('.textLayer')?.remove()
-      el.prepend(canvas)
-      const layer = document.createElement('div')
-      layer.className = 'textLayer'
-      layer.style.setProperty('--scale-factor', String(at))
-      layer.style.setProperty('--total-scale-factor', String(at))
-      el.append(layer)
-      await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport }).render()
-      markHits(layer)
+      const before = drawn.get(key)
+      if (before) discard(before.canvas)
+      drawn.set(key, { page: piece.page, scale: at, canvas })
+      el.append(canvas)
+      drawText(piece.page, at)
     } catch (e) {
       if (!cancelled && (e as { name?: string })?.name !== 'RenderingCancelledException') {
-        console.warn(`page ${p + 1} could not be rendered`, e)
+        console.warn(`page ${piece.page + 1} could not be rendered`, e)
+        // An empty slice: trying for ever would help nobody.
+        drawn.set(key, { page: piece.page, scale: at, canvas })
       }
+    } finally {
+      if (drawn.get(key)?.canvas !== canvas) discard(canvas)
+      drawing = null
     }
   }
 
-  // Render what is near the screen; free what is far away.
-  $effect(() => {
-    if (status !== 'ready') return
-    const at = scale
-    const from = pageAt(scrollTop - viewHeight * OVERSCAN)
-    const to = pageAt(scrollTop + viewHeight * (1 + OVERSCAN))
-    untrack(() => {
-      for (const p of [...rendered.keys()]) if (p < from - 1 || p > to + 1) release(p)
-      for (let p = from; p <= to; p++) {
-        const r = rendered.get(p)
-        if (!r || Math.abs(r.scale - at) > 0.001) render(p, at)
+  async function drawText(p: number, at: number) {
+    if (!doc || layers.has(p)) return
+    const layer = document.createElement('div')
+    layer.className = 'textLayer'
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let text: any = null
+    let cancelled = false
+    layers.set(p, { layer, cancel: () => ((cancelled = true), text?.cancel()) })
+    scaleText(layer, at)
+    try {
+      const page = await doc.getPage(p + 1)
+      if (cancelled) return
+      text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: page.getViewport({ scale: at }) })
+      await text.render()
+      if (cancelled) return
+      slot(p)?.append(layer)
+      markHits(layer)
+    } catch (e) {
+      if (!cancelled) console.warn(`the text of page ${p + 1} could not be read`, e)
+    }
+  }
+
+  function scaleText(layer: HTMLElement, at: number) {
+    layer.style.setProperty('--scale-factor', String(at))
+    layer.style.setProperty('--total-scale-factor', String(at))
+  }
+
+  // One slice at a time, the nearest first: while scrolling fast, what went by
+  // is never drawn.
+  async function drawWanted() {
+    while (!drawing && !closed) {
+      const at = scale
+      const next = wanted.find((w) => {
+        const d = drawn.get(keyOf(w))
+        return !d || Math.abs(d.scale - at) > 0.001
+      })
+      if (!next) {
+        for (const p of [...stale.keys()]) discardStale(p)
+        return
       }
+      await draw(next, at)
+      // Let the window answer between one slice and the next.
+      await new Promise((done) => setTimeout(done))
+    }
+  }
+
+  /** Keeps what another zoom drew, stretched, until it is drawn again. */
+  function keepStretched(at: number) {
+    for (const [key, d] of drawn) {
+      if (Math.abs(d.scale - at) <= 0.001) continue
+      const ratio = at / d.scale
+      const { style } = d.canvas
+      for (const side of ['top', 'width', 'height'] as const) style[side] = `${parseFloat(style[side]) * ratio}px`
+      d.canvas.classList.add('stale')
+      stale.set(d.page, [...(stale.get(d.page) ?? []), d.canvas])
+      drawn.delete(key)
+    }
+    for (const { layer } of layers.values()) scaleText(layer, at)
+  }
+
+  // Draw what is near the screen; free what is far away.
+  $effect(() => {
+    if (status !== 'ready' || !viewHeight) return
+    const at = scale
+    const heights = sizes.map((z) => z.h * at)
+    const near = piecesBetween(tops, heights, scrollTop - viewHeight * OVERSCAN, scrollTop + viewHeight * (1 + OVERSCAN), scrollTop + viewHeight / 2)
+    untrack(() => {
+      wanted = near
+      keepStretched(at)
+      const keys = new Set(near.map(keyOf))
+      const pages = new Set(near.map((w) => w.page))
+      if (drawing && (!keys.has(drawing.key) || Math.abs(drawing.scale - at) > 0.001)) drawing.cancel()
+      for (const p of new Set([...[...drawn.values()].map((d) => d.page), ...layers.keys(), ...stale.keys()])) if (!pages.has(p)) release(p)
+      for (const [key, d] of drawn) {
+        if (keys.has(key)) continue
+        discard(d.canvas)
+        drawn.delete(key)
+      }
+      drawWanted()
     })
   })
+
+  /** Learns the size of every page, so that nothing moves while reading. */
+  async function measure() {
+    if (!doc || count > MEASURE_PAGES) return
+    const found = new Map<number, { w: number; h: number }>()
+    const apply = () => {
+      if (!found.size || closed) return
+      sizes = sizes.map((z, i) => found.get(i) ?? z)
+      found.clear()
+    }
+    for (let p = 0; p < count && !closed; p++) {
+      const { width: w, height: h } = (await doc.getPage(p + 1)).getViewport({ scale: 1 })
+      const z = sizes[p]
+      if (Math.abs(w - z.w) > 0.5 || Math.abs(h - z.h) > 0.5) found.set(p, { w, h })
+      if (p % 50 === 49) apply()
+    }
+    apply()
+  }
 
   // ── Navigation and zoom ──────────────────────────────────────────────────
   function goToPage(p: number) {
@@ -336,7 +458,7 @@
       searchProgress = (p + 1) / count
     }
     if (run === searchRun) searching = false
-    for (const [p] of rendered) slot(p)?.querySelectorAll('.textLayer').forEach((l) => markHits(l as HTMLElement))
+    for (const { layer } of layers.values()) markHits(layer)
   }
 
   function markHits(layer: HTMLElement) {
@@ -429,6 +551,7 @@
       status = 'ready'
       const saved = pageFromLocator(startAt) ?? pageFromLocator(book.progress?.locator) ?? 0
       queueMicrotask(() => goToPage(Math.min(saved, count - 1)))
+      measure().catch((e) => !closed && console.warn('could not measure the pages', e))
       // PDFs get their cover from page 1 the first time they are opened.
       if (!book.has_cover) {
         renderCover(doc)
@@ -446,7 +569,10 @@
     window.removeEventListener('keydown', onKey)
     flush()
     searchRun++
-    for (const p of [...rendered.keys()]) release(p)
+    closed = true
+    wanted = []
+    drawing?.cancel()
+    for (const p of new Set([...[...drawn.values()].map((d) => d.page), ...layers.keys(), ...stale.keys()])) release(p)
     doc?.loadingTask.destroy()
   })
 </script>
@@ -762,6 +888,8 @@
     position: relative;
     flex: 1;
     overflow: auto;
+    /* The reader keeps the place itself. */
+    overflow-anchor: none;
   }
 
   .column {
@@ -776,13 +904,18 @@
     background: #fff;
     box-shadow: 0 2px 14px rgb(0 0 0 / 0.25);
     overflow: hidden;
+    isolation: isolate;
   }
 
   .page :global(canvas) {
+    position: absolute;
+    left: 0;
     display: block;
-    width: 100%;
-    height: 100%;
     filter: var(--page-filter);
+  }
+
+  .page :global(canvas.stale) {
+    z-index: -1;
   }
 
   .page :global(.textLayer) {

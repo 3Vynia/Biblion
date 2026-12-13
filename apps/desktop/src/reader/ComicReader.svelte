@@ -2,7 +2,7 @@
   // Comic reader (CBZ, CBR, CB7, CBT), and of scanned books (DjVu). Pages load as images from the `comic://` scheme; the
   // position is saved as "page:N".
   import { msg, tr } from '../lib/i18n.svelte'
-  import { onDestroy, onMount, untrack } from 'svelte'
+  import { onDestroy, onMount, tick, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
   import Icon from '../components/Icon.svelte'
   import { api, comicPageUrl, errorMessage } from '../lib/api'
@@ -186,9 +186,44 @@
       },
       { root: node, rootMargin: '0px 0px -70% 0px' },
     )
-    const observe = () => node.querySelectorAll('[data-page]').forEach((el) => observer.observe(el))
+    // Only the pages near the screen are kept: a comic whole in memory takes
+    // gigabytes. The others leave a gap of their size.
+    const closer = new IntersectionObserver(
+      (entries) => {
+        const next = new Set(near)
+        for (const e of entries) {
+          const p = Number((e.target as HTMLElement).dataset.page)
+          if (e.isIntersecting) next.add(p)
+          else next.delete(p)
+        }
+        near = next
+      },
+      { root: node, rootMargin: '150% 0px' },
+    )
+    const observe = () =>
+      node.querySelectorAll('[data-page]').forEach((el) => {
+        observer.observe(el)
+        closer.observe(el)
+      })
     observe()
-    return { destroy: () => observer.disconnect(), update: observe }
+    return { destroy: () => (observer.disconnect(), closer.disconnect()), update: observe }
+  }
+
+  /** The shape of each page of the strip, known once it loads. */
+  let shapes = $state<Record<number, number>>({})
+  let near = $state(new Set<number>())
+  const usualShape = $derived(Object.values(shapes)[0] ?? 2 / 3)
+
+  function pageLoaded(p: number, img: HTMLImageElement) {
+    if (!img.naturalHeight) return
+    const shape = img.naturalWidth / img.naturalHeight
+    if (shapes[p] === shape) return
+    const box = img.parentElement!
+    const before = box.offsetHeight
+    const above = strip && box.offsetTop + before <= strip.scrollTop
+    shapes[p] = shape
+    // Pages above that turn out taller or shorter must not move this one.
+    if (above) tick().then(() => strip && (strip.scrollTop += box.offsetHeight - before))
   }
 
   // Keep the place when switching to the strip.
@@ -330,11 +365,13 @@
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div class="strip" bind:this={strip} use:trackPages={count} role="presentation" onclick={onStageClick}>
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
-          <div class="strip-page" data-page={p}>
-            {#if broken.has(p)}
+          <div class="strip-page" data-page={p} style:aspect-ratio={broken.has(p) ? null : (shapes[p] ?? usualShape)}>
+            {#if !near.has(p)}
+              <!-- Far from the screen. -->
+            {:else if broken.has(p)}
               {@render missing(p)}
             {:else}
-              <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} loading="lazy" draggable="false" onerror={() => pageFailed(p)} />
+              <img src={comicPageUrl(book.id, p, attempts[p])} alt={tr('Page {p}', { p: p + 1 })} decoding="async" draggable="false" onload={(e) => pageLoaded(p, e.currentTarget as HTMLImageElement)} onerror={() => pageFailed(p)} />
             {/if}
           </div>
         {/each}
@@ -548,6 +585,7 @@
     position: absolute;
     inset: 0;
     overflow-y: auto;
+    overflow-anchor: none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -556,7 +594,6 @@
   .strip-page {
     flex-shrink: 0;
     width: min(100%, 900px);
-    min-height: 200px;
   }
 
   .strip-page img {
