@@ -7,13 +7,14 @@
 <p align="center">
   <b>Your library, on your computer.</b><br>
   A fast, private reader and library manager for your books, comics and audiobooks:<br>
-  EPUB, MOBI, AZW3, PDF, CBZ/CBR, M4B and MP3, all in one place.
+  EPUB, MOBI, AZW3, PDF, CBZ/CBR, M4B, MP3 and more, all in one place.
 </p>
 
 <p align="center">
   <a href="https://github.com/3Vynia/Biblion/releases">Download</a> ·
   <a href="#features">Features</a> ·
   <a href="#privacy">Privacy</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
   <a href="#build-from-source">Build from source</a>
 </p>
 
@@ -42,9 +43,9 @@ are reading or have finished, and search everything at once.
   choice of font, size, spacing and margins, and one or two pages.
 - **Highlights, notes and bookmarks**, all gathered in a Notes screen and
   exportable to Markdown.
-- **A dictionary**: more than a thousand offline dictionaries, also from a
-  language to itself ("dijeron" finds *decir*), downloaded with
-  one click or added from a file, and Wiktionary if you allow it.
+- **Dictionaries** that work offline, between languages or from a language to
+  itself. They find a word from its other forms: "dijeron" leads to *decir*.
+  Download them with one click or add your own StarDict files.
 - **Text documents** too: FB2, TXT, DOCX, ODT and RTF open as books, with their
   chapters, notes and pictures, and everything above works in them.
 - **PDF** with zoom, contents, search and a night mode.
@@ -54,12 +55,17 @@ are reading or have finished, and search everything at once.
 
 ![Reading Frankenstein in the sepia theme](docs/screenshots/reader.png)
 
+![Dictionaries to download, by language](docs/screenshots/dictionaries.png)
+
 ### Audiobooks
 
 Choose the folder where you keep them in *Settings → Library*. An M4B file is
 a book, and so is a folder of MP3 files. The player has chapters, speed, a
 sleep timer and bookmarks, remembers where you were, and goes on in a small
 bar while you browse your library. Music outside that folder is left alone.
+See them as CDs, cassettes or classic covers.
+
+![Listening to Frankenstein, shown as a CD](docs/screenshots/audiobook.png)
 
 ### Free books, when you ask
 
@@ -71,15 +77,17 @@ country's law.
 ### Book details, when you ask
 
 Comics are named from their files ("Superman 012.cbr" is issue 12 of
-*Superman*, "Magik v02.cbz" is volume 2 of *Magik*), and any book's details
-can be edited by hand. If you
-turn it on, Biblion also searches **Open Library** (books) and **AniList**
-(manga, manhwa and light novels) at once, and the
-**Grand Comics Database** for comics, issue by issue; then it lets you choose, field by field,
-what to take: cover, description, subjects, dates. A whole series can be filled
-in at once, and comics can carry their details inside the file for other
-programs to read (a CBR becomes a CBZ, and you choose whether the
-original stays).
+*Superman*, "Magik v02.cbz" is volume 2 of *Magik*), and any book's details can
+be edited by hand. If you turn it on, Biblion also looks them up:
+
+- **Open Library**, for books,
+- **AniList**, for manga, manhwa and light novels,
+- **Grand Comics Database**, for comics, issue by issue.
+
+You choose, field by field, what to take: cover, authors, description,
+subjects, dates. A whole series can be filled in at once, and comics can carry
+their details inside the file for other programs to read (a CBR becomes a CBZ,
+and you choose whether the original stays).
 
 ![Searching Open Library and AniList for Dune](docs/screenshots/online-details.png)
 
@@ -113,17 +121,17 @@ Biblion works offline. It has no account and sends no usage data. Only these
 things can reach the internet, and all stay off until you turn them on in
 *Settings → Privacy & online*:
 
-- looking up a word on Wiktionary (only that word is sent),
+- looking up a word on Wiktionary (only that word is sent);
 - searching Open Library and AniList for a book you choose (only the title,
-  author and ISBN you search for are sent),
+  author and ISBN you search for are sent);
 - searching the Grand Comics Database for a comic (only the title is sent; its
-  data is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)),
-- searching and downloading from Project Gutenberg, which is also told the name
-  and web page of Biblion, as its rules ask, and
-- searching and downloading LibriVox audiobooks, kept at archive.org;
-- listing and downloading dictionaries made from Wiktionary (by
+  data is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/));
+- downloading dictionaries from FreeDict, and those made from Wiktionary by
   [wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict), kept on
-  GitHub and Hugging Face) and by FreeDict.
+  GitHub and Hugging Face;
+- searching and downloading from Project Gutenberg, which is also told the name
+  and web page of Biblion, as its rules ask;
+- searching and downloading LibriVox audiobooks, kept at archive.org.
 
 Biblion is not affiliated with any of these services.
 

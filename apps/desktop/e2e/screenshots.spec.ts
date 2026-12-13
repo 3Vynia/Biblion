@@ -1,14 +1,15 @@
 // Screenshots for the README, from the mock library of well-known books.
 // Run with: SCREENSHOTS=1 pnpm exec playwright test e2e/screenshots.spec.ts
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 const OUT = '../../docs/screenshots'
 
 test.skip(!process.env.SCREENSHOTS, 'only when making screenshots')
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
 
-async function open(page: Page, theme: 'light' | 'dark') {
-  await page.goto('/dev/mock.html?showcase')
+async function open(page: Page, theme: 'light' | 'dark', query = '') {
+  await page.goto(`/dev/mock.html?showcase${query}`)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light' }).click()
 }
@@ -76,4 +77,20 @@ test('stats', async ({ page }) => {
   await page.getByRole('button', { name: 'Stats' }).click()
   await page.waitForTimeout(2200)
   await page.screenshot({ path: `${OUT}/stats.png` })
+})
+
+test('audiobook', async ({ page }) => {
+  await open(page, 'dark', '&audio')
+  await page.getByRole('button', { name: /^Audiobooks/ }).click()
+  await page.locator('.cell .card').first().dblclick()
+  await page.waitForTimeout(2500)
+  await page.screenshot({ path: `${OUT}/audiobook.png` })
+})
+
+test('dictionaries', async ({ page }) => {
+  await open(page, 'light')
+  await openPanel(page, 'Dictionaries')
+  await page.locator('#dictionaries').getByRole('button', { name: 'Turn on downloads' }).click()
+  await settle(page)
+  await page.screenshot({ path: `${OUT}/dictionaries.png` })
 })
