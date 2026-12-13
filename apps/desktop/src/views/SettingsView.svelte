@@ -329,6 +329,7 @@
   const LOOKS: { id: AudioLook; label: string }[] = [
     { id: 'disc', label: msg('CD') },
     { id: 'cassette', label: msg('Cassette') },
+    { id: 'classic', label: msg('Classic') },
   ]
   const SIZES: { id: CoverSize; label: string; w: number }[] = [
     { id: 'small', label: msg('Small'), w: 10 },
@@ -496,7 +497,7 @@
           checked={ui.value.showCaptions}
           onchange={(v) => ui.update({ showCaptions: v })}
         />
-        <SettingRow label={tr('Audiobooks look like')} description={tr('With their cover on it. It turns while you listen.')}>
+        <SettingRow label={tr('Audiobooks look like')} description={tr('A CD or a cassette that turns while you listen, or just the cover.')}>
           <div class="looks">
             {#each LOOKS as l (l.id)}
               <button class:active={ui.value.audioLook === l.id} aria-pressed={ui.value.audioLook === l.id} onclick={() => ui.update({ audioLook: l.id })}>

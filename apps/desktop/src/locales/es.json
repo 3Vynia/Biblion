@@ -1,6 +1,7 @@
 {
   ", CC BY-SA": ", CC BY-SA",
   "2011 or 2011-04-20": "2011 o 2011-04-20",
+  "A CD or a cassette that turns while you listen, or just the cover.": "Un CD o un casete que gira mientras escuchas, o solo la portada.",
   "A copy every day in Biblion’s data folder. The last seven are kept.": "Una copia al día en la carpeta de datos de Biblion. Se guardan las últimas siete.",
   "a little behind": "un poco atrás",
   "A local library manager for large collections. Everything stays on this computer.": "Un gestor de biblioteca local para grandes colecciones. Todo se queda en este ordenador.",
@@ -47,6 +48,7 @@
   "Asking FreeDict…": "Preguntando a FreeDict…",
   "Audio": "Audio",
   "Audiobook": "Audiolibro",
+  "AUDIOBOOK": "AUDIOLIBRO",
   "Audiobook folders": "Carpetas de audiolibros",
   "Audiobook player": "Reproductor de audiolibros",
   "Audiobooks": "Audiolibros",
@@ -152,6 +154,7 @@
   "Choose image…": "Elegir imagen…",
   "Choose the folder where you keep your audiobooks in Settings, under Library.": "Elige la carpeta donde guardas tus audiolibros en Ajustes, en Biblioteca.",
   "Choose where your audiobooks are. An M4B file is a book, and so is a folder of MP3 or other audio files, one per chapter. Audio outside these folders is left alone, so your music never mixes with your books.": "Elige dónde están tus audiolibros. Un archivo M4B es un libro, y también lo es una carpeta de archivos MP3 u otro audio, uno por capítulo. El audio fuera de estas carpetas no se toca, así tu música nunca se mezcla con tus libros.",
+  "Classic": "Clásico",
   "Classic books, as EPUB.": "Libros clásicos, en EPUB.",
   "Classics read aloud by volunteers, as audiobooks.": "Clásicos leídos en voz alta por voluntarios, como audiolibros.",
   "Clear all filters": "Quitar todos los filtros",
@@ -927,7 +930,6 @@
   "Wind": "Viento",
   "Window": "Ventana",
   "With contributions by": "Con aportaciones de",
-  "With their cover on it. It turns while you listen.": "Con su portada impresa. Gira mientras escuchas.",
   "words": {
     "one": "palabra",
     "other": "palabras"

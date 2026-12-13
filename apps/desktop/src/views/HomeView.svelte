@@ -2,6 +2,7 @@
   import { tr, trn } from '../lib/i18n.svelte'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
+  import { asObject } from '../lib/uiSettings.svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
   import ProgressRing from '../components/ProgressRing.svelte'
@@ -94,8 +95,8 @@
       <div class="hero-bg" aria-hidden="true">
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
-      <div class="hero-cover" class:audio-holder={isAudio(hero.format)}>
-        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} audio={isAudio(hero.format)} progress={hero.progress} />
+      <div class="hero-cover" class:audio-holder={asObject(isAudio(hero.format))}>
+        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} audio={asObject(isAudio(hero.format))} progress={hero.progress} />
       </div>
       <div class="hero-text">
         <span class="label">{isAudio(hero.format) ? tr('Continue listening') : tr('Continue reading')}</span>
@@ -118,8 +119,8 @@
       <div class="cards">
         {#each reading.slice(1, 7) as book, i (book.id)}
           <button class="card" in:rise={{ delay: 120 + i * 50, y: 14 }} onclick={() => onopen(book)}>
-            <div class="mini-cover" class:audio-holder={isAudio(book.format)}>
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
+            <div class="mini-cover" class:audio-holder={asObject(isAudio(book.format))}>
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
             </div>
             <div class="card-text">
               <span class="title">{book.title}</span>

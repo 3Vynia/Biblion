@@ -9,7 +9,7 @@
   import { isAudio } from '../lib/format'
   import { AUDIO_RATIO } from '../lib/audioArt'
   import BookCover from './BookCover.svelte'
-  import { COVER_WIDTH, ui } from '../lib/uiSettings.svelte'
+  import { asObject, COVER_WIDTH, ui } from '../lib/uiSettings.svelte'
 
   interface Props {
     cache: PageCache<BookSummary>
@@ -38,7 +38,7 @@
   const total = $derived.by(() => (void version, cache.total ?? 0))
   const captions = $derived(ui.value.showCaptions)
   const ratio = $derived(AUDIO_RATIO[ui.value.audioLook])
-  const metrics = $derived(gridMetrics(width - PADDING * 2, total, COVER_WIDTH[ui.value.coverSize] * (audio ? ratio : 1), captions ? CAPTION : 0, audio ? 1 / ratio : COVER_RATIO))
+  const metrics = $derived(gridMetrics(width - PADDING * 2, total, COVER_WIDTH[ui.value.coverSize] * (asObject(audio) ? ratio : 1), captions ? CAPTION : 0, asObject(audio) ? 1 / ratio : COVER_RATIO))
   const range = $derived(visibleRows(metrics, Math.max(0, scrollTop - PADDING), height))
 
   $effect(() => {
@@ -173,13 +173,13 @@
                 {#if isPicked}<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5 10 17 19 7" /></svg>{/if}
               </span>
             {/if}
-            <div class="cover" class:audio-holder={isAudio(book.format)} style:height="{metrics.coverHeight}px">
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
+            <div class="cover" class:audio-holder={asObject(isAudio(book.format))} style:height="{metrics.coverHeight}px">
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
               {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>
               {/if}
-              {#if !isAudio(book.format)}<span class="badge">{book.format.toUpperCase()}</span>{/if}
+              {#if !asObject(isAudio(book.format))}<span class="badge">{isAudio(book.format) ? tr('AUDIOBOOK') : book.format.toUpperCase()}</span>{/if}
             </div>
             {#if captions}
               <div class="caption">

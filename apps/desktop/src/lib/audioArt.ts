@@ -9,7 +9,8 @@ export interface AudioArtProps {
   playing?: boolean
 }
 
-export type AudioLook = 'disc' | 'cassette'
+/** "classic" is a cover like those of books. */
+export type AudioLook = 'disc' | 'cassette' | 'classic'
 
 /** Width / height of each one. */
-export const AUDIO_RATIO: Record<AudioLook, number> = { disc: 232 / 200, cassette: 200 / 128 }
+export const AUDIO_RATIO: Record<AudioLook, number> = { disc: 232 / 200, cassette: 200 / 128, classic: 2 / 3 }

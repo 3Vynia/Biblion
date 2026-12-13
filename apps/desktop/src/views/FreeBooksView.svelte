@@ -5,6 +5,7 @@
   import { tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { onMount } from 'svelte'
+  import { asObject } from '../lib/uiSettings.svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -31,6 +32,8 @@
   let turnError = $state<string | null>(null)
   let field = $state<HTMLInputElement>()
 
+  /** LibriVox has audiobooks, shown the way chosen in Settings. */
+  const drawn = $derived(asObject(free.source === 'librivox'))
   const cover = $derived(picked && free.cover(free.source, picked.id))
   const download = $derived(picked ? free.download(free.source, picked.id) : undefined)
   const ownedId = $derived(download?.bookId ?? details?.owned ?? null)
@@ -149,11 +152,11 @@
             <p>{tr('Nothing found. Try fewer words, or any language.')}</p>
           </div>
         {:else}
-          <div class="grid" class:audio={free.source === 'librivox'} class:dim={free.searching}>
+          <div class="grid" class:audio={drawn} class:dim={free.searching}>
             {#each free.items as b, i (b.id)}
               {@const d = free.download(free.source, b.id)}
               <button class="book" class:on={picked?.id === b.id} onclick={() => pick(b)} in:rise={{ y: 12, delay: (i % 25) * 22 }}>
-                <span class="cover" class:audio-holder={free.source === 'librivox'} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} audio={free.source === 'librivox'} /></span>
+                <span class="cover" class:audio-holder={drawn} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} audio={drawn} /></span>
                 <strong>{b.title}</strong>
                 <span class="by">{b.authors.slice(0, 2).join(', ')}</span>
                 {#if d?.state === 'done'}
@@ -176,8 +179,8 @@
         {#key picked.id}
           <aside aria-label={tr('About this book')} in:rise={{ y: 14 }}>
             <button class="ghost close" onclick={unpick} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
-            <div class="big-cover" class:audio-holder={free.source === 'librivox'}>
-              {#if free.source === 'librivox'}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} src={cover} audio />{:else if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
+            <div class="big-cover" class:square={free.source === 'librivox' && !drawn && cover} class:audio-holder={drawn}>
+              {#if drawn}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} src={cover} audio />{:else if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
             </div>
             <h2>{details?.title ?? picked.title}</h2>
             <p class="by">{(details?.authors ?? picked.authors).join(', ')}</p>
@@ -526,6 +529,11 @@
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 16px 36px rgb(0 0 0 / 0.3);
+  }
+
+  .big-cover.square {
+    width: 180px;
+    aspect-ratio: 1;
   }
 
   .big-cover.audio-holder {

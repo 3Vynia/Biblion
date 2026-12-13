@@ -75,7 +75,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),
     showCaptions: bool(r.showCaptions, d.showCaptions),
-    audioLook: pick(r.audioLook, ['disc', 'cassette'] as const, d.audioLook),
+    audioLook: pick(r.audioLook, ['disc', 'cassette', 'classic'] as const, d.audioLook),
     scanOnStartup: bool(r.scanOnStartup, d.scanOnStartup),
     onlineWords: bool(r.onlineWords, d.onlineWords),
     readingGoal:
@@ -147,3 +147,6 @@ class UiStore {
 }
 
 export const ui = new UiStore()
+
+/** Whether an audiobook is drawn as an object, and not as a plain cover. */
+export const asObject = (audio: boolean) => audio && ui.value.audioLook !== 'classic'

@@ -452,6 +452,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
+    grid-template-rows: 100%;
     place-items: center;
     height: clamp(120px, 40vh, 420px);
     transition: height 320ms var(--ease);
@@ -463,6 +464,7 @@
   }
 
   .object {
+    min-height: 0;
     height: 92%;
     max-width: 100%;
     aspect-ratio: var(--audio-ratio);

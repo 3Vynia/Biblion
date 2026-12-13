@@ -2,6 +2,7 @@
   // A titled, horizontally scrolling row of covers with arrow buttons.
   import { tr } from '../lib/i18n.svelte'
   import { isAudio } from '../lib/format'
+  import { asObject } from '../lib/uiSettings.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { rise } from '../lib/motion'
@@ -57,8 +58,8 @@
         ondblclick={() => onopen(book)}
         title={book.title}
       >
-        <div class="cover" class:audio-holder={isAudio(book.format)}>
-          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={isAudio(book.format)} progress={book.progress} />
+        <div class="cover" class:audio-holder={asObject(isAudio(book.format))}>
+          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
           {#if book.progress}
             <div class="progress"><div style:width="{book.progress * 100}%"></div></div>
           {/if}

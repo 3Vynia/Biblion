@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, trn } from '../lib/i18n.svelte'
+  import { asObject } from '../lib/uiSettings.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import OnlineLookup from './OnlineLookup.svelte'
@@ -218,8 +219,8 @@
       <BookCover {title} coverKey={book.cover_key} lazy={false} />
     </div>
 
-    <div class="cover" class:audio-holder={isAudio(book.format)}>
-      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} audio={isAudio(book.format)} progress={book.progress?.percent} />
+    <div class="cover" class:audio-holder={asObject(isAudio(book.format))}>
+      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} audio={asObject(isAudio(book.format))} progress={book.progress?.percent} />
     </div>
 
     <h2>{title}</h2>

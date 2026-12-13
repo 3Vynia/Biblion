@@ -142,7 +142,7 @@ test('without audiobooks, their section says where to add them', async ({ page }
   await expect(page.getByRole('button', { name: 'Add audiobook folder…' })).toBeVisible()
 })
 
-test('an audiobook is a CD that turns while it plays, or a cassette', async ({ page }) => {
+test('an audiobook is a CD that turns while it plays, a cassette or a plain cover', async ({ page }) => {
   await page.goto('/dev/mock.html?audio')
   const player = await listen(page)
   await expect(player.locator('.audio-art.playing')).toBeVisible()
@@ -156,4 +156,27 @@ test('an audiobook is a CD that turns while it plays, or a cassette', async ({ p
   await openPanel(page, 'Appearance')
   await page.getByRole('button', { name: 'Cassette' }).click()
   await expect(page.getByRole('region', { name: 'Audiobook player' }).locator('.cassette')).toBeVisible()
+
+  // Classic: a plain cover, as for books.
+  await page.getByRole('button', { name: 'Classic' }).click()
+  await page.getByRole('button', { name: /^Audiobooks/ }).first().click()
+  await expect(page.locator('.cell .badge')).toHaveText('AUDIOBOOK')
+  await expect(page.locator('.cell .audio-art')).toHaveCount(0)
+
+  // A tall cover keeps its place above the controls of the player.
+  await page.route('**/*tall-cover*', (r) =>
+    r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="900"><rect width="400" height="900" fill="teal"/></svg>' }),
+  )
+  await page.locator('.cell .card').first().dblclick()
+  const art = player.locator('.audio-art')
+  await art.locator('.cover').evaluate((el) => {
+    const img = new Image()
+    img.src = '/tall-cover.svg'
+    img.style.cssText = 'width:100%;height:100%;display:block'
+    el.replaceChildren(img)
+    return img.decode()
+  })
+  const cover = (await art.boundingBox())!
+  const title = (await player.getByRole('heading', { level: 1 }).boundingBox())!
+  expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
 })
