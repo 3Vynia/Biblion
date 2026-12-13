@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import {
     allBooks,
@@ -17,7 +18,7 @@
   import { scan } from '../lib/scan.svelte'
   import { ui } from '../lib/uiSettings.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
-  import { MODES } from '../lib/ambience/settings'
+  import { MODES, sceneName } from '../lib/ambience/settings'
 
   interface Item {
     section: Section
@@ -34,29 +35,29 @@
   const groups = $derived<{ title?: string; items: Item[] }[]>([
     {
       items: [
-        { section: 'home', label: 'Home', icon: 'home', route: () => ({ name: 'home' }) },
-        { section: 'all', label: 'Books', icon: 'books', route: allBooks, count: library.stats && library.books },
-        { section: 'audiobooks', label: 'Audiobooks', icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
-        { section: 'free', label: 'Free books', icon: 'sparkle', route: () => ({ name: 'free' }) },
+        { section: 'home', label: tr('Home'), icon: 'home', route: () => ({ name: 'home' }) },
+        { section: 'all', label: tr('Books'), icon: 'books', route: allBooks, count: library.stats && library.books },
+        { section: 'audiobooks', label: tr('Audiobooks'), icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
+        { section: 'free', label: tr('Free books'), icon: 'sparkle', route: () => ({ name: 'free' }) },
       ],
     },
     {
-      title: 'My reading',
+      title: tr('My reading'),
       items: [
-        { section: 'reading', label: 'Reading now', icon: 'reading', route: readingNow, count: library.counts.reading },
+        { section: 'reading', label: tr('Reading now'), icon: 'reading', route: readingNow, count: library.counts.reading },
         {
           section: 'to-read',
-          label: 'To read',
+          label: tr('To read'),
           icon: 'bookmark',
-          route: () => (library.toRead ? shelfRoute(library.toRead.id, 'To read', 'to-read') : null),
+          route: () => (library.toRead ? shelfRoute(library.toRead.id, tr('To read'), 'to-read') : null),
           count: library.toRead?.book_count,
         },
-        { section: 'favorites', label: 'Favourites', icon: 'heart', route: favorites, count: library.counts.favorites },
-        { section: 'finished', label: 'Finished', icon: 'check', route: finished, count: library.counts.finished },
-        { section: 'stats', label: 'Stats', icon: 'chart', route: () => ({ name: 'stats' }) },
+        { section: 'favorites', label: tr('Favourites'), icon: 'heart', route: favorites, count: library.counts.favorites },
+        { section: 'finished', label: tr('Finished'), icon: 'check', route: finished, count: library.counts.finished },
+        { section: 'stats', label: tr('Stats'), icon: 'chart', route: () => ({ name: 'stats' }) },
         {
           section: 'notes',
-          label: 'Notes',
+          label: tr('Notes'),
           icon: 'quote',
           route: () => ({ name: 'notes' }),
           count: library.counts.highlights + library.counts.bookmarks || null,
@@ -64,20 +65,20 @@
       ],
     },
     {
-      title: 'Browse',
+      title: tr('Browse'),
       items: [
-        { section: 'authors', label: 'Authors', icon: 'user', route: () => ({ name: 'authors' }), count: library.stats?.authors },
-        { section: 'series', label: 'Series', icon: 'layers', route: () => ({ name: 'series' }), count: library.stats?.series },
-        { section: 'subjects', label: 'Subjects', icon: 'tag', route: () => ({ name: 'subjects' }) },
+        { section: 'authors', label: tr('Authors'), icon: 'user', route: () => ({ name: 'authors' }), count: library.stats?.authors },
+        { section: 'series', label: tr('Series'), icon: 'layers', route: () => ({ name: 'series' }), count: library.stats?.series },
+        { section: 'subjects', label: tr('Subjects'), icon: 'tag', route: () => ({ name: 'subjects' }) },
         {
           section: 'collections',
-          label: 'Collections',
+          label: tr('Collections'),
           icon: 'collection',
           route: () => ({ name: 'collections' }),
           count: library.custom.length || null,
         },
-        { section: 'formats', label: 'Formats', icon: 'file', route: () => ({ name: 'formats' }) },
-        { section: 'health', label: 'Library health', icon: 'pulse', route: () => ({ name: 'health' }) },
+        { section: 'formats', label: tr('Formats'), icon: 'file', route: () => ({ name: 'formats' }) },
+        { section: 'health', label: tr('Library health'), icon: 'pulse', route: () => ({ name: 'health' }) },
       ],
     },
   ])
@@ -113,7 +114,7 @@
   }
 
   const scanLabel = $derived(
-    scan.phase === 'processing' ? `Scanning ${Math.floor((scan.fraction ?? 0) * 100)}%` : 'Looking for books…',
+    scan.phase === 'processing' ? tr('Scanning {fraction}%', { fraction: Math.floor((scan.fraction ?? 0) * 100) }) : tr('Looking for books…'),
   )
 </script>
 
@@ -124,15 +125,15 @@
     <button
       class="toggle"
       onclick={() => ui.update({ sidebarCollapsed: !collapsed })}
-      title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-      aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'}
+      title={collapsed ? tr('Expand sidebar (Ctrl+B)') : tr('Collapse sidebar (Ctrl+B)')}
+      aria-label={collapsed ? tr('Show sidebar') : tr('Hide sidebar')}
       aria-expanded={!collapsed}
     >
       <Icon name="panel" size={17} />
     </button>
   </div>
 
-  <nav bind:this={navEl} aria-label="Sections">
+  <nav bind:this={navEl} aria-label={tr('Sections')}>
     <div
       class="indicator"
       class:visible={indicatorVisible}
@@ -166,17 +167,17 @@
   <div class="footer">
     {#if ambience.playing}
       <div class="player" class:collapsed>
-        <button class="item now-playing" onclick={() => nav.jump({ name: 'settings' })} title="Ambience settings">
+        <button class="item now-playing" onclick={() => nav.jump({ name: 'settings' })} title={tr('Ambience settings')}>
           <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
           {#if !collapsed}
             <span class="label">
-              {ambience.active?.name ??
-                (ambience.value.soundscape.on ? MODES.find((m) => m.id === ambience.value.soundscape.mode)?.label : 'Ambience')}
+              {(ambience.active && sceneName(ambience.active)) ??
+                (ambience.value.soundscape.on ? tr(MODES.find((m) => m.id === ambience.value.soundscape.mode)?.label ?? '') : tr('Ambience'))}
             </span>
           {/if}
         </button>
         {#if !collapsed}
-          <button class="pause" onclick={() => ambience.pause()} aria-label="Pause ambience" title="Pause"><Icon name="pause" size={14} filled /></button>
+          <button class="pause" onclick={() => ambience.pause()} aria-label={tr('Pause ambience')} title={tr('Pause')}><Icon name="pause" size={14} filled /></button>
         {/if}
       </div>
     {/if}
@@ -190,12 +191,12 @@
       class="item"
       class:active={active === 'settings'}
       aria-current={active === 'settings' ? 'page' : undefined}
-      aria-label={collapsed ? 'Settings' : undefined}
-      title={collapsed ? 'Settings' : undefined}
+      aria-label={collapsed ? tr('Settings') : undefined}
+      title={collapsed ? tr('Settings') : undefined}
       onclick={() => nav.jump({ name: 'settings' })}
     >
       <Icon name="settings" size={18} />
-      {#if !collapsed}<span class="label">Settings</span>{/if}
+      {#if !collapsed}<span class="label">{tr('Settings')}</span>{/if}
     </button>
   </div>
 </aside>

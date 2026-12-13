@@ -1,6 +1,7 @@
 <script lang="ts">
   // Comic reader (CBZ, CBR, CB7, CBT), and of scanned books (DjVu). Pages load as images from the `comic://` scheme; the
   // position is saved as "page:N".
+  import { msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
   import Icon from '../components/Icon.svelte'
@@ -206,7 +207,7 @@
     ambience.bookOpened()
     Promise.all([readerSettings.load(), api.comicPages(book.id)])
       .then(([, pages]) => {
-        if (!pages.length) throw new Error('This comic has no pages.')
+        if (!pages.length) throw new Error(tr('This comic has no pages.'))
         count = pages.length
         const saved = pageFromLocator(startAt) ?? pageFromLocator(book.progress?.locator)
         page = Math.min(saved ?? 0, count - 1)
@@ -225,21 +226,21 @@
 
   const set = readerSettings.update.bind(readerSettings)
   const MODES: [ComicMode, string][] = [
-    ['pages', 'Pages'],
-    ['strip', 'Strip'],
+    ['pages', msg('Pages')],
+    ['strip', msg('Strip')],
   ]
   const FITS: [ComicFit, string][] = [
-    ['screen', 'Screen'],
-    ['width', 'Width'],
-    ['height', 'Height'],
+    ['screen', msg('Screen')],
+    ['width', msg('Width')],
+    ['height', msg('Height')],
   ]
   const SPREADS: [ComicSpread, string][] = [
-    ['auto', 'Two pages'],
-    ['single', 'One page'],
+    ['auto', msg('Two pages')],
+    ['single', msg('One page')],
   ]
   const DIRECTIONS: [ComicDirection, string][] = [
-    ['ltr', 'Left to right'],
-    ['rtl', 'Manga (right to left)'],
+    ['ltr', msg('Left to right')],
+    ['rtl', msg('Manga (right to left)')],
   ]
 </script>
 
@@ -247,7 +248,7 @@
   class="reader"
   role="dialog"
   aria-modal="true"
-  aria-label="Reading {title}"
+  aria-label={tr('Reading {title}', { title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
   style:--r-bg={theme.dark ? theme.bg : '#1b1b1d'}
   style:--r-fg={theme.fg}
@@ -258,38 +259,38 @@
   style:--r-hover={theme.dark ? 'rgb(255 255 255 / 0.06)' : 'rgb(0 0 0 / 0.05)'}
 >
   <header class:hidden={!barsVisible}>
-    <button class="icon" onclick={onclose} title="Back to the library (Esc)" aria-label="Back to the library"
+    <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}
       ><Icon name="chevronLeft" size={20} /></button
     >
     <div class="heading">
       <span class="title">{title}</span>
-      {#if count}<span class="sub">Page {Math.min(page + 1, count)} of {count}</span>{/if}
+      {#if count}<span class="sub">{tr('Page {page} of {count}', { page: Math.min(page + 1, count), count })}</span>{/if}
     </div>
     <button
       class="icon"
       class:on={showAmbience}
       class:playing={ambience.playing}
       onclick={() => ((showAmbience = !showAmbience), (showSettings = false))}
-      title="Ambience (M)"
-      aria-label="Ambience"><Icon name="sound" size={18} /></button
+      title={tr('Ambience (M)')}
+      aria-label={tr('Ambience')}><Icon name="sound" size={18} /></button
     >
     <button
       class="icon"
       class:on={showSettings}
       onclick={() => ((showSettings = !showSettings), (showAmbience = false))}
-      title="Comic settings (A)"
-      aria-label="Comic settings"><Icon name="settings" size={18} /></button
+      title={tr('Comic settings (A)')}
+      aria-label={tr('Comic settings')}><Icon name="settings" size={18} /></button
     >
   </header>
 
   <div class="stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
     {#if status === 'loading'}
-      <p class="message">Opening comic…</p>
+      <p class="message">{tr('Opening comic…')}</p>
     {:else if status === 'error'}
       <div class="message">
-        <p class="error">This comic could not be opened.</p>
+        <p class="error">{tr('This comic could not be opened.')}</p>
         <p>{error}</p>
-        <button onclick={onclose}>Back to the library</button>
+        <button onclick={onclose}>{tr('Back to the library')}</button>
       </div>
     {:else if s.comicMode === 'pages'}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -303,9 +304,9 @@
           >
             {#each visible as p (p)}
               {#if broken.has(p)}
-                <div class="missing">Page {p + 1} could not be read.</div>
+                <div class="missing">{tr('Page {p} could not be read.', { p: p + 1 })}</div>
               {:else}
-                <img src={comicPageUrl(book.id, p)} alt="Page {p + 1}" draggable="false" onerror={() => pageFailed(p)} />
+                <img src={comicPageUrl(book.id, p)} alt={tr('Page {p}', { p: p + 1 })} draggable="false" onerror={() => pageFailed(p)} />
               {/if}
             {/each}
           </div>
@@ -317,9 +318,9 @@
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
           <div class="strip-page" data-page={p}>
             {#if broken.has(p)}
-              <div class="missing">Page {p + 1} could not be read.</div>
+              <div class="missing">{tr('Page {p} could not be read.', { p: p + 1 })}</div>
             {:else}
-              <img src={comicPageUrl(book.id, p)} alt="Page {p + 1}" loading="lazy" draggable="false" onerror={() => pageFailed(p)} />
+              <img src={comicPageUrl(book.id, p)} alt={tr('Page {p}', { p: p + 1 })} loading="lazy" draggable="false" onerror={() => pageFailed(p)} />
             {/if}
           </div>
         {/each}
@@ -327,40 +328,40 @@
     {/if}
 
     {#if showAmbience}
-      <aside class="settings ambience-panel" aria-label="Ambience" in:rise={{ y: -6, duration: 180 }}>
+      <aside class="settings ambience-panel" aria-label={tr('Ambience')} in:rise={{ y: -6, duration: 180 }}>
         <AmbiencePanel compact />
       </aside>
     {/if}
 
     {#if showSettings}
-      <aside class="settings" aria-label="Comic settings" in:rise={{ y: -6, duration: 180 }}>
-        <span class="label">Layout</span>
+      <aside class="settings" aria-label={tr('Comic settings')} in:rise={{ y: -6, duration: 180 }}>
+        <span class="label">{tr('Layout')}</span>
         <div class="segmented">
           {#each MODES as [id, label] (id)}
-            <button class:on={s.comicMode === id} onclick={() => set({ comicMode: id })}>{label}</button>
+            <button class:on={s.comicMode === id} onclick={() => set({ comicMode: id })}>{tr(label)}</button>
           {/each}
         </div>
         {#if s.comicMode === 'pages'}
-          <span class="label">Fit</span>
+          <span class="label">{tr('Fit')}</span>
           <div class="segmented">
             {#each FITS as [id, label] (id)}
-              <button class:on={s.comicFit === id} onclick={() => set({ comicFit: id })}>{label}</button>
+              <button class:on={s.comicFit === id} onclick={() => set({ comicFit: id })}>{tr(label)}</button>
             {/each}
           </div>
-          <span class="label">Spread</span>
+          <span class="label">{tr('Spread')}</span>
           <div class="segmented">
             {#each SPREADS as [id, label] (id)}
-              <button class:on={s.comicSpread === id} onclick={() => set({ comicSpread: id })}>{label}</button>
+              <button class:on={s.comicSpread === id} onclick={() => set({ comicSpread: id })}>{tr(label)}</button>
             {/each}
           </div>
         {/if}
-        <span class="label">Direction</span>
+        <span class="label">{tr('Direction')}</span>
         <div class="segmented column">
           {#each DIRECTIONS as [id, label] (id)}
-            <button class:on={s.comicDirection === id} onclick={() => set({ comicDirection: id })}>{label}</button>
+            <button class:on={s.comicDirection === id} onclick={() => set({ comicDirection: id })}>{tr(label)}</button>
           {/each}
         </div>
-        <span class="label">Theme</span>
+        <span class="label">{tr('Theme')}</span>
         <div class="themes">
           {#each Object.entries(THEMES) as [id, t] (id)}
             <button
@@ -368,8 +369,8 @@
               class:on={s.theme === id}
               style:background={t.bg}
               style:color={t.fg}
-              title={t.label}
-              aria-label="{t.label} theme"
+              title={tr(t.label)}
+              aria-label={tr('{theme} theme', { theme: tr(t.label) })}
               onclick={() => set({ theme: id as ThemeId })}>Aa</button
             >
           {/each}
@@ -391,7 +392,7 @@
       oninput={(e) => (sliderValue = Number(e.currentTarget.value))}
       onchange={commitSlider}
       disabled={status !== 'ready'}
-      aria-label="Page"
+      aria-label={tr('Page')}
     />
     <span class="meta right">{count ? `${Math.round((count > 1 ? page / (count - 1) : 1) * 100)}%` : ''}</span>
   </footer>

@@ -2,6 +2,8 @@
 // spirit of adaptive "functional music"), optional nature/room textures
 // mixed under it, scenes (named mixes), the sleep timer and options.
 
+import { msg, tr } from '../i18n.svelte'
+
 export type Mode = 'read' | 'focus' | 'relax' | 'sleep'
 
 export interface SoundscapeState {
@@ -19,10 +21,10 @@ export interface SoundscapeState {
 }
 
 export const MODES: { id: Mode; label: string; hint: string }[] = [
-  { id: 'read', label: 'Read', hint: 'Warm and unobtrusive' },
-  { id: 'focus', label: 'Focus', hint: 'Steady, with a gentle pulse' },
-  { id: 'relax', label: 'Relax', hint: 'Slow and open' },
-  { id: 'sleep', label: 'Sleep', hint: 'Low, dark and very slow' },
+  { id: 'read', label: msg('Read||mood'), hint: msg('Warm and unobtrusive') },
+  { id: 'focus', label: msg('Focus||mood'), hint: msg('Steady, with a gentle pulse') },
+  { id: 'relax', label: msg('Relax||mood'), hint: msg('Slow and open') },
+  { id: 'sleep', label: msg('Sleep||mood'), hint: msg('Low, dark and very slow') },
 ]
 
 export type LayerId = 'rain' | 'thunder' | 'fire' | 'waves' | 'wind' | 'night' | 'clock' | 'brown' | 'pink' | 'white'
@@ -75,16 +77,16 @@ export interface LayerInfo {
 }
 
 export const LAYERS: LayerInfo[] = [
-  { id: 'rain', label: 'Rain', group: 'Nature', tone: ['Drizzle', 'Downpour'] },
-  { id: 'thunder', label: 'Distant thunder', group: 'Nature', tone: ['Rare', 'Frequent'] },
-  { id: 'wind', label: 'Wind', group: 'Nature', tone: ['Breeze', 'Gale'] },
-  { id: 'waves', label: 'Sea waves', group: 'Nature', tone: ['Calm', 'Rough'] },
-  { id: 'night', label: 'Night crickets', group: 'Nature', tone: ['Few', 'Many'] },
-  { id: 'fire', label: 'Fireplace', group: 'Indoors', tone: ['Embers', 'Roaring'] },
-  { id: 'clock', label: 'Old clock', group: 'Indoors' },
-  { id: 'brown', label: 'Brown noise', group: 'Noise' },
-  { id: 'pink', label: 'Pink noise', group: 'Noise' },
-  { id: 'white', label: 'White noise', group: 'Noise' },
+  { id: 'rain', label: msg('Rain'), group: msg('Nature'), tone: [msg('Drizzle'), msg('Downpour')] },
+  { id: 'thunder', label: msg('Distant thunder'), group: msg('Nature'), tone: [msg('Rare'), msg('Frequent')] },
+  { id: 'wind', label: msg('Wind'), group: msg('Nature'), tone: [msg('Breeze'), msg('Gale')] },
+  { id: 'waves', label: msg('Sea waves'), group: msg('Nature'), tone: [msg('Calm'), msg('Rough')] },
+  { id: 'night', label: msg('Night crickets'), group: msg('Nature'), tone: [msg('Few'), msg('Many')] },
+  { id: 'fire', label: msg('Fireplace'), group: msg('Indoors'), tone: [msg('Embers'), msg('Roaring')] },
+  { id: 'clock', label: msg('Old clock'), group: msg('Indoors') },
+  { id: 'brown', label: msg('Brown noise'), group: msg('Noise') },
+  { id: 'pink', label: msg('Pink noise'), group: msg('Noise') },
+  { id: 'white', label: msg('White noise'), group: msg('Noise') },
 ]
 
 const off = (volume = 0.5, tone = 0.5): LayerState => ({ on: false, volume, tone })
@@ -115,13 +117,16 @@ export const DEFAULT_AMBIENCE: AmbienceSettings = {
 const scape = (mode: Mode, volume: number, energy: number, warmth: number) => ({ mode, volume, energy, warmth })
 
 export const BUILT_IN_SCENES: Scene[] = [
-  { id: 'reading-room', name: 'Reading room', soundscape: scape('read', 0.7, 0.45, 0.5), layers: {} },
-  { id: 'rainy-library', name: 'Rainy library', soundscape: scape('read', 0.55, 0.35, 0.4), layers: { rain: { volume: 0.55, tone: 0.4 }, thunder: { volume: 0.25, tone: 0.2 } } },
-  { id: 'cabin', name: 'Cabin by the fire', soundscape: scape('relax', 0.45, 0.3, 0.35), layers: { fire: { volume: 0.65, tone: 0.5 }, wind: { volume: 0.25, tone: 0.3 } } },
-  { id: 'seaside', name: 'Seaside', soundscape: scape('relax', 0.5, 0.4, 0.65), layers: { waves: { volume: 0.6, tone: 0.4 } } },
-  { id: 'deep-focus', name: 'Deep focus', soundscape: scape('focus', 0.6, 0.5, 0.5), layers: { brown: { volume: 0.3, tone: 0.5 } } },
-  { id: 'night-reading', name: 'Night reading', soundscape: scape('sleep', 0.6, 0.25, 0.25), layers: { night: { volume: 0.3, tone: 0.4 } } },
+  { id: 'reading-room', name: msg('Reading room'), soundscape: scape('read', 0.7, 0.45, 0.5), layers: {} },
+  { id: 'rainy-library', name: msg('Rainy library'), soundscape: scape('read', 0.55, 0.35, 0.4), layers: { rain: { volume: 0.55, tone: 0.4 }, thunder: { volume: 0.25, tone: 0.2 } } },
+  { id: 'cabin', name: msg('Cabin by the fire'), soundscape: scape('relax', 0.45, 0.3, 0.35), layers: { fire: { volume: 0.65, tone: 0.5 }, wind: { volume: 0.25, tone: 0.3 } } },
+  { id: 'seaside', name: msg('Seaside'), soundscape: scape('relax', 0.5, 0.4, 0.65), layers: { waves: { volume: 0.6, tone: 0.4 } } },
+  { id: 'deep-focus', name: msg('Deep focus'), soundscape: scape('focus', 0.6, 0.5, 0.5), layers: { brown: { volume: 0.3, tone: 0.5 } } },
+  { id: 'night-reading', name: msg('Night reading'), soundscape: scape('sleep', 0.6, 0.25, 0.25), layers: { night: { volume: 0.3, tone: 0.4 } } },
 ]
+
+/** Built-in scenes speak the language of the app; saved ones keep their name. */
+export const sceneName = (s: Scene) => (BUILT_IN_SCENES.some((b) => b.id === s.id) ? tr(s.name) : s.name)
 
 const modes = MODES.map((m) => m.id)
 const clamp01 = (n: unknown, d: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte'
   import CollectionTile from '../components/CollectionTile.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -32,16 +33,16 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">Browse</span>
-      <h1>Collections</h1>
+      <span class="subtitle">{tr('Browse')}</span>
+      <h1>{tr('Collections')}</h1>
     </div>
   </header>
 
-  <h2>My reading</h2>
+  <h2>{tr('My reading')}</h2>
   <div class="grid">
     <div in:rise={{ delay: 40 }}>
       <CollectionTile
-        name="Reading now"
+        name={tr('Reading now')}
         icon="reading"
         count={library.counts.reading}
         query={{ reading_only: true }}
@@ -53,18 +54,18 @@
       {@const toRead = library.toRead}
       <div in:rise={{ delay: 80 }}>
         <CollectionTile
-          name="To read"
+          name={tr('To read')}
           icon="bookmark"
           count={toRead.book_count}
           query={{ shelf_id: toRead.id }}
           tint="#2563eb"
-          onclick={() => nav.go(shelfRoute(toRead.id, 'To read', 'to-read'))}
+          onclick={() => nav.go(shelfRoute(toRead.id, tr('To read'), 'to-read'))}
         />
       </div>
     {/if}
     <div in:rise={{ delay: 120 }}>
       <CollectionTile
-        name="Favourites"
+        name={tr('Favourites')}
         icon="heart"
         count={library.counts.favorites}
         query={{ favorites_only: true }}
@@ -74,7 +75,7 @@
     </div>
     <div in:rise={{ delay: 160 }}>
       <CollectionTile
-        name="Finished"
+        name={tr('Finished')}
         icon="check"
         count={library.counts.finished}
         query={{ finished_only: true }}
@@ -84,7 +85,7 @@
     </div>
   </div>
 
-  <h2>My collections</h2>
+  <h2>{tr('My collections')}</h2>
   <div class="grid">
     {#each library.custom as shelf, i (shelf.id)}
       <div in:rise={{ delay: 40 + i * 40 }}>
@@ -102,17 +103,17 @@
     {#if creating}
       <form class="new editing" onsubmit={create} in:rise={{ y: 6, duration: 180 }}>
         <!-- svelte-ignore a11y_autofocus -->
-        <input placeholder="Collection name" bind:value={newName} maxlength="80" autofocus />
+        <input placeholder={tr('Collection name')} bind:value={newName} maxlength="80" autofocus />
         {#if error}<p class="error">{error}</p>{/if}
         <div class="actions">
-          <button type="button" class="ghost" onclick={() => ((creating = false), (error = null))}>Cancel</button>
-          <button type="submit" class="primary" disabled={!newName.trim()}>Create</button>
+          <button type="button" class="ghost" onclick={() => ((creating = false), (error = null))}>{tr('Cancel')}</button>
+          <button type="submit" class="primary" disabled={!newName.trim()}>{tr('Create')}</button>
         </div>
       </form>
     {:else}
       <button class="new" onclick={() => (creating = true)}>
         <span class="plus"><Icon name="plus" size={22} /></span>
-        New collection
+        {tr('New collection')}
       </button>
     {/if}
   </div>

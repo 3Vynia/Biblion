@@ -1,5 +1,6 @@
 // Typed wrappers around the Tauri commands in src-tauri/src/commands.rs.
 
+import { msg, tr } from './i18n.svelte'
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type {
@@ -176,11 +177,44 @@ export const comicPageUrl = (id: BookId, page: number) => convertFileSrc(`${id}/
 /** URL of a book file, served by the `book://` scheme. */
 export const bookUrl = (id: BookId) => convertFileSrc(String(id), 'book')
 
+// Messages of the backend that carry a name, a path or a system error.
+const BACKEND = [
+  msg('Cannot open folder {path}: {reason}'),
+  msg('Cannot open {path}: {reason}'),
+  msg('Cannot read {path}: {reason}'),
+  msg('{path} is not a folder'),
+  msg('{path} is already part of the library ({folder})'),
+  msg('Cannot save the backup: {reason}'),
+  msg('Cannot save the file: {reason}'),
+  msg('Cannot save the book: {reason}'),
+  msg('The folder {path} is not available'),
+  msg('Could not reach {site}: {reason}'),
+  msg('{site} has nothing for this book'),
+  msg('{site} asks to slow down. Try again in a minute.'),
+  msg('{site} answered with an error ({code})'),
+  msg('{site} sent something unexpected: {reason}'),
+  msg('This file is too big to be a Biblion backup.'),
+  msg('This is not a Biblion backup.'),
+  msg('This backup comes from a newer Biblion. Update the app to restore it.'),
+].map((text) => ({
+  text,
+  pattern: new RegExp(`^${text.replace(/[.()]/g, '\\$&').replace(/\{(\w+)\}/g, '(?<$1>.+?)')}$`, 's'),
+}))
+
+/** A message of the backend, in the language of the app when it is known. */
+export function backendText(message: string): string {
+  for (const { text, pattern } of BACKEND) {
+    const found = pattern.exec(message)
+    if (found) return tr(text, { ...found.groups })
+  }
+  return tr(message)
+}
+
 /** Readable message for anything a command (or the runtime) may throw. */
 export function errorMessage(e: unknown): string {
-  if (typeof e === 'string') return e
-  if (e && typeof e === 'object' && 'message' in e) return String((e as CmdError).message)
-  return 'Unexpected error'
+  if (typeof e === 'string') return backendText(e)
+  if (e && typeof e === 'object' && 'message' in e) return backendText(String((e as CmdError).message))
+  return tr('Unexpected error')
 }
 
 export const isCancelled = (e: unknown) =>

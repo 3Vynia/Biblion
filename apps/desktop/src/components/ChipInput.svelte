@@ -1,6 +1,7 @@
 <script lang="ts">
   // A list of names typed one by one: Enter or comma adds, Backspace on an
   // empty field takes the last one back for editing.
+  import { tr } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
 
   interface Props {
@@ -41,7 +42,7 @@
   {#each values as v, i (v)}
     <span class="chip">
       {v}
-      <button type="button" aria-label="Remove {v}" onclick={() => onchange(values.filter((_, j) => j !== i))}><Icon name="close" size={11} /></button>
+      <button type="button" aria-label={tr('Remove {v}', { v })} onclick={() => onchange(values.filter((_, j) => j !== i))}><Icon name="close" size={11} /></button>
     </span>
   {/each}
   <input bind:this={input} bind:value={text} onkeydown={onKey} onblur={add} aria-label={label} placeholder={values.length ? '' : placeholder} spellcheck="false" />

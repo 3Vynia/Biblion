@@ -2,12 +2,13 @@
   // Finds free books (Project Gutenberg) and audiobooks (LibriVox) and adds
   // them to the library. Nothing is asked for until a source is turned on and
   // the user searches; covers are only fetched for the book being looked at.
+  import { tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { onDestroy, onMount } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
-  import { formatBytes, formatDuration, languageName, plainText, plural } from '../lib/format'
+  import { formatBytes, formatDuration, languageName, plainText } from '../lib/format'
   import { free, SOURCES } from '../lib/free.svelte'
   import { rise } from '../lib/motion'
   import { nav } from '../lib/nav.svelte'
@@ -86,10 +87,10 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">Discover</span>
-      <h1>Free books</h1>
+      <span class="subtitle">{tr('Discover')}</span>
+      <h1>{tr('Free books')}</h1>
     </div>
-    <div class="segmented" role="radiogroup" aria-label="Source">
+    <div class="segmented" role="radiogroup" aria-label={tr('Source')}>
       {#each SOURCES as s (s.id)}
         <button role="radio" aria-checked={free.source === s.id} class:on={free.source === s.id} onclick={() => (unpick(), free.show(s.id))}>
           <Icon name={s.id === 'librivox' ? 'headphones' : 'reading'} size={14} />
@@ -103,22 +104,22 @@
     <div class="intro" in:rise={{ y: 10 }}>
       <div class="glow"><Icon name={info.id === 'librivox' ? 'headphones' : 'reading'} size={40} strokeWidth={1.4} /></div>
       <h2>{info.name}</h2>
-      <p>{info.what}</p>
-      <p class="hint">{info.sends} No account, and nothing about you or your library. You can turn it off in Settings.</p>
-      <button class="primary" onclick={() => turnOn(info.id)}>Turn on {info.name}</button>
+      <p>{tr(info.what)}</p>
+      <p class="hint">{tr(info.sends)} {tr('No account, and nothing about you or your library. You can turn it off in Settings.')}</p>
+      <button class="primary" onclick={() => turnOn(info.id)}>{tr('Turn on {name}', { name: info.name })}</button>
       {#if turnError}<p class="error">{turnError}</p>{/if}
     </div>
   {:else}
     <form onsubmit={search} in:rise={{ y: 6, delay: 40 }}>
       <label class="field">
         <Icon name="search" size={16} />
-        <input bind:this={field} bind:value={free.text} placeholder="Title or author" aria-label="Title or author" spellcheck="false" />
+        <input bind:this={field} bind:value={free.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
       </label>
-      <select bind:value={free.language} aria-label="Language" onchange={() => free.shown && search()}>
-        <option value="">Any language</option>
+      <select bind:value={free.language} aria-label={tr('Language')} onchange={() => free.shown && search()}>
+        <option value="">{tr('Any language')}</option>
         {#each LANGUAGES as l (l)}<option value={l}>{languageName(l)}</option>{/each}
       </select>
-      <button class="primary" type="submit" disabled={free.searching}>{free.text.trim() ? 'Search' : 'Most popular'}</button>
+      <button class="primary" type="submit" disabled={free.searching}>{free.text.trim() ? tr('Search') : tr('Most popular')}</button>
     </form>
 
     <div class="body" class:split={picked}>
@@ -127,19 +128,19 @@
           <div class="empty">
             <Icon name="globe" size={30} />
             <p>{free.error}</p>
-            <button onclick={() => search()}>Try again</button>
+            <button onclick={() => search()}>{tr('Try again')}</button>
           </div>
         {:else if free.searching && !free.items.length}
-          <div class="empty"><span class="spinner" aria-label="Searching"></span></div>
+          <div class="empty"><span class="spinner" aria-label={tr('Searching')}></span></div>
         {:else if !free.shown}
           <div class="empty">
             <Icon name="sparkle" size={34} strokeWidth={1.3} />
-            <p>Search for a title or an author, or leave it empty to see the most popular.</p>
+            <p>{tr('Search for a title or an author, or leave it empty to see the most popular.')}</p>
           </div>
         {:else if !free.items.length}
           <div class="empty">
             <Icon name="search" size={30} />
-            <p>Nothing found. Try fewer words, or any language.</p>
+            <p>{tr('Nothing found. Try fewer words, or any language.')}</p>
           </div>
         {:else}
           <div class="grid" class:dim={free.searching}>
@@ -150,9 +151,9 @@
                 <strong>{b.title}</strong>
                 <span class="by">{b.authors.slice(0, 2).join(', ')}</span>
                 {#if d?.state === 'done'}
-                  <span class="meta good"><Icon name="check" size={12} /> In your library</span>
+                  <span class="meta good"><Icon name="check" size={12} /> {tr('In your library')}</span>
                 {:else if d && d.state !== 'failed'}
-                  <span class="meta">Downloading…</span>
+                  <span class="meta">{tr('Downloading…')}</span>
                 {:else if b.duration}
                   <span class="meta">{formatDuration(b.duration * 1000)}</span>
                 {/if}
@@ -160,15 +161,15 @@
             {/each}
           </div>
           {#if free.more}
-            <button class="more" disabled={free.searching} onclick={() => free.search(true)}>{free.searching ? 'Loading…' : 'Show more'}</button>
+            <button class="more" disabled={free.searching} onclick={() => free.search(true)}>{free.searching ? tr('Loading…') : tr('Show more')}</button>
           {/if}
         {/if}
       </div>
 
       {#if picked}
         {#key picked.id}
-          <aside aria-label="About this book" in:rise={{ y: 14 }}>
-            <button class="ghost close" onclick={unpick} aria-label="Close"><Icon name="close" size={16} /></button>
+          <aside aria-label={tr('About this book')} in:rise={{ y: 14 }}>
+            <button class="ghost close" onclick={unpick} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
             <div class="big-cover" class:square={free.source === 'librivox' && cover}>
               {#if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
             </div>
@@ -177,14 +178,14 @@
 
             {#if detailsError}
               <p class="error">{detailsError}</p>
-              <button onclick={() => picked && pick(picked)}>Try again</button>
+              <button onclick={() => picked && pick(picked)}>{tr('Try again')}</button>
             {:else if !details}
-              <span class="spinner" aria-label="Loading"></span>
+              <span class="spinner" aria-label={tr('Loading')}></span>
             {:else}
               <p class="facts">
                 {[
                   details.languages.map(languageName).join(', '),
-                  free.source === 'librivox' && details.parts ? `${details.parts} ${plural(details.parts, 'chapter')}` : '',
+                  free.source === 'librivox' && details.parts ? trn(details.parts, '{n} chapter', '{n} chapters') : '',
                   picked.duration ? formatDuration(picked.duration * 1000) : '',
                   details.size ? formatBytes(details.size) : '',
                 ]
@@ -195,31 +196,31 @@
               {#if ownedId !== null}
                 <button class="primary wide" onclick={() => ownedId !== null && onopen(ownedId)}>
                   <Icon name={free.source === 'librivox' ? 'headphones' : 'reading'} size={16} />
-                  {free.source === 'librivox' ? 'Listen' : 'Read'}
+                  {free.source === 'librivox' ? tr('Listen') : tr('Read')}
                 </button>
               {:else if download?.state === 'done'}
-                <p class="hint">Downloaded. It will show up in your library after the next scan.</p>
+                <p class="hint">{tr('Downloaded. It will show up in your library after the next scan.')}</p>
               {:else if download && download.state !== 'failed'}
-                <div class="progress" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(fraction * 100)}>
+                <div class="progress" role="progressbar" aria-label={tr('Download')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(fraction * 100)}>
                   <span style:width="{fraction * 100}%"></span>
                 </div>
                 <div class="progress-row">
-                  <span>{formatBytes(download.done)}{download.total ? ` of ${formatBytes(download.total)}` : ''}</span>
+                  <span>{download.total ? tr('{done} of {total}', { done: formatBytes(download.done), total: formatBytes(download.total) }) : formatBytes(download.done)}</span>
                   <button class="ghost" disabled={download.state === 'stopping'} onclick={() => picked && free.stop(free.source, picked.id)}>
-                    {download.state === 'stopping' ? 'Stopping…' : 'Cancel'}
+                    {download.state === 'stopping' ? tr('Stopping…') : tr('Cancel')}
                   </button>
                 </div>
               {:else if !details.parts}
-                <p class="hint">There is no version of this one that Biblion can open.</p>
+                <p class="hint">{tr('There is no version of this one that Biblion can open.')}</p>
               {:else if !details.path}
-                <p class="hint">Choose a folder for your {info.one}s first, under Library in Settings.</p>
-                <button class="wide" onclick={() => nav.go({ name: 'settings' })}>Open Settings</button>
+                <p class="hint">{info.one === 'audiobook' ? tr('Choose a folder for your audiobooks first, under Library in Settings.') : tr('Choose a folder for your books first, under Library in Settings.')}</p>
+                <button class="wide" onclick={() => nav.go({ name: 'settings' })}>{tr('Open Settings')}</button>
               {:else}
                 {#if download?.error}<p class="error">{download.error}</p>{/if}
                 <button class="primary wide" onclick={() => details && free.start(free.source, details)}>
-                  <Icon name="save" size={16} /> Add to library
+                  <Icon name="save" size={16} /> {tr('Add to library')}
                 </button>
-                <p class="where" title={details.path}>Goes to {details.path}</p>
+                <p class="where" title={details.path}>{tr('Goes to {path}', { path: details.path })}</p>
               {/if}
 
               {#if details.description}<p class="description">{plainText(details.description)}</p>{/if}
@@ -227,10 +228,9 @@
                 <div class="chips">{#each details.subjects as s (s)}<span>{s}</span>{/each}</div>
               {/if}
               <p class="rights">
-                {details.rights ?? 'No copyright information.'}
-                Its rights are checked for the United States; elsewhere, check your country’s law.
+                {tr('{rights} Its rights are checked for the United States; elsewhere, check your country’s law.', { rights: details.rights ?? tr('No copyright information.') })}
               </p>
-              <button class="ghost link" onclick={() => details && openUrl(details.url)}><Icon name="globe" size={14} /> See its page</button>
+              <button class="ghost link" onclick={() => details && openUrl(details.url)}><Icon name="globe" size={14} /> {tr('See its page')}</button>
             {/if}
           </aside>
         {/key}

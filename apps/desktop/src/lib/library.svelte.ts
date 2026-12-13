@@ -1,10 +1,11 @@
 // Library-wide state shared by the sidebar, home and details: counts,
 // collections and a "something changed" signal for views to refresh.
 
+import { msg } from './i18n.svelte'
 import { api } from './api'
 import type { LibraryStats, Shelf } from './types'
 
-export const TO_READ = 'To read'
+export const TO_READ = msg('To read')
 
 class LibraryState {
   stats = $state<LibraryStats | null>(null)

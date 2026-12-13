@@ -2,6 +2,7 @@
   // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
+  import { msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { api, bookUrl, errorMessage } from '../lib/api'
@@ -62,6 +63,7 @@
   let minutesLeft = $state<number | null>(null)
   let toc = $state<TocItem[]>([])
   let panel = $state<Panel>(null)
+  const PANEL_LABEL = { toc: msg('Contents'), search: msg('Search'), notes: msg('Notes'), ambience: msg('Ambience'), settings: msg('Reading settings') }
   let barsVisible = $state(true)
   let positionSlider = $state<HTMLInputElement>()
   let footnote = $state<{ visible: boolean; type: string | null }>({ visible: false, type: null })
@@ -195,9 +197,9 @@
   async function recolor(a: Annotation, color: HighlightColor) {
     if (a.color === color) return
     const ok = await confirm({
-      title: `Change this highlight to ${HIGHLIGHT_COLORS[color].label.toLowerCase()}?`,
-      message: 'Its note and place in the book stay the same.',
-      confirmLabel: 'Change colour',
+      title: tr('Change this highlight to {color}?', { color: tr(HIGHLIGHT_COLORS[color].label).toLowerCase() }),
+      message: tr('Its note and place in the book stay the same.'),
+      confirmLabel: tr('Change colour'),
     })
     if (!ok) return
     await api.updateAnnotation(a.id, null, color)
@@ -213,11 +215,11 @@
   async function deleteAnnotation(a: Annotation) {
     const isBookmark = a.kind === 'bookmark'
     const ok = await confirm({
-      title: isBookmark ? 'Remove this bookmark?' : 'Delete this highlight?',
+      title: isBookmark ? tr('Remove this bookmark?') : tr('Delete this highlight?'),
       message: isBookmark
-        ? `${a.chapter ?? 'This page'} · ${Math.round(a.percent * 100)}%`
-        : `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”${a.note ? '\nIts note will be deleted too.' : ''}\nThis can't be undone.`,
-      confirmLabel: isBookmark ? 'Remove bookmark' : 'Delete highlight',
+        ? `${a.chapter ?? tr('This page')} · ${Math.round(a.percent * 100)}%`
+        : `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”${a.note ? '\n' + tr('Its note will be deleted too.') : ''}\n${tr("This can't be undone.")}`,
+      confirmLabel: isBookmark ? tr('Remove bookmark') : tr('Delete highlight'),
       danger: true,
     })
     if (!ok) return
@@ -457,7 +459,7 @@
     Overlayer = overlayer.Overlayer
     CFI = cfi
     const res = await fetch(bookUrl(book.id))
-    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`)
+    if (!res.ok) throw new Error((await res.text()) || tr('HTTP {status}', { status: res.status }))
     const blob = await res.blob()
     const file = new File([blob], `book.${isDocument(book.format) ? 'epub' : book.format}`, { type: blob.type })
 
@@ -520,7 +522,7 @@
   class="reader"
   role="dialog"
   aria-modal="true"
-  aria-label="Reading {title}"
+  aria-label={tr('Reading {title}', { title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
   style:--r-bg={theme.bg}
   style:--r-fg={theme.fg}
@@ -534,7 +536,7 @@
   style:--overlayer-highlight-blend-mode={theme.dark ? 'screen' : 'multiply'}
 >
   <header class:hidden={!barsVisible}>
-    <button class="icon" onclick={onclose} title="Back to the library (Esc)" aria-label="Back to the library"
+    <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}
       ><Icon name="chevronLeft" size={20} /></button
     >
     <div class="heading">
@@ -546,91 +548,91 @@
       class:marked={!!pageBookmark}
       onclick={toggleBookmark}
       disabled={status !== 'ready'}
-      title={pageBookmark ? 'Remove bookmark (B)' : 'Bookmark this page (B)'}
-      aria-label={pageBookmark ? 'Remove bookmark' : 'Bookmark this page'}
+      title={pageBookmark ? tr('Remove bookmark (B)') : tr('Bookmark this page (B)')}
+      aria-label={pageBookmark ? tr('Remove bookmark') : tr('Bookmark this page')}
       aria-pressed={!!pageBookmark}
     >
       <Icon name="bookmark" size={18} filled={!!pageBookmark} />
     </button>
-    <button class="icon" class:on={panel === 'toc'} onclick={() => togglePanel('toc')} title="Contents (T)" aria-label="Contents"
+    <button class="icon" class:on={panel === 'toc'} onclick={() => togglePanel('toc')} title={tr('Contents (T)')} aria-label={tr('Contents')}
       ><Icon name="menu" size={18} /></button
     >
     <button
       class="icon"
       class:on={panel === 'notes'}
       onclick={() => togglePanel('notes')}
-      title="Highlights and bookmarks (N)"
-      aria-label="Highlights and bookmarks"><Icon name="quote" size={18} /></button
+      title={tr('Highlights and bookmarks (N)')}
+      aria-label={tr('Highlights and bookmarks')}><Icon name="quote" size={18} /></button
     >
     <button
       class="icon"
       class:on={panel === 'search'}
       onclick={() => togglePanel('search')}
-      title="Search in book (Ctrl+F)"
-      aria-label="Search in book"><Icon name="search" size={18} /></button
+      title={tr('Search in book (Ctrl+F)')}
+      aria-label={tr('Search in book')}><Icon name="search" size={18} /></button
     >
     <button
       class="icon"
       class:on={panel === 'ambience'}
       class:playing={ambience.playing}
       onclick={() => togglePanel('ambience')}
-      title="Ambience (M)"
-      aria-label="Ambience"><Icon name="sound" size={18} /></button
+      title={tr('Ambience (M)')}
+      aria-label={tr('Ambience')}><Icon name="sound" size={18} /></button
     >
     <button
       class="icon"
       class:on={panel === 'settings'}
       onclick={() => togglePanel('settings')}
-      title="Reading settings (A)"
-      aria-label="Reading settings">Aa</button
+      title={tr('Reading settings (A)')}
+      aria-label={tr('Reading settings')}>Aa</button
     >
   </header>
 
   <div class="stage">
     <div class="book" bind:this={host} bind:clientWidth={bookWidth}>
       {#if status === 'loading'}
-        <p class="message">Opening book…</p>
+        <p class="message">{tr('Opening book…')}</p>
       {:else if status === 'error'}
         <div class="message">
-          <p class="error">This book could not be opened.</p>
+          <p class="error">{tr('This book could not be opened.')}</p>
           <p>{error}</p>
-          <button onclick={onclose}>Back to the library</button>
+          <button onclick={onclose}>{tr('Back to the library')}</button>
         </div>
       {/if}
     </div>
 
     {#if panel && status === 'ready'}
-      <aside class="panel" aria-label={panel}>
+      <aside class="panel" aria-label={tr(PANEL_LABEL[panel])}>
         {#if panel === 'toc'}
-          <h3>Contents</h3>
+          <h3>{tr('Contents')}</h3>
           <TocPanel {toc} currentHref={tocHref} ongo={go} />
         {:else if panel === 'notes'}
-          <h3>Notes</h3>
+          <h3>{tr('Notes')}</h3>
           <NotesPanel {annotations} ongo={goToAnnotation} ondelete={deleteAnnotation} oncopyall={copyAllNotes} />
         {:else if panel === 'ambience'}
-          <h3>Ambience</h3>
+          <h3>{tr('Ambience')}</h3>
           <AmbiencePanel compact />
         {:else if panel === 'search'}
-          <h3>Search</h3>
+          <h3>{tr('Search')}</h3>
           <SearchPanel {view} ongo={(cfi) => view.goTo(cfi)} />
         {:else}
-          <h3>Reading settings</h3>
+          <h3>{tr('Reading settings')}</h3>
           <SettingsPanel />
         {/if}
       </aside>
     {/if}
 
-    <div class="footnote" class:visible={footnote.visible} role="dialog" aria-label="Footnote">
+    <div class="footnote" class:visible={footnote.visible} role="dialog" aria-label={tr('Footnote')}>
       <div class="footnote-head">
-        <span>{footnote.type === 'endnote' ? 'Endnote' : footnote.type === 'definition' ? 'Definition' : 'Note'}</span>
-        <button class="icon" onclick={closeFootnote} aria-label="Close note">✕</button>
+        <span>{footnote.type === 'endnote' ? tr('Endnote') : footnote.type === 'definition' ? tr('Definition') : tr('Note')}</span>
+        <button class="icon" onclick={closeFootnote} aria-label={tr('Close note')}>✕</button>
       </div>
       <div class="footnote-body" bind:this={footnoteHost}></div>
     </div>
   </div>
 
   <footer class:hidden={!barsVisible}>
-    <span class="meta">{page ? `Page ${page.current} of ${page.total}` : ''}</span>
+    <span class="meta">{page ? tr('Page {current} of {total}', { current: page.current, total: page.total }) : ''}</span>
     <input
       type="range"
       min="0"
@@ -641,13 +643,13 @@
       oninput={(e) => (sliderValue = Number(e.currentTarget.value))}
       onchange={commitSlider}
       disabled={status !== 'ready'}
-      aria-label="Position in book"
+      aria-label={tr('Position in book')}
       bind:this={positionSlider}
     />
     <span class="meta right">
       {Math.round((sliderValue !== null ? sliderValue / 1000 : fraction) * 100)}%
       {#if minutesLeft && sliderValue === null}
-        · {formatMinutes(minutesLeft)} left in chapter{/if}
+        · {tr('{time} left in chapter', { time: formatMinutes(minutesLeft) })}{/if}
     </span>
   </footer>
 

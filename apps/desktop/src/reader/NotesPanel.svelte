@@ -1,5 +1,6 @@
 <script lang="ts">
   // The open book's highlights and bookmarks, in reading order.
+  import { tr } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import { highlightValue } from '../lib/highlights'
   import { rise } from '../lib/motion'
@@ -30,10 +31,10 @@
 
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected={tab === 'highlight'} class:on={tab === 'highlight'} onclick={() => (tab = 'highlight')}>
-    Highlights <span>{highlights.length}</span>
+    {tr('Highlights')} <span>{highlights.length}</span>
   </button>
   <button role="tab" aria-selected={tab === 'bookmark'} class:on={tab === 'bookmark'} onclick={() => (tab = 'bookmark')}>
-    Bookmarks <span>{bookmarks.length}</span>
+    {tr('Bookmarks')} <span>{bookmarks.length}</span>
   </button>
 </div>
 
@@ -42,8 +43,8 @@
     <Icon name={tab === 'highlight' ? 'quote' : 'bookmark'} size={28} strokeWidth={1.4} />
     <p>
       {tab === 'highlight'
-        ? 'Select text in the book to highlight it or add a note.'
-        : 'Use the bookmark button at the top to mark a page.'}
+        ? tr('Select text in the book to highlight it or add a note.')
+        : tr('Use the bookmark button at the top to mark a page.')}
     </p>
   </div>
 {:else}
@@ -51,22 +52,22 @@
     {#each shown as a, i (a.id)}
       <li in:rise={{ delay: Math.min(i, 8) * 30, y: 6, duration: 200 }}>
         <button class="entry" style:--c={highlightValue(a.color)} onclick={() => ongo(a)}>
-          <span class="meta">{a.chapter ?? 'Untitled'} · {Math.round(a.percent * 100)}%</span>
+          <span class="meta">{a.chapter ?? tr('Untitled')} · {Math.round(a.percent * 100)}%</span>
           {#if a.kind === 'highlight'}
             <span class="text">{a.text}</span>
             {#if a.note}<span class="note"><Icon name="note" size={12} /> {a.note}</span>{/if}
           {:else}
-            <span class="text plain">{a.text || 'Bookmarked page'}</span>
+            <span class="text plain">{a.text || tr('Bookmarked page')}</span>
           {/if}
         </button>
-        <button class="remove" onclick={() => ondelete(a)} title="Delete" aria-label="Delete"><Icon name="trash" size={14} /></button>
+        <button class="remove" onclick={() => ondelete(a)} title={tr('Delete')} aria-label={tr('Delete')}><Icon name="trash" size={14} /></button>
       </li>
     {/each}
   </ul>
   {#if tab === 'highlight'}
     <button class="copy-all" onclick={copyAll}>
       <Icon name={copied ? 'check' : 'copy'} size={14} />
-      {copied ? 'Copied' : 'Copy all as Markdown'}
+      {copied ? tr('Copied') : tr('Copy all as Markdown')}
     </button>
   {/if}
 {/if}

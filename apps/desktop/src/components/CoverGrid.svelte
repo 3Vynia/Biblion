@@ -2,6 +2,7 @@
   // Virtualised cover grid: only the rows in view (plus a few above and
   // below) exist in the DOM, whatever the size of the library. Data comes
   // from a PageCache that loads pages of 200 books on demand.
+  import { tr } from '../lib/i18n.svelte'
   import type { PageCache } from '../lib/pageCache'
   import type { BookSummary } from '../lib/types'
   import { CAPTION, GAP, gridMetrics, visibleRows } from '../lib/gridLayout'
@@ -128,7 +129,7 @@
   onscroll={() => (scrollTop = viewport.scrollTop)}
   role="grid"
   aria-rowcount={metrics.rows}
-  aria-label="Books"
+  aria-label={tr('Books')}
   tabindex="-1"
   onkeydown={onKey}
   onfocusin={(e) => {
@@ -169,16 +170,16 @@
             {/if}
             <div class="cover" style:height="{metrics.coverHeight}px">
               <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} />
-              {#if book.favorite}<span class="fav" aria-label="Favourite">♥</span>{/if}
+              {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>
               {/if}
-              <span class="badge">{book.format === 'audio' ? 'AUDIOBOOK' : book.format.toUpperCase()}</span>
+              <span class="badge">{book.format === 'audio' ? tr('AUDIOBOOK') : book.format.toUpperCase()}</span>
             </div>
             {#if captions}
               <div class="caption">
                 <div class="title">{book.title}</div>
-                <div class="author">{book.authors.join(', ') || 'Unknown author'}</div>
+                <div class="author">{book.authors.join(', ') || tr('Unknown author')}</div>
               </div>
             {/if}
           </button>

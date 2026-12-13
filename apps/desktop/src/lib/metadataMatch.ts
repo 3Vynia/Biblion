@@ -2,6 +2,7 @@
 // changes picking one would make. Nothing is applied without the user
 // choosing it.
 
+import { msg } from './i18n.svelte'
 import type { MdCandidate, MdDetails, Metadata, SourceResults } from './types'
 
 export type FieldId = 'title' | 'subtitle' | 'authors' | 'published' | 'description' | 'tags'
@@ -34,30 +35,30 @@ const yearOf = (published: string | null) => published?.match(/\d{4}/)?.[0] ?? '
 export function proposedChanges(m: Metadata, c: MdCandidate, work: MdDetails | null): Change[] {
   const changes: Change[] = []
   const title = m.title ?? ''
-  if (c.title && !same(title, c.title)) changes.push({ field: 'title', label: 'Title', current: title, next: c.title, suggested: !title })
+  if (c.title && !same(title, c.title)) changes.push({ field: 'title', label: msg('Title'), current: title, next: c.title, suggested: !title })
 
   const subtitle = m.subtitle ?? ''
   if (c.subtitle && !same(subtitle, c.subtitle))
-    changes.push({ field: 'subtitle', label: 'Subtitle', current: subtitle, next: c.subtitle, suggested: !subtitle })
+    changes.push({ field: 'subtitle', label: msg('Subtitle'), current: subtitle, next: c.subtitle, suggested: !subtitle })
 
   const authors = m.authors.join(', ')
   if (c.authors.length && !same(authors, c.authors.join(', ')))
-    changes.push({ field: 'authors', label: c.authors.length > 1 ? 'Authors' : 'Author', current: authors, next: c.authors.join(', '), names: c.authors, suggested: !authors })
+    changes.push({ field: 'authors', label: c.authors.length > 1 ? msg('Authors') : msg('Author'), current: authors, next: c.authors.join(', '), names: c.authors, suggested: !authors })
 
   const year = yearOf(m.published)
   if (c.year && String(c.year) !== year)
-    changes.push({ field: 'published', label: 'First published', current: m.published ?? '', next: String(c.year), suggested: !year })
+    changes.push({ field: 'published', label: msg('First published'), current: m.published ?? '', next: String(c.year), suggested: !year })
 
   const description = c.description ?? work?.description ?? ''
   if (description && !same(m.description ?? '', description))
-    changes.push({ field: 'description', label: 'Description', current: m.description ?? '', next: description, suggested: !m.description?.trim() })
+    changes.push({ field: 'description', label: msg('Description'), current: m.description ?? '', next: description, suggested: !m.description?.trim() })
 
   const have = new Set(m.tags.map(norm))
   // What it is ("Manhwa") is a subject too: it is how such books are browsed.
   const offered = [...(c.kind ? [c.kind] : []), ...(work?.subjects.length ? work.subjects : c.subjects)]
   const added = offered.filter((t, i) => !have.has(norm(t)) && offered.findIndex((o) => norm(o) === norm(t)) === i).slice(0, 8)
   if (added.length)
-    changes.push({ field: 'tags', label: 'Subjects', current: m.tags.join(', '), next: [...m.tags, ...added].join(', '), added, suggested: m.tags.length === 0 })
+    changes.push({ field: 'tags', label: msg('Subjects'), current: m.tags.join(', '), next: [...m.tags, ...added].join(', '), added, suggested: m.tags.length === 0 })
 
   return changes
 }

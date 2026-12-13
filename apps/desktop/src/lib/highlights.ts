@@ -1,11 +1,13 @@
 // Highlight colours, shared by the reader and the Notes screen.
 
+import { msg } from './i18n.svelte'
+
 export const HIGHLIGHT_COLORS = {
-  yellow: { label: 'Yellow', value: '#f4cf3d' },
-  green: { label: 'Green', value: '#6fcf82' },
-  blue: { label: 'Blue', value: '#5fb0f2' },
-  pink: { label: 'Pink', value: '#f28bb3' },
-  purple: { label: 'Purple', value: '#ad8bf2' },
+  yellow: { label: msg('Yellow'), value: '#f4cf3d' },
+  green: { label: msg('Green'), value: '#6fcf82' },
+  blue: { label: msg('Blue'), value: '#5fb0f2' },
+  pink: { label: msg('Pink'), value: '#f28bb3' },
+  purple: { label: msg('Purple'), value: '#ad8bf2' },
 } as const
 
 export type HighlightColor = keyof typeof HIGHLIGHT_COLORS

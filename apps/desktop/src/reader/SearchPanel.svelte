@@ -1,5 +1,6 @@
 <script lang="ts">
   // Full-text search inside the open book (foliate-js `view.search`).
+  import { tr, trn } from '../lib/i18n.svelte'
   import { onDestroy } from 'svelte'
 
   interface Excerpt {
@@ -54,7 +55,7 @@
         if (result === 'done') break
         if (result.progress !== undefined) progress = result.progress
         if (result.subitems) {
-          groups = [...groups, { label: result.label || 'Section', subitems: result.subitems }]
+          groups = [...groups, { label: result.label || tr('Section'), subitems: result.subitems }]
           count += result.subitems.length
           if (count >= MAX_RESULTS) {
             truncated = true
@@ -77,8 +78,8 @@
 
 <form onsubmit={search}>
   <!-- svelte-ignore a11y_autofocus -->
-  <input type="search" placeholder="Search in this book" bind:value={query} autofocus />
-  <button type="submit" disabled={query.trim().length < 2}>Search</button>
+  <input type="search" placeholder={tr('Search in this book')} bind:value={query} autofocus />
+  <button type="submit" disabled={query.trim().length < 2}>{tr('Search')}</button>
 </form>
 
 {#if searching}
@@ -87,7 +88,7 @@
 
 {#if count > 0 || (!searching && searched.length >= 2)}
   <p class="summary">
-    {count === 0 ? 'No matches.' : `${count}${truncated ? '+' : ''} matches`}
+    {count === 0 ? tr('No matches.') : trn(count, '{found} match', '{found} matches', { found: `${count}${truncated ? '+' : ''}` })}
   </p>
 {/if}
 

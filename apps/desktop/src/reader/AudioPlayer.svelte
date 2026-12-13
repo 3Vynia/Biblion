@@ -1,6 +1,7 @@
 <script lang="ts">
   // The audiobook screen. Playback lives in lib/listen/player, so closing
   // this only hides it: the book keeps playing in the small player.
+  import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
@@ -42,7 +43,7 @@
   const inChapter = $derived(dragging ?? (chapter ? player.position - chapter.start : 0))
   const left = $derived(t ? (t.seconds - player.position) / player.speed : 0)
   const sleepLabel = $derived(
-    !player.sleep ? 'Sleep timer' : 'left' in player.sleep ? clock(player.sleep.left) : 'End of chapter',
+    !player.sleep ? tr('Sleep timer') : 'left' in player.sleep ? clock(player.sleep.left) : tr('End of chapter'),
   )
   const speedLabel = (v: number) => `${Number(v.toFixed(2))}×`
 
@@ -70,7 +71,8 @@
         book_id: book.id,
         kind: 'bookmark',
         locator: player.locator(),
-        text: `At ${clock(player.position)}`,
+        // Kept in English: the list shows only the time.
+        text: 'At ' + clock(player.position),
         note: null,
         color: null,
         chapter: chapter.title,
@@ -87,9 +89,9 @@
 
   async function removeBookmark(a: Annotation) {
     const ok = await confirm({
-      title: 'Remove this bookmark?',
-      message: `${a.chapter ?? player.title} · ${a.text}`,
-      confirmLabel: 'Remove bookmark',
+      title: tr('Remove this bookmark?'),
+      message: `${a.chapter ?? player.title} · ${a.text.replace(/^At /, '')}`,
+      confirmLabel: tr('Remove bookmark'),
       danger: true,
     })
     if (!ok) return
@@ -179,24 +181,24 @@
   aria-modal="true"
   tabindex="-1"
   onmousedown={keepFocus}
-  aria-label="Listening to {player.title}"
+  aria-label={tr('Listening to {title}', { title: player.title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
 >
   <div class="backdrop" aria-hidden="true"><BookCover title={player.title} coverKey={book.cover_key} lazy={false} bare /></div>
 
   <header>
-    <button class="icon" onclick={onclose} title="Back to the library (Esc)" aria-label="Back to the library"><Icon name="chevronLeft" size={20} /></button>
+    <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}><Icon name="chevronLeft" size={20} /></button>
     <span class="spacer"></span>
-    <button class="text" onclick={stop} title="Save the place and stop">Stop listening</button>
+    <button class="text" onclick={stop} title={tr('Save the place and stop')}>{tr('Stop listening')}</button>
   </header>
 
   {#if player.status === 'error'}
     <div class="message" role="alert">
-      <h2>This audiobook cannot be played</h2>
+      <h2>{tr('This audiobook cannot be played')}</h2>
       <p>{player.error}</p>
       <div>
-        <button onclick={() => player.open(book, startAt)}>Try again</button>
-        <button onclick={stop}>Back to the library</button>
+        <button onclick={() => player.open(book, startAt)}>{tr('Try again')}</button>
+        <button onclick={stop}>{tr('Back to the library')}</button>
       </div>
     </div>
   {:else}
@@ -223,24 +225,24 @@
             use:rangeFill={[inChapter, chapter?.seconds]}
             oninput={(e) => (dragging = Number(e.currentTarget.value))}
             onchange={drop}
-            aria-label="Place in the chapter"
+            aria-label={tr('Place in the chapter')}
             aria-valuetext="{clock(inChapter)} of {clock(chapter?.seconds ?? 0)}"
           />
           <div class="times"><span>{clock(inChapter)}</span><span>−{clock((chapter?.seconds ?? 0) - inChapter)}</span></div>
         </div>
 
         <div class="controls">
-          <button class="icon" onclick={() => player.previousChapter()} title="Previous chapter ([)" aria-label="Previous chapter"><Icon name="skip-back" size={22} filled /></button>
-          <button class="icon jump" onclick={() => player.skip(-BACK_SECONDS)} title="Back {BACK_SECONDS} seconds (←)" aria-label="Back {BACK_SECONDS} seconds"
+          <button class="icon" onclick={() => player.previousChapter()} title={tr('Previous chapter ([)')} aria-label={tr('Previous chapter')}><Icon name="skip-back" size={22} filled /></button>
+          <button class="icon jump" onclick={() => player.skip(-BACK_SECONDS)} title={tr('Back {n} seconds (←)', { n: BACK_SECONDS })} aria-label={tr('Back {n} seconds', { n: BACK_SECONDS })}
             ><Icon name="rewind" size={38} strokeWidth={1.4} /><span>{BACK_SECONDS}</span></button
           >
-          <button class="play" onclick={() => player.toggle()} disabled={player.status !== 'ready'} title={player.playing ? 'Pause (Space)' : 'Play (Space)'} aria-label={player.playing ? 'Pause' : 'Play'}
+          <button class="play" onclick={() => player.toggle()} disabled={player.status !== 'ready'} title={player.playing ? tr('Pause (Space)') : tr('Play (Space)')} aria-label={player.playing ? tr('Pause') : tr('Play')}
             ><Icon name={player.playing ? 'pause' : 'play'} size={34} filled /></button
           >
-          <button class="icon jump" onclick={() => player.skip(FORWARD_SECONDS)} title="Forward {FORWARD_SECONDS} seconds (→)" aria-label="Forward {FORWARD_SECONDS} seconds"
+          <button class="icon jump" onclick={() => player.skip(FORWARD_SECONDS)} title={tr('Forward {n} seconds (→)', { n: FORWARD_SECONDS })} aria-label={tr('Forward {n} seconds', { n: FORWARD_SECONDS })}
             ><Icon name="forward" size={38} strokeWidth={1.4} /><span>{FORWARD_SECONDS}</span></button
           >
-          <button class="icon" onclick={() => player.nextChapter()} title="Next chapter (])" aria-label="Next chapter"><Icon name="skip-forward" size={22} filled /></button>
+          <button class="icon" onclick={() => player.nextChapter()} title={tr('Next chapter (])')} aria-label={tr('Next chapter')}><Icon name="skip-forward" size={22} filled /></button>
         </div>
 
         {#if t}
@@ -258,27 +260,27 @@
               {/each}
             </div>
             <div class="times">
-              <span>{Math.floor((player.position / t.seconds) * 100)}% of the book</span>
-              <span>{timeLeft(left)} left{player.speed === 1 ? '' : ` at ${speedLabel(player.speed)}`}</span>
+              <span>{tr('{position}% of the book', { position: Math.floor((player.position / t.seconds) * 100) })}</span>
+              <span>{player.speed === 1 ? tr('{time} left', { time: timeLeft(left) }) : tr('{time} left at {speed}', { time: timeLeft(left), speed: speedLabel(player.speed) })}</span>
             </div>
           </div>
         {/if}
 
         <div class="tools">
-          <button class:on={panel === 'speed'} onclick={() => (panel = panel === 'speed' ? null : 'speed')} aria-expanded={panel === 'speed'} aria-label="Speed, {speedLabel(player.speed)}"
-            ><strong>{speedLabel(player.speed)}</strong> Speed</button
+          <button class:on={panel === 'speed'} onclick={() => (panel = panel === 'speed' ? null : 'speed')} aria-expanded={panel === 'speed'} aria-label={tr('Speed, {speed}', { speed: speedLabel(player.speed) })}
+            ><strong>{speedLabel(player.speed)}</strong> {tr('Speed')}</button
           >
           <button class:on={panel === 'sleep' || player.sleep !== null} onclick={() => (panel = panel === 'sleep' ? null : 'sleep')} aria-expanded={panel === 'sleep'}
             ><Icon name="moon" size={16} /> {sleepLabel}</button
           >
-          <button onclick={addBookmark} disabled={!t} title="Bookmark this moment (B)"
-            ><Icon name={marked ? 'check' : 'bookmark'} size={16} /> {marked ? 'Saved' : 'Bookmark'}</button
+          <button onclick={addBookmark} disabled={!t} title={tr('Bookmark this moment (B)')}
+            ><Icon name={marked ? 'check' : 'bookmark'} size={16} /> {marked ? tr('Saved') : tr('Bookmark')}</button
           >
         </div>
 
         {#if panel === 'speed'}
           <div class="panel" use:reveal in:rise={{ y: -6, duration: 180 }}>
-            <div class="choices" role="radiogroup" aria-label="Speed">
+            <div class="choices" role="radiogroup" aria-label={tr('Speed')}>
               {#each SPEEDS as s (s)}
                 <button role="radio" aria-checked={player.speed === s} class:on={player.speed === s} onclick={() => player.setSpeed(s)}>{speedLabel(s)}</button>
               {/each}
@@ -291,7 +293,7 @@
               value={player.speed}
               use:rangeFill={player.speed}
               oninput={(e) => player.setSpeed(Number(e.currentTarget.value))}
-              aria-label="Exact speed"
+              aria-label={tr('Exact speed')}
               aria-valuetext={speedLabel(player.speed)}
             />
           </div>
@@ -299,10 +301,10 @@
           <div class="panel" use:reveal in:rise={{ y: -6, duration: 180 }}>
             <div class="choices">
               {#each SLEEP_MINUTES as m (m)}
-                <button onclick={() => (player.sleepIn(m), (panel = null))}>{m} min</button>
+                <button onclick={() => (player.sleepIn(m), (panel = null))}>{tr('{m} min', { m })}</button>
               {/each}
-              <button onclick={() => (player.sleepAtChapterEnd(), (panel = null))}>End of chapter</button>
-              {#if player.sleep}<button class="off" onclick={() => (player.cancelSleep(), (panel = null))}>Turn off</button>{/if}
+              <button onclick={() => (player.sleepAtChapterEnd(), (panel = null))}>{tr('End of chapter')}</button>
+              {#if player.sleep}<button class="off" onclick={() => (player.cancelSleep(), (panel = null))}>{tr('Turn off')}</button>{/if}
             </div>
           </div>
         {/if}
@@ -311,8 +313,8 @@
 
       <aside>
         <div class="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'chapters'} class:on={tab === 'chapters'} onclick={() => (tab = 'chapters')}>Chapters <small>{t?.chapters.length ?? ''}</small></button>
-          <button role="tab" aria-selected={tab === 'bookmarks'} class:on={tab === 'bookmarks'} onclick={() => (tab = 'bookmarks')}>Bookmarks <small>{bookmarks.length || ''}</small></button>
+          <button role="tab" aria-selected={tab === 'chapters'} class:on={tab === 'chapters'} onclick={() => (tab = 'chapters')}>{tr('Chapters')} <small>{t?.chapters.length ?? ''}</small></button>
+          <button role="tab" aria-selected={tab === 'bookmarks'} class:on={tab === 'bookmarks'} onclick={() => (tab = 'bookmarks')}>{tr('Bookmarks')} <small>{bookmarks.length || ''}</small></button>
         </div>
         <div class="list" bind:this={list}>
           {#if tab === 'chapters'}
@@ -323,7 +325,7 @@
                   {#if on}<span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>{:else}{c.index + 1}{/if}
                 </span>
                 <span class="name">{c.title}</span>
-                <span class="len">{c.seconds ? clock(c.seconds) : 'Unreadable'}</span>
+                <span class="len">{c.seconds ? clock(c.seconds) : tr('Unreadable')}</span>
               </button>
             {/each}
           {:else}
@@ -334,10 +336,10 @@
                   <span class="name">{a.chapter ?? player.title}</span>
                   <span class="len">{a.text.replace(/^At /, '')}</span>
                 </button>
-                <button class="icon" onclick={() => removeBookmark(a)} title="Remove bookmark" aria-label="Remove bookmark at {a.text.replace(/^At /, '')}"><Icon name="trash" size={15} /></button>
+                <button class="icon" onclick={() => removeBookmark(a)} title={tr('Remove bookmark')} aria-label={tr('Remove bookmark at {text}', { text: a.text.replace(/^At /, '') })}><Icon name="trash" size={15} /></button>
               </div>
             {:else}
-              <p class="empty">Press B to keep a moment of this book.</p>
+              <p class="empty">{tr('Press B to keep a moment of this book.')}</p>
             {/each}
           {/if}
         </div>

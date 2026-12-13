@@ -1,13 +1,14 @@
 <script lang="ts">
   // Any list of books: a section (reading now, favourites…), an author, a
   // series, a collection, a format, or search results.
+  import { msg, tr, trn } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import CoverGrid from '../components/CoverGrid.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import { deleteCollection, removeFromCollection, renameCollection } from '../lib/collections'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
-  import { formatCount, plural } from '../lib/format'
+  import { formatCount } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import { fly } from 'svelte/transition'
@@ -32,11 +33,11 @@
   let { title, subtitle, filter, sort: initialSort, text = '', onsearch, selectedId, onselect, onopen }: Props = $props()
 
   const SORTS: { value: SortBy; label: string }[] = [
-    { value: 'title', label: 'Title' },
-    { value: 'author', label: 'Author' },
-    { value: 'series', label: 'Series' },
-    { value: 'added_desc', label: 'Recently added' },
-    { value: 'recently_read', label: 'Recently read' },
+    { value: 'title', label: msg('Title') },
+    { value: 'author', label: msg('Author') },
+    { value: 'series', label: msg('Series||one') },
+    { value: 'added_desc', label: msg('Recently added') },
+    { value: 'recently_read', label: msg('Recently read') },
   ]
 
   // The screen is recreated per route, so the initial sort is enough.
@@ -50,12 +51,18 @@
   let media = $state<Media | null>(null)
   const mixed = $derived(!filter.media && !filter.format && library.audiobooks > 0 && library.books > 0)
   const MEDIA: [Media | null, string][] = [
-    [null, 'All'],
-    ['books', 'Books'],
-    ['audiobooks', 'Audiobooks'],
+    [null, msg('All')],
+    ['books', msg('Books')],
+    ['audiobooks', msg('Audiobooks')],
   ]
   const onlyAudio = $derived(filter.media === 'audiobooks' || media === 'audiobooks')
-  const noun = $derived(onlyAudio ? 'audiobook' : 'book')
+
+  const nothing = $derived.by(() => {
+    const searched = text.trim()
+    if (searched) return onlyAudio ? tr('No audiobooks match “{text}”.', { text: searched }) : tr('No books match “{text}”.', { text: searched })
+    if (Object.keys(extra).length) return onlyAudio ? tr('No audiobooks match these filters.') : tr('No books match these filters.')
+    return tr('Nothing here yet.')
+  })
 
   // In a collection, books can be picked and taken out. A collection the
   // user made (not "To read") can also be renamed or deleted.
@@ -198,41 +205,41 @@
 <div class="books">
   <header in:rise={{ y: 6 }}>
     {#if nav.canGoBack}
-      <button class="ghost back" onclick={() => nav.back()} aria-label="Back"><Icon name="chevronLeft" /></button>
+      <button class="ghost back" onclick={() => nav.back()} aria-label={tr('Back')}><Icon name="chevronLeft" /></button>
     {/if}
     <div class="heading">
       <div class="titles">
         {#if subtitle}<span class="subtitle">{subtitle}</span>{/if}
-        <h1>{searched ? `Results for “${searched}”` : title}</h1>
+        <h1>{searched ? tr('Results for “{searched}”', { searched }) : title}</h1>
       </div>
       <span class="count">
-        {#if total !== null}{formatCount(total)} {plural(total, noun)}{/if}
+        {#if total !== null}{onlyAudio ? trn(total, '{n} audiobook', '{n} audiobooks') : trn(total, '{n} book', '{n} books')}{/if}
       </span>
     </div>
     {#if mixed}
-      <div class="media" role="radiogroup" aria-label="Show">
+      <div class="media" role="radiogroup" aria-label={tr('Show')}>
         {#each MEDIA as [id, label] (label)}
-          <button role="radio" aria-checked={media === id} class:on={media === id} onclick={() => (media = id)}>{label}</button>
+          <button role="radio" aria-checked={media === id} class:on={media === id} onclick={() => (media = id)}>{tr(label)}</button>
         {/each}
       </div>
     {/if}
     <div class="tools">
       {#if shelf && !selecting && (total ?? 0) > 0}
-        <button class="ghost icon-btn" onclick={startSelecting} title="Select books to remove" aria-label="Select books"
+        <button class="ghost icon-btn" onclick={startSelecting} title={tr('Select books to remove')} aria-label={tr('Select books')}
           ><Icon name="select" size={16} /></button
         >
       {/if}
       {#if ownShelf && !selecting}
-        <button class="ghost icon-btn" onclick={rename} title="Rename collection" aria-label="Rename collection"
+        <button class="ghost icon-btn" onclick={rename} title={tr('Rename collection')} aria-label={tr('Rename collection')}
           ><Icon name="edit" size={16} /></button
         >
-        <button class="ghost icon-btn danger" onclick={remove} title="Delete collection" aria-label="Delete collection"
+        <button class="ghost icon-btn danger" onclick={remove} title={tr('Delete collection')} aria-label={tr('Delete collection')}
           ><Icon name="trash" size={16} /></button
         >
       {/if}
       <FilterBar base={filter} value={extra} onchange={(v) => (extra = v)} />
       <label class="sort">
-        <span class="muted">Sort</span>
+        <span class="muted">{tr('Sort')}</span>
         {#if text.trim()}
           <select
             value={useRelevance ? 'relevance' : sort}
@@ -242,12 +249,12 @@
               if (!useRelevance) sort = v
             }}
           >
-            <option value="relevance">Relevance</option>
-            {#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+            <option value="relevance">{tr('Relevance')}</option>
+            {#each SORTS as s (s.value)}<option value={s.value}>{tr(s.label)}</option>{/each}
           </select>
         {:else}
           <select bind:value={sort}>
-            {#each SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+            {#each SORTS as s (s.value)}<option value={s.value}>{tr(s.label)}</option>{/each}
           </select>
         {/if}
       </label>
@@ -257,30 +264,29 @@
   {#if fixed}
     <p class="spelling" role="status" in:rise={{ y: 4, duration: 200 }}>
       {#if fixed.replaces}
-        Nothing matches “{fixed.from}”. These are the results for <strong>{fixed.text}</strong>.
+        {tr('Nothing matches “{from}”. These are the results for', { from: fixed.from })} <strong>{fixed.text}</strong>.
       {:else}
-        Did you mean <button class="link" onclick={() => onsearch?.(fixed.text)}>{fixed.text}</button>? ({formatCount(fixed.total)}
-        {fixed.total === 1 ? 'book' : 'books'})
+        {tr('Did you mean')} <button class="link" onclick={() => onsearch?.(fixed.text)}>{fixed.text}</button>? ({trn(fixed.total, '{n} book', '{n} books')})
       {/if}
     </p>
   {/if}
 
   <div class="content">
     {#if loadError && total === null}
-      <div class="empty"><p class="error">Could not load books: {errorMessage(loadError)}</p></div>
+      <div class="empty"><p class="error">{tr('Could not load books: {error}', { error: errorMessage(loadError) })}</p></div>
     {:else if total === 0 && suspicious}
       <!-- Checking the spelling before saying there is nothing. -->
     {:else if total === 0}
       <div class="empty" in:rise>
         <Icon name={text.trim() ? 'search' : onlyAudio ? 'headphones' : 'books'} size={34} strokeWidth={1.4} />
         <p>
-          {text.trim() ? `No ${noun}s match “${text.trim()}”.` : Object.keys(extra).length ? `No ${noun}s match these filters.` : 'Nothing here yet.'}
+          {nothing}
         </p>
         {#if filter.media === 'audiobooks' && library.audiobooks === 0}
-          <p>Choose the folder where you keep your audiobooks in Settings, under Library.</p>
-          <button onclick={() => nav.go({ name: 'settings' })}>Open Settings</button>
+          <p>{tr('Choose the folder where you keep your audiobooks in Settings, under Library.')}</p>
+          <button onclick={() => nav.go({ name: 'settings' })}>{tr('Open Settings')}</button>
         {/if}
-        {#if Object.values(extra).some(Boolean)}<button onclick={() => (extra = {})}>Clear filters</button>{/if}
+        {#if Object.values(extra).some(Boolean)}<button onclick={() => (extra = {})}>{tr('Clear filters')}</button>{/if}
       </div>
     {:else}
       <CoverGrid
@@ -298,18 +304,18 @@
   </div>
 
   {#if selecting}
-    <div class="selection-bar" role="toolbar" aria-label="Selection" transition:fly={{ y: 40, duration: 260 }}>
+    <div class="selection-bar" role="toolbar" aria-label={tr('Selection')} transition:fly={{ y: 40, duration: 260 }}>
       <span class="picked-count">
         <strong>{formatCount(picked.size)}</strong>
-        {picked.size === 1 ? 'book selected' : 'books selected'}
+        {trn(picked.size, 'book selected', 'books selected')}
       </span>
       <button class="ghost" onclick={selectAll} disabled={selectingAll}>
-        {picked.size === total && total ? 'Select none' : selectingAll ? 'Selecting…' : 'Select all'}
+        {picked.size === total && total ? tr('Select none') : selectingAll ? tr('Selecting…') : tr('Select all')}
       </button>
       <span class="divider"></span>
-      <button class="ghost" onclick={stopSelecting}>Cancel</button>
+      <button class="ghost" onclick={stopSelecting}>{tr('Cancel')}</button>
       <button class="danger-btn" onclick={removePicked} disabled={picked.size === 0}>
-        <Icon name="minus" size={15} strokeWidth={2.4} /> Remove from collection
+        <Icon name="minus" size={15} strokeWidth={2.4} /> {tr('Remove from collection')}
       </button>
     </div>
   {/if}

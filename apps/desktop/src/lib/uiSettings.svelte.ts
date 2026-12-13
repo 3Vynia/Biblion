@@ -1,13 +1,17 @@
 // Interface preferences: theme, accent colour, motion, sidebar and grid.
 // Saved to settings.json through the backend and applied to <html>.
 
+import { msg } from './i18n.svelte'
 import { api } from './api'
+import { i18n, LANGUAGES } from './i18n.svelte'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type CoverSize = 'small' | 'medium' | 'large'
 export type AccentId = 'amber' | 'teal' | 'indigo' | 'rose' | 'forest' | 'plum'
 
 export interface UiSettings {
+  /** "system", or the code of a language Biblion speaks. */
+  language: string
   theme: ThemeMode
   accent: AccentId
   animations: boolean
@@ -27,6 +31,7 @@ export interface UiSettings {
 }
 
 export const DEFAULT_UI: UiSettings = {
+  language: 'system',
   theme: 'system',
   accent: 'amber',
   animations: true,
@@ -41,12 +46,12 @@ export const DEFAULT_UI: UiSettings = {
 
 /** Light / dark variants of each accent. */
 export const ACCENTS: Record<AccentId, { label: string; light: string; dark: string }> = {
-  amber: { label: 'Amber', light: '#9a6b1f', dark: '#d9a24a' },
-  teal: { label: 'Teal', light: '#0f766e', dark: '#2dd4bf' },
-  indigo: { label: 'Indigo', light: '#4f46e5', dark: '#818cf8' },
-  rose: { label: 'Rose', light: '#be185d', dark: '#f472b6' },
-  forest: { label: 'Forest', light: '#3f6212', dark: '#a3e635' },
-  plum: { label: 'Plum', light: '#7e22ce', dark: '#c084fc' },
+  amber: { label: msg('Amber'), light: '#9a6b1f', dark: '#d9a24a' },
+  teal: { label: msg('Teal'), light: '#0f766e', dark: '#2dd4bf' },
+  indigo: { label: msg('Indigo'), light: '#4f46e5', dark: '#818cf8' },
+  rose: { label: msg('Rose'), light: '#be185d', dark: '#f472b6' },
+  forest: { label: msg('Forest'), light: '#3f6212', dark: '#a3e635' },
+  plum: { label: msg('Plum'), light: '#7e22ce', dark: '#c084fc' },
 }
 
 export const COVER_WIDTH: Record<CoverSize, number> = { small: 118, medium: 150, large: 196 }
@@ -59,6 +64,7 @@ export function normalizeUi(raw: unknown): UiSettings {
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
   const d = DEFAULT_UI
   return {
+    language: pick(r.language, LANGUAGES.map((l) => l.code), d.language),
     theme: pick(r.theme, ['system', 'light', 'dark'] as const, d.theme),
     accent: pick(r.accent, Object.keys(ACCENTS) as AccentId[], d.accent),
     animations: bool(r.animations, d.animations),
@@ -78,6 +84,7 @@ class UiStore {
   value = $state<UiSettings>({ ...DEFAULT_UI })
   systemDark = $state(typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
   #timer: ReturnType<typeof setTimeout> | undefined
+  #language: string | undefined
 
   get dark() {
     return this.value.theme === 'dark' || (this.value.theme === 'system' && this.systemDark)
@@ -119,6 +126,10 @@ class UiStore {
   apply() {
     const root = document.documentElement
     const v = this.value
+    if (v.language !== this.#language) {
+      this.#language = v.language
+      i18n.use(v.language).catch((e) => console.error('could not load the language', e))
+    }
     if (v.theme === 'system') root.removeAttribute('data-theme')
     else root.setAttribute('data-theme', v.theme)
     root.classList.toggle('no-motion', !v.animations)

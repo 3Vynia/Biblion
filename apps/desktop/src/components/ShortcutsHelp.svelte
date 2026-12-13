@@ -1,5 +1,6 @@
 <script lang="ts">
   // Sheet with every keyboard shortcut. Opens with ? or F1, anywhere.
+  import { tr } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
   import ShortcutList from './ShortcutList.svelte'
   import { shortcutsHelp } from '../lib/shortcuts.svelte'
@@ -18,14 +19,14 @@
       class="sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Keyboard shortcuts"
+      aria-label={tr('Keyboard shortcuts')}
       tabindex="-1"
       bind:this={sheet}
       transition:scale={{ start: 0.96, duration: ms(180) }}
     >
       <header>
-        <h2>Keyboard shortcuts</h2>
-        <button class="ghost close" onclick={() => (shortcutsHelp.open = false)} aria-label="Close"><Icon name="close" size={16} /></button>
+        <h2>{tr('Keyboard shortcuts')}</h2>
+        <button class="ghost close" onclick={() => (shortcutsHelp.open = false)} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
       </header>
       <div class="body"><ShortcutList /></div>
     </div>

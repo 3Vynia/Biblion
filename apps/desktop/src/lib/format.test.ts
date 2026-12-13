@@ -29,7 +29,7 @@ describe('metadata formatting', () => {
   })
 })
 
-import { formatMinutesShort, plural } from './format'
+import { formatMinutesShort } from './format'
 
 describe('compact stats', () => {
   it('formats short durations', () => {
@@ -37,10 +37,5 @@ describe('compact stats', () => {
     expect(formatMinutesShort(45)).toBe('45m')
     expect(formatMinutesShort(74)).toBe('1h 14m')
     expect(formatMinutesShort(720)).toBe('12h')
-  })
-
-  it('picks singular or plural', () => {
-    expect(plural(1, 'image')).toBe('image')
-    expect(plural(4, 'image')).toBe('images')
   })
 })

@@ -1,13 +1,14 @@
 <script lang="ts">
   // Reading statistics for a year: time read, streaks, the yearly goal, a
   // calendar of reading days, time per month, finished and most-read books.
+  import { i18n, tr, trn } from '../lib/i18n.svelte'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
   import BookCover from '../components/BookCover.svelte'
-  import Icon from '../components/Icon.svelte'
+  import Icon, { type IconName } from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { prompt } from '../lib/dialog.svelte'
-  import { formatCount, formatDate, plural } from '../lib/format'
+  import { formatCount, formatDate } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
   import { localDay } from '../lib/readingLog'
@@ -33,8 +34,9 @@
 
   const today = localDay()
   const thisYear = Number(today.slice(0, 4))
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', '']
+  const MONTHS = $derived(Array.from({ length: 12 }, (_, m) => new Date(2024, m, 1).toLocaleDateString(i18n.locale, { month: 'short' })))
+  // Monday first (1 January 2024 was one); every other row has its name.
+  const WEEKDAYS = $derived(Array.from({ length: 7 }, (_, d) => (d < 5 && d % 2 === 0 ? new Date(2024, 0, d + 1).toLocaleDateString(i18n.locale, { weekday: 'short' }) : '')))
 
   let year = $state(thisYear)
   let stats = $state<ReadingStats | null>(null)
@@ -110,14 +112,14 @@
   const hideTip = () => (tip = null)
 
   const longDate = (day: string) =>
-    dayToDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    dayToDate(day).toLocaleDateString(i18n.locale, { weekday: 'short', month: 'short', day: 'numeric' })
 
   async function editGoal() {
     const value = await prompt({
-      title: goal ? 'Change your reading goal' : 'Set a reading goal',
-      label: `Books to finish in ${thisYear}`,
+      title: goal ? tr('Change your reading goal') : tr('Set a reading goal'),
+      label: tr('Books to finish in {year}', { year: thisYear }),
       value: goal ? String(goal) : '',
-      confirmLabel: 'Save goal',
+      confirmLabel: tr('Save goal'),
       maxLength: 4,
     })
     if (value === null) return
@@ -136,13 +138,13 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">My reading</span>
-      <h1>Reading stats</h1>
+      <span class="subtitle">{tr('My reading')}</span>
+      <h1>{tr('Reading stats')}</h1>
     </div>
-    <div class="year" role="group" aria-label="Year">
-      <button class="ghost" onclick={() => year--} aria-label="Previous year"><Icon name="chevron-left" size={16} /></button>
+    <div class="year" role="group" aria-label={tr('Year')}>
+      <button class="ghost" onclick={() => year--} aria-label={tr('Previous year')}><Icon name="chevron-left" size={16} /></button>
       <span aria-live="polite">{year}</span>
-      <button class="ghost" onclick={() => year++} disabled={year >= thisYear} aria-label="Next year"><Icon name="chevron-right" size={16} /></button>
+      <button class="ghost" onclick={() => year++} disabled={year >= thisYear} aria-label={tr('Next year')}><Icon name="chevron-right" size={16} /></button>
     </div>
   </header>
 
@@ -150,30 +152,28 @@
 
   <div class="top">
     <section class="card hero-card" in:rise={{ delay: 40 }}>
-      <span class="label">Time read in {year}</span>
+      <span class="label">{tr('Time read in {year}', { year })}</span>
       <span class="hero" aria-label={formatReadingTime(total)}>{formatReadingTime(hero.current)}</span>
       <span class="sub">
-        {formatCount(stats?.books_read ?? 0)}
-        {plural(stats?.books_read ?? 0, 'book')} · {formatCount(pages)}
-        {plural(pages, 'page')} turned
+        {trn(stats?.books_read ?? 0, '{n} book', '{n} books')} · {trn(pages, '{n} page turned', '{n} pages turned')}
       </span>
     </section>
 
     <section class="card goal-card" in:rise={{ delay: 90 }}>
       <div class="goal-head">
-        <span class="label">Books finished</span>
+        <span class="label">{tr('Books finished')}</span>
         {#if isCurrentYear}
-          <button class="ghost small" onclick={editGoal}>{goal ? 'Change goal' : 'Set a goal'}</button>
+          <button class="ghost small" onclick={editGoal}>{goal ? tr('Change goal') : tr('Set a goal')}</button>
         {/if}
       </div>
       <span class="goal-value">
-        {formatCount(finishedCount)}{#if goal}<span class="of"> of {formatCount(goal)}</span>{/if}
+        {formatCount(finishedCount)}{#if goal}<span class="of"> {tr('of {goal}', { goal: formatCount(goal) })}</span>{/if}
       </span>
       {#if goal}
         <div
           class="meter"
           role="meter"
-          aria-label="Reading goal"
+          aria-label={tr('Reading goal')}
           aria-valuemin={0}
           aria-valuemax={goal}
           aria-valuenow={finishedCount}
@@ -182,43 +182,43 @@
         </div>
         <span class="sub">
           {#if finishedCount >= goal}
-            <Icon name="sparkle" size={12} /> Goal reached
+            <Icon name="sparkle" size={12} /> {tr('Goal reached')}
           {:else if isCurrentYear}
-            {goal - finishedCount} to go · {onTrack ? 'on track' : 'a little behind'}
+            {tr('{n} to go', { n: goal - finishedCount })} · {onTrack ? tr('on track') : tr('a little behind')}
           {:else}
-            {goal - finishedCount} short of the goal
+            {tr('{n} short of the goal', { n: goal - finishedCount })}
           {/if}
         </span>
       {:else}
-        <span class="sub">A yearly goal shows how you are doing.</span>
+        <span class="sub">{tr('A yearly goal shows how you are doing.')}</span>
       {/if}
     </section>
   </div>
 
   <div class="tiles">
-    {#each [{ label: 'Current streak', value: isCurrentYear ? streak.current : 0, unit: 'day', icon: 'sparkle' }, { label: 'Longest streak', value: streak.longest, unit: 'day', icon: 'check' }, { label: 'Reading days', value: readingDays, unit: 'day', icon: 'clock' }] as const as t, i (t.label)}
+    {#each [{ label: tr('Current streak'), value: isCurrentYear ? streak.current : 0, icon: 'sparkle' }, { label: tr('Longest streak'), value: streak.longest, icon: 'check' }, { label: tr('Reading days'), value: readingDays, icon: 'clock' }] as { label: string; value: number; icon: IconName }[] as t, i (t.label)}
       <div class="tile card" in:rise={{ delay: 140 + i * 50 }}>
         <span class="label">{t.label}</span>
-        <span class="tile-value">{formatCount(t.value)} <span class="unit">{plural(t.value, t.unit)}</span></span>
+        <span class="tile-value">{formatCount(t.value)} <span class="unit">{trn(t.value, 'day', 'days')}</span></span>
       </div>
     {/each}
     <div class="tile card" in:rise={{ delay: 290 }}>
-      <span class="label">Per reading day</span>
+      <span class="label">{tr('Per reading day')}</span>
       <span class="tile-value">{readingDays ? formatReadingTime(total / readingDays) : '—'}</span>
     </div>
   </div>
 
   <section class="card" in:rise={{ delay: 200 }}>
     <div class="card-head">
-      <h2>Reading days</h2>
+      <h2>{tr('Reading days')}</h2>
       <div class="legend" aria-hidden="true">
-        Less
+        {tr('Less')}
         {#each [0, 1, 2, 3, 4] as l (l)}<span class="cell l{l}"></span>{/each}
-        More
+        {tr('More')}
       </div>
     </div>
     <div class="calendar-scroll">
-      <div class="calendar" style:--weeks={weeks.length} role="img" aria-label="Reading days in {year}: {readingDays} days, {formatReadingTime(total)}">
+      <div class="calendar" style:--weeks={weeks.length} role="img" aria-label={trn(readingDays, 'Reading days in {year}: {n} day, {time}', 'Reading days in {year}: {n} days, {time}', { year, time: formatReadingTime(total) })}>
         {#each monthLabels as m (m.col)}
           <span class="month" aria-hidden="true" style:grid-column="{m.col + 2} / span 4">{m.label}</span>
         {/each}
@@ -236,7 +236,7 @@
                 style:grid-column={w + 2}
                 style:grid-row={d + 2}
                 role="presentation"
-                onpointerenter={(e) => showTip(e, c.seconds ? formatReadingTime(c.seconds) : 'No reading', `${longDate(c.day)}${c.pages ? ` · ${c.pages} ${plural(c.pages, 'page')}` : ''}`)}
+                onpointerenter={(e) => showTip(e, c.seconds ? formatReadingTime(c.seconds) : tr('No reading'), `${longDate(c.day)}${c.pages ? ` · ${trn(c.pages, '{n} page', '{n} pages')}` : ''}`)}
                 onpointerleave={hideTip}
               ></span>
             {/if}
@@ -244,19 +244,19 @@
         {/each}
       </div>
     </div>
-    <p class="note">Shades: under {LEVELS[1]} min, under {LEVELS[2]}, under {LEVELS[3]}, an hour or more.</p>
+    <p class="note">{tr('Shades: under {a} min, under {b}, under {c}, an hour or more.', { a: LEVELS[1], b: LEVELS[2], c: LEVELS[3] })}</p>
   </section>
 
   <section class="card" in:rise={{ delay: 240 }}>
     <div class="card-head">
-      <h2>Time per month</h2>
+      <h2>{tr('Time per month')}</h2>
       <button class="ghost small" onclick={() => (showTable = !showTable)} aria-pressed={showTable}>
-        {showTable ? 'Show chart' : 'Show table'}
+        {showTable ? tr('Show chart') : tr('Show table')}
       </button>
     </div>
     {#if showTable}
       <table>
-        <thead><tr><th>Month</th><th>Time</th><th>Pages</th><th>Reading days</th></tr></thead>
+        <thead><tr><th>{tr('Month')}</th><th>{tr('Time')}</th><th>{tr('Pages')}</th><th>{tr('Reading days')}</th></tr></thead>
         <tbody>
           {#each months as m (m.month)}
             <tr><td>{MONTHS[m.month]}</td><td>{formatReadingTime(m.seconds)}</td><td>{formatCount(m.pages)}</td><td>{m.days}</td></tr>
@@ -265,7 +265,7 @@
       </table>
     {:else}
       <div class="chart-box" bind:clientWidth={chartWidth}>
-      <svg class="chart" width={chartWidth} height={CHART_H + 30} role="img" aria-label="Reading time per month in {year}">
+      <svg class="chart" width={chartWidth} height={CHART_H + 30} role="img" aria-label={tr('Reading time per month in {year}', { year })}>
         {#each [0, 0.5, 1] as f (f)}
           {@const y = CHART_H - f * (CHART_H - 16)}
           <line class="grid-line" x1={AXIS_W} x2={chartWidth} y1={y} y2={y} />
@@ -277,7 +277,7 @@
           <g
             class="col"
             role="presentation"
-            onpointerenter={(e) => showTip(e, formatReadingTime(m.seconds), `${MONTHS[m.month]} ${year} · ${m.days} ${plural(m.days, 'day')}`)}
+            onpointerenter={(e) => showTip(e, formatReadingTime(m.seconds), `${MONTHS[m.month]} ${year} · ${trn(m.days, '{n} day', '{n} days')}`)}
             onpointerleave={hideTip}
           >
             <rect class="hit" x={AXIS_W + m.month * SLOT} y="0" width={SLOT} height={CHART_H} />
@@ -302,7 +302,7 @@
 
   {#if stats && stats.finished.length}
     <section class="card" in:rise={{ delay: 280 }}>
-      <div class="card-head"><h2>Finished in {year}</h2><span class="count">{finishedCount}</span></div>
+      <div class="card-head"><h2>{tr('Finished in {year}', { year })}</h2><span class="count">{finishedCount}</span></div>
       <div class="shelf">
         {#each stats.finished as f, i (f.book.id)}
           <button class="finished" onclick={() => onopen(f.book)} title="{f.book.title} · {formatDate(f.finished_at)}" in:rise={{ delay: Math.min(i, 12) * 30 }}>
@@ -317,7 +317,7 @@
   {#if stats && (stats.top_books.length || stats.top_authors.length)}
     <div class="two">
       <section class="card" in:rise={{ delay: 320 }}>
-        <h2>Most read</h2>
+        <h2>{tr('Most read')}</h2>
         <ol class="ranking">
           {#each stats.top_books as b (b.book.id)}
             <li>
@@ -334,7 +334,7 @@
         </ol>
       </section>
       <section class="card" in:rise={{ delay: 360 }}>
-        <h2>Authors</h2>
+        <h2>{tr('Authors')}</h2>
         <ol class="ranking">
           {#each stats.top_authors as a (a.name)}
             <li class="rank-row static">
@@ -351,7 +351,7 @@
   {:else if stats}
     <div class="empty" in:rise>
       <Icon name="reading" size={26} />
-      <p>Open a book and start reading: your time and streaks show up here.</p>
+      <p>{tr('Open a book and start reading: your time and streaks show up here.')}</p>
     </div>
   {/if}
 </div>

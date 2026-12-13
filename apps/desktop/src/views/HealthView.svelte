@@ -1,6 +1,7 @@
 <script lang="ts">
   // Library health: duplicate books, files that could not be read, and files
   // that are gone. Every action that removes something asks first.
+  import { tr, trn } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
@@ -9,7 +10,7 @@
   import Icon, { type IconName } from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { confirm } from '../lib/dialog.svelte'
-  import { FORMAT_LABEL, formatBytes, formatCount, formatDate, plural } from '../lib/format'
+  import { FORMAT_LABEL, formatBytes, formatCount, formatDate } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
   import type { DuplicateGroup, DuplicateKind, HealthBook, HealthCounts, ProblemKind } from '../lib/types'
@@ -42,26 +43,26 @@
   const tiles = $derived<{ id: Tab; label: string; icon: IconName; value: number; detail: string; tint: string }[]>([
     {
       id: 'duplicates',
-      label: 'Duplicates',
+      label: tr('Duplicates'),
       icon: 'copy',
       value: dupTween.current,
-      detail: identicalCount === null ? 'Comparing files…' : wastedBytes ? `${formatBytes(wastedBytes)} could be freed` : 'No identical copies',
+      detail: identicalCount === null ? tr('Comparing files…') : wastedBytes ? tr('{size} could be freed', { size: formatBytes(wastedBytes) }) : tr('No identical copies'),
       tint: '#7c3aed',
     },
     {
       id: 'unreadable',
-      label: 'Unreadable',
+      label: tr('Unreadable||many'),
       icon: 'info',
       value: unreadTween.current,
-      detail: 'Damaged or still downloading',
+      detail: tr('Damaged or still downloading'),
       tint: '#c2410c',
     },
     {
       id: 'missing',
-      label: 'Missing',
+      label: tr('Missing'),
       icon: 'search',
       value: missingTween.current,
-      detail: 'No longer on disk',
+      detail: tr('No longer on disk'),
       tint: '#0f766e',
     },
   ])
@@ -144,7 +145,7 @@
       library.changed()
       await refresh()
     } catch (e) {
-      await confirm({ title: 'That did not work', message: errorMessage(e), confirmLabel: 'OK' })
+      await confirm({ title: tr('That did not work'), message: errorMessage(e), confirmLabel: 'OK' })
     } finally {
       busy = null
     }
@@ -154,7 +155,7 @@
     const report = await api.trashBooks(ids)
     if (report.failed.length) {
       await confirm({
-        title: `${formatCount(report.failed.length)} ${plural(report.failed.length, 'file')} could not be moved`,
+        title: trn(report.failed.length, '{n} file could not be moved', '{n} files could not be moved'),
         message: report.failed.slice(0, 5).map(([p, why]) => `${p}: ${why}`).join('\n'),
         confirmLabel: 'OK',
       })
@@ -163,9 +164,9 @@
 
   async function trashOne(b: HealthBook) {
     const ok = await confirm({
-      title: `Move “${b.title}” to the trash?`,
-      message: `${b.path}\n\nThe file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.`,
-      confirmLabel: 'Move to trash',
+      title: tr('Move “{title}” to the trash?', { title: b.title }),
+      message: `${b.path}\n\n${tr('The file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.')}`,
+      confirmLabel: tr('Move to trash'),
       danger: true,
     })
     if (ok) await act(`trash-${b.id}`, () => reportTrash([b.id]))
@@ -174,9 +175,9 @@
   async function keepFirst(g: DuplicateGroup) {
     const [keep, ...rest] = g.books
     const ok = await confirm({
-      title: `Keep one copy of “${keep.title}”?`,
-      message: `${formatCount(rest.length)} other ${plural(rest.length, 'copy', 'copies')} (${formatBytes(g.wasted)}) go to the system trash, where you can still restore them.\n\nKept: ${keep.path}`,
-      confirmLabel: `Trash ${formatCount(rest.length)} ${plural(rest.length, 'copy', 'copies')}`,
+      title: tr('Keep one copy of “{title}”?', { title: keep.title }),
+      message: `${trn(rest.length, '{n} other copy ({size}) goes to the system trash, where you can still restore it.', '{n} other copies ({size}) go to the system trash, where you can still restore them.', { size: formatBytes(g.wasted) })}\n\n${tr('Kept: {path}', { path: keep.path })}`,
+      confirmLabel: trn(rest.length, 'Trash {n} copy', 'Trash {n} copies'),
       danger: true,
     })
     if (ok) await act(`group-${keep.id}`, () => reportTrash(rest.map((b) => b.id)))
@@ -193,11 +194,11 @@
       const report = await api.rereadBooks()
       const fixed = report.found - report.errors
       await confirm({
-        title: fixed > 0 ? `${formatCount(fixed)} ${plural(fixed, 'book')} can be read now` : 'Still unreadable',
+        title: fixed > 0 ? trn(fixed, '{n} book can be read now', '{n} books can be read now') : tr('Still unreadable'),
         message:
           report.errors > 0
-            ? `${formatCount(report.errors)} ${plural(report.errors, 'file')} still could not be read. If they are downloading, try again when the download finishes.`
-            : 'Every file was read fully.',
+            ? trn(report.errors, '{n} file still could not be read. If it is downloading, try again when the download finishes.', '{n} files still could not be read. If they are downloading, try again when the download finishes.')
+            : tr('Every file was read fully.'),
         confirmLabel: 'OK',
       })
     })
@@ -205,9 +206,9 @@
 
   async function forgetOne(b: HealthBook) {
     const ok = await confirm({
-      title: `Forget “${b.title}”?`,
-      message: 'Its file is gone. Biblion removes the book with its progress, notes and collections.',
-      confirmLabel: 'Forget book',
+      title: tr('Forget “{title}”?', { title: b.title }),
+      message: tr('Its file is gone. Biblion removes the book with its progress, notes and collections.'),
+      confirmLabel: tr('Forget book'),
       danger: true,
     })
     if (ok) await act(`forget-${b.id}`, async () => void (await api.forgetBooks([b.id])))
@@ -216,9 +217,9 @@
   async function forgetAll() {
     const n = counts?.missing ?? 0
     const ok = await confirm({
-      title: `Forget ${formatCount(n)} missing ${plural(n, 'book')}?`,
-      message: 'Their files are gone. Biblion removes them with their progress, notes and collections. If a drive is just disconnected, plug it in instead: the books come back on their own.',
-      confirmLabel: 'Forget all',
+      title: trn(n, 'Forget {n} missing book?', 'Forget {n} missing books?'),
+      message: tr('Their files are gone. Biblion removes them with their progress, notes and collections. If a drive is just disconnected, plug it in instead: the books come back on their own.'),
+      confirmLabel: tr('Forget all'),
       danger: true,
     })
     if (ok) await act('forget-all', async () => void (await api.forgetMissing()))
@@ -230,16 +231,16 @@
 
   const folder = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
   const file = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-  const tabTitle = $derived(tab === 'duplicates' ? 'Duplicates' : tab === 'unreadable' ? 'Unreadable files' : 'Missing files')
+  const tabTitle = $derived(tab === 'duplicates' ? tr('Duplicates') : tab === 'unreadable' ? tr('Unreadable files') : tr('Missing files'))
 </script>
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
-    <span class="subtitle">Maintenance</span>
-    <h1>Library health</h1>
+    <span class="subtitle">{tr('Maintenance')}</span>
+    <h1>{tr('Library health')}</h1>
   </header>
 
-  <div class="tiles" role="tablist" aria-label="Problems">
+  <div class="tiles" role="tablist" aria-label={tr('Problems')}>
     {#each tiles as t, i (t.id)}
       <button
         class="tile"
@@ -264,32 +265,31 @@
 
     {#if tab === 'duplicates'}
       <div class="bar">
-        <div class="segmented" role="radiogroup" aria-label="Kind of duplicate">
+        <div class="segmented" role="radiogroup" aria-label={tr('Kind of duplicate')}>
           <button role="radio" aria-checked={dupKind === 'identical'} class:on={dupKind === 'identical'} onclick={() => showKind('identical')}
-            >Identical copies</button
+            >{tr('Identical copies')}</button
           >
           <button role="radio" aria-checked={dupKind === 'same_book'} class:on={dupKind === 'same_book'} onclick={() => showKind('same_book')}
-            >Same book</button
+            >{tr('Same book')}</button
           >
         </div>
         <p class="hint">
           {dupKind === 'identical'
-            ? 'The same file more than once, byte for byte.'
-            : 'Same title and author in different files: another edition, or another format.'}
+            ? tr('The same file more than once, byte for byte.')
+            : tr('Same title and author in different files: another edition, or another format.')}
         </p>
       </div>
 
       {#if groups === null}
-        <div class="loading" role="status"><span class="spinner"></span>Comparing files…</div>
+        <div class="loading" role="status"><span class="spinner"></span>{tr('Comparing files…')}</div>
       {:else if groups.length === 0}
         <div class="empty" in:rise>
           <span class="empty-icon"><Icon name="check" size={26} /></span>
-          <p>{dupKind === 'identical' ? 'No identical copies.' : 'No book appears twice.'}</p>
+          <p>{dupKind === 'identical' ? tr('No identical copies.') : tr('No book appears twice.')}</p>
         </div>
       {:else}
         <p class="summary">
-          {formatCount(groups.length)}
-          {plural(groups.length, 'group')}{#if dupKind === 'identical'}&nbsp;· {formatBytes(groups.reduce((n, g) => n + g.wasted, 0))} could be freed{/if}
+          {trn(groups.length, '{n} group', '{n} groups')}{#if dupKind === 'identical'}{' · ' + tr('{size} could be freed', { size: formatBytes(groups.reduce((n, g) => n + g.wasted, 0)) })}{/if}
         </p>
         <ul class="groups">
           {#each groups as g, gi (g.books.map((b) => b.id).join('-'))}
@@ -297,12 +297,12 @@
               <div class="group-head">
                 <div>
                   <h3>{g.books[0].title}</h3>
-                  <p class="by">{g.books[0].authors.join(', ') || 'Unknown author'}</p>
+                  <p class="by">{g.books[0].authors.join(', ') || tr('Unknown author')}</p>
                 </div>
-                <span class="pill">{g.books.length} {dupKind === 'identical' ? 'copies' : 'files'}</span>
+                <span class="pill">{dupKind === 'identical' ? trn(g.books.length, '{n} copy', '{n} copies') : trn(g.books.length, '{n} file', '{n} files')}</span>
                 {#if g.kind === 'identical'}
                   <button class="primary small" disabled={!!busy} onclick={() => keepFirst(g)}>
-                    <Icon name="sparkle" size={13} /> Keep one
+                    <Icon name="sparkle" size={13} /> {tr('Keep one')}
                   </button>
                 {/if}
               </div>
@@ -312,19 +312,19 @@
                   <div class="info">
                     <p class="path" title={b.path}><span class="dir">{folder(b.path)}</span>{file(b.path)}</p>
                     <p class="meta">
-                      <span class="fmt">{FORMAT_LABEL[b.format]}</span>
-                      {formatBytes(b.size)} · added {formatDate(b.added_at)}
-                      {#if b.progress}· {Math.round(b.progress * 100)}% read{/if}
-                      {#if b.annotations}· {b.annotations} {plural(b.annotations, 'note')}{/if}
+                      <span class="fmt">{tr(FORMAT_LABEL[b.format])}</span>
+                      {formatBytes(b.size)} · {tr('added {date}', { date: formatDate(b.added_at) })}
+                      {#if b.progress}· {tr('{percent}% read', { percent: Math.round(b.progress * 100) })}{/if}
+                      {#if b.annotations}· {trn(b.annotations, '{n} note', '{n} notes')}{/if}
                       {#if b.favorite}· <Icon name="heart" size={11} filled />{/if}
                     </p>
                   </div>
-                  {#if bi === 0}<span class="keep-badge" title="Read the most, or has notes">Suggested to keep</span>{/if}
+                  {#if bi === 0}<span class="keep-badge" title={tr('Read the most, or has notes')}>{tr('Suggested to keep')}</span>{/if}
                   <div class="actions">
-                    <button class="ghost icon" onclick={() => reveal(b.path)} aria-label="Show {file(b.path)} in folder" title="Show in folder"
+                    <button class="ghost icon" onclick={() => reveal(b.path)} aria-label={tr('Show {path} in folder', { path: file(b.path) })} title={tr('Show in folder')}
                       ><Icon name="folder" size={15} /></button
                     >
-                    <button class="ghost icon danger" disabled={!!busy} onclick={() => trashOne(b)} aria-label="Move {file(b.path)} to trash" title="Move to trash"
+                    <button class="ghost icon danger" disabled={!!busy} onclick={() => trashOne(b)} aria-label={tr('Move {path} to trash', { path: file(b.path) })} title={tr('Move to trash')}
                       ><Icon name="trash" size={15} /></button
                     >
                   </div>
@@ -338,33 +338,33 @@
       <div class="bar">
         <p class="hint">
           {tab === 'unreadable'
-            ? 'Usually a file that is still downloading, or damaged. Biblion reads it again on its own when it changes; you can also do it now.'
-            : 'These files are no longer where they were. If they come back (a drive plugged in again, say), they are matched with their progress and notes.'}
+            ? tr('Usually a file that is still downloading, or damaged. Biblion reads it again on its own when it changes; you can also do it now.')
+            : tr('These files are no longer where they were. If they come back (a drive plugged in again, say), they are matched with their progress and notes.')}
         </p>
         <span class="spacer"></span>
         {#if tab === 'unreadable' && problemTotal > 0}
           <button class="primary" disabled={!!busy} onclick={rereadAll}>
             {#if busy === 'reread-all'}<span class="spinner small"></span>{:else}<Icon name="sparkle" size={14} />{/if}
-            Read all again
+            {tr('Read all again')}
           </button>
         {:else if tab === 'missing' && problemTotal > 0}
-          <button class="danger-btn" disabled={!!busy} onclick={forgetAll}><Icon name="trash" size={14} /> Forget all</button>
+          <button class="danger-btn" disabled={!!busy} onclick={forgetAll}><Icon name="trash" size={14} /> {tr('Forget all')}</button>
         {/if}
       </div>
 
       {#if loading && problems.length === 0}
-        <div class="loading" role="status"><span class="spinner"></span>Loading…</div>
+        <div class="loading" role="status"><span class="spinner"></span>{tr('Loading…')}</div>
       {:else if problems.length === 0}
         <div class="empty" in:rise>
           <span class="empty-icon"><Icon name="check" size={26} /></span>
-          <p>{tab === 'unreadable' ? 'Every file could be read.' : 'No file is missing.'}</p>
+          <p>{tab === 'unreadable' ? tr('Every file could be read.') : tr('No file is missing.')}</p>
         </div>
       {:else}
-        <p class="summary">{formatCount(problemTotal)} {plural(problemTotal, 'book')}</p>
+        <p class="summary">{trn(problemTotal, '{n} book', '{n} books')}</p>
         <ul class="list">
           {#each problems as b, i (b.id)}
             <li class="row" in:rise={{ delay: Math.min(i, 12) * 20 }}>
-              <span class="fmt-badge">{FORMAT_LABEL[b.format]}</span>
+              <span class="fmt-badge">{tr(FORMAT_LABEL[b.format])}</span>
               <div class="info">
                 <p class="title">{b.title}<span class="by-inline">{b.authors.length ? ` · ${b.authors.join(', ')}` : ''}</span></p>
                 <p class="path" title={b.path}><span class="dir">{folder(b.path)}</span>{file(b.path)}</p>
@@ -372,17 +372,17 @@
               </div>
               <div class="actions">
                 {#if tab === 'unreadable'}
-                  <button class="ghost icon" onclick={() => reveal(b.path)} aria-label="Show {file(b.path)} in folder" title="Show in folder"
+                  <button class="ghost icon" onclick={() => reveal(b.path)} aria-label={tr('Show {path} in folder', { path: file(b.path) })} title={tr('Show in folder')}
                     ><Icon name="folder" size={15} /></button
                   >
                   <button class="ghost small" disabled={!!busy} onclick={() => rereadOne(b)}>
-                    {#if busy === `reread-${b.id}`}<span class="spinner small"></span>{/if}Read again
+                    {#if busy === `reread-${b.id}`}<span class="spinner small"></span>{/if}{tr('Read again')}
                   </button>
-                  <button class="ghost icon danger" disabled={!!busy} onclick={() => trashOne(b)} aria-label="Move {file(b.path)} to trash" title="Move to trash"
+                  <button class="ghost icon danger" disabled={!!busy} onclick={() => trashOne(b)} aria-label={tr('Move {path} to trash', { path: file(b.path) })} title={tr('Move to trash')}
                     ><Icon name="trash" size={15} /></button
                   >
                 {:else}
-                  <button class="ghost small danger" disabled={!!busy} onclick={() => forgetOne(b)}>Forget</button>
+                  <button class="ghost small danger" disabled={!!busy} onclick={() => forgetOne(b)}>{tr('Forget')}</button>
                 {/if}
               </div>
             </li>
@@ -390,7 +390,7 @@
         </ul>
         {#if problems.length < problemTotal}
           <button class="more" disabled={loading} onclick={() => loadProblems(true)}>
-            Show more ({formatCount(problemTotal - problems.length)} left)
+            {tr('Show more ({n} left)', { n: formatCount(problemTotal - problems.length) })}
           </button>
         {/if}
       {/if}

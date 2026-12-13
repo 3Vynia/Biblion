@@ -1,6 +1,7 @@
 <script lang="ts">
   // The third-party software inside Biblion and its licences. The list is
   // generated (pnpm licences) and only loaded when this window opens.
+  import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { fade, scale } from 'svelte/transition'
@@ -60,12 +61,12 @@
   >
     <header>
       <div>
-        <h2 id="licences-title">Licences</h2>
-        <p>Biblion is built with the work of many people. Thank you.</p>
+        <h2 id="licences-title">{tr('Licences')}</h2>
+        <p>{tr('Biblion is built with the work of many people. Thank you.')}</p>
       </div>
-      <button class="ghost close" onclick={onclose} aria-label="Close"><Icon name="close" size={16} /></button>
+      <button class="ghost close" onclick={onclose} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
     </header>
-    <input class="find" type="search" bind:this={field} bind:value={query} placeholder="Find a package or licence" aria-label="Find a package or licence" />
+    <input class="find" type="search" bind:this={field} bind:value={query} placeholder={tr('Find a package or licence')} aria-label={tr('Find a package or licence')} />
     <div class="list">
       {#each found as p (p.name + p.version)}
         {@const id = p.name + p.version}
@@ -80,7 +81,7 @@
           </div>
         {/if}
       {:else}
-        <p class="none">Nothing matches “{query.trim()}”.</p>
+        <p class="none">{tr('Nothing matches “{query}”.', { query: query.trim() })}</p>
       {/each}
     </div>
   </div>

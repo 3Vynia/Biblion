@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
@@ -27,15 +28,15 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div class="titles">
-      <span class="subtitle">Browse</span>
-      <h1>Series</h1>
+      <span class="subtitle">{tr('Browse')}</span>
+      <h1>{tr('Series')}</h1>
     </div>
-    <span class="count">{total !== null ? `${formatCount(total)} series` : ''}</span>
+    <span class="count">{total !== null ? trn(total, '{n} series||one', '{n} series') : ''}</span>
   </header>
 
   <div class="content">
     {#if total === 0}
-      <p class="empty">No series yet. Books with series information (EPUB, comics) appear here.</p>
+      <p class="empty">{tr('No series yet. Books with series information (EPUB, comics) appear here.')}</p>
     {:else}
       <VirtualList {cache} {version} rowHeight={64}>
         {#snippet row([name, count]: Entry)}
@@ -44,7 +45,7 @@
               <span></span><span></span><span></span>
             </span>
             <span class="name">{name}</span>
-            <span class="books">{formatCount(count)} {count === 1 ? 'book' : 'books'}</span>
+            <span class="books">{trn(count, '{n} book', '{n} books')}</span>
             <Icon name="chevronRight" size={16} />
           </button>
         {/snippet}

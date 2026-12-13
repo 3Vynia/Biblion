@@ -2,6 +2,7 @@
 // at first), the search being looked at, and the downloads. Kept outside the
 // screen so leaving it loses nothing and stops nothing.
 
+import { msg } from './i18n.svelte'
 import { api, errorMessage, isCancelled } from './api'
 import { library } from './library.svelte'
 import type { BookId, FreeBook, FreeSource } from './types'
@@ -19,15 +20,15 @@ export const SOURCES: SourceInfo[] = [
   {
     id: 'gutenberg',
     name: 'Project Gutenberg',
-    what: 'Classic books, as EPUB.',
-    sends: 'Your searches and downloads go to gutenberg.org, with the name and web page of Biblion, which the site asks for.',
+    what: msg('Classic books, as EPUB.'),
+    sends: msg('Your searches and downloads go to gutenberg.org, with the name and web page of Biblion, which the site asks for.'),
     one: 'book',
   },
   {
     id: 'librivox',
     name: 'LibriVox',
-    what: 'Classics read aloud by volunteers, as audiobooks.',
-    sends: 'Your searches and downloads go to archive.org, where LibriVox keeps its recordings.',
+    what: msg('Classics read aloud by volunteers, as audiobooks.'),
+    sends: msg('Your searches and downloads go to archive.org, where LibriVox keeps its recordings.'),
     one: 'audiobook',
   },
 ]

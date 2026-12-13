@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
   import BookCover from '../components/BookCover.svelte'
@@ -6,7 +7,7 @@
   import ProgressRing from '../components/ProgressRing.svelte'
   import ShelfRow from '../components/ShelfRow.svelte'
   import { api } from '../lib/api'
-  import { FORMAT_LABEL, formatBytes, formatCount, isAudio, plural } from '../lib/format'
+  import { FORMAT_LABEL, formatBytes, formatCount, isAudio } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
   import { allBooks, audiobooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
@@ -46,10 +47,10 @@
       .catch((e) => console.error('home failed to load', e))
   })
 
-  const greeting = (() => {
-    const h = new Date().getHours()
-    return h < 6 ? 'Good night' : h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening'
-  })()
+  const h = new Date().getHours()
+  const greeting = $derived.by(() => {
+    return h < 6 ? tr('Good night') : h < 12 ? tr('Good morning') : h < 19 ? tr('Good afternoon') : tr('Good evening')
+  })
 
   // Count-up numbers for the stats tiles.
   const tween = () => new Tween(0, { duration: ms(1100), easing: cubicOut })
@@ -75,16 +76,16 @@
   <header class="intro" in:rise={{ y: 8 }}>
     <p class="eyebrow">{greeting}</p>
     <h1>
-      {#if hero}Pick up where you left off{:else if (library.stats?.books ?? 0) > 0}What will you read next?{:else}Welcome to Biblion{/if}
+      {#if hero}{tr('Pick up where you left off')}{:else if (library.stats?.books ?? 0) > 0}{tr('What will you read next?')}{:else}{tr('Welcome to Biblion')}{/if}
     </h1>
   </header>
 
   {#if loaded && (library.stats?.books ?? 0) === 0}
     <div class="welcome" in:rise={{ delay: 80 }}>
       <Icon name="sparkle" size={28} />
-      <h2>Your library is empty</h2>
-      <p>Add a folder with EPUB, PDF, MOBI, AZW3 or CBZ/CBR files. Subfolders are included. Audiobook folders are added in Settings.</p>
-      <button class="primary" onclick={onfolders}>Add a folder</button>
+      <h2>{tr('Your library is empty')}</h2>
+      <p>{tr('Add a folder with your books. Subfolders are included. Audiobook folders are added in Settings.')}</p>
+      <button class="primary" onclick={onfolders}>{tr('Add a folder')}</button>
     </div>
   {/if}
 
@@ -97,12 +98,12 @@
         <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} />
       </div>
       <div class="hero-text">
-        <span class="label">{isAudio(hero.format) ? 'Continue listening' : 'Continue reading'}</span>
+        <span class="label">{isAudio(hero.format) ? tr('Continue listening') : tr('Continue reading')}</span>
         <span class="hero-title">{hero.title}</span>
-        <span class="hero-author">{hero.authors.join(', ') || 'Unknown author'}</span>
+        <span class="hero-author">{hero.authors.join(', ') || tr('Unknown author')}</span>
         <div class="hero-progress">
           <ProgressRing value={hero.progress ?? 0} size={52} stroke={5} />
-          <span class="cta"><Icon name="play" size={14} filled /> Continue</span>
+          <span class="cta"><Icon name="play" size={14} filled /> {tr('Continue')}</span>
         </div>
       </div>
     </button>
@@ -111,8 +112,8 @@
   {#if reading.length > 1}
     <section class="continue">
       <header>
-        <h2>Also reading</h2>
-        <button class="ghost all" onclick={() => nav.go(readingNow())}>See all</button>
+        <h2>{tr('Also reading')}</h2>
+        <button class="ghost all" onclick={() => nav.go(readingNow())}>{tr('See all')}</button>
       </header>
       <div class="cards">
         {#each reading.slice(1, 7) as book, i (book.id)}
@@ -122,9 +123,9 @@
             </div>
             <div class="card-text">
               <span class="title">{book.title}</span>
-              <span class="author">{book.authors[0] ?? 'Unknown author'}</span>
+              <span class="author">{book.authors[0] ?? tr('Unknown author')}</span>
               <div class="bar"><div style:width="{(book.progress ?? 0) * 100}%"></div></div>
-              <span class="pct">{Math.round((book.progress ?? 0) * 100)}% {isAudio(book.format) ? 'heard' : 'read'}</span>
+              <span class="pct">{isAudio(book.format) ? tr('{percent}% heard', { percent: Math.round((book.progress ?? 0) * 100) }) : tr('{percent}% read', { percent: Math.round((book.progress ?? 0) * 100) })}</span>
             </div>
           </button>
         {/each}
@@ -134,39 +135,39 @@
 
   {#if recent.length}
     <ShelfRow
-      title="Recently added"
+      title={tr('Recently added')}
       books={recent}
       {onselect}
       {onopen}
-      onall={() => nav.go({ ...allBooks(), title: 'Recently added', sort: 'added_desc' })}
+      onall={() => nav.go({ ...allBooks(), title: tr('Recently added'), sort: 'added_desc' })}
     />
   {/if}
 
   {#if toHear.length}
-    <ShelfRow title="Audiobooks" books={toHear} {onselect} {onopen} onall={() => nav.go(audiobooks())} />
+    <ShelfRow title={tr('Audiobooks')} books={toHear} {onselect} {onopen} onall={() => nav.go(audiobooks())} />
   {/if}
 
   {#if favs.length}
-    <ShelfRow title="Favourites" books={favs} {onselect} {onopen} onall={() => nav.go(favorites())} />
+    <ShelfRow title={tr('Favourites')} books={favs} {onselect} {onopen} onall={() => nav.go(favorites())} />
   {/if}
 
   {#if library.stats && library.stats.books > 0}
     <section class="stats" in:rise={{ delay: 200 }}>
-      <h2>Your library</h2>
+      <h2>{tr('Your library')}</h2>
       <div class="tiles">
-        <div class="tile"><span class="num">{formatCount(Math.round(books.current))}</span><span>books</span></div>
-        {#if library.audiobooks}<div class="tile"><span class="num">{formatCount(library.audiobooks)}</span><span>{plural(library.audiobooks, 'audiobook')}</span></div>{/if}
-        <div class="tile"><span class="num">{formatCount(Math.round(authors.current))}</span><span>authors</span></div>
-        <div class="tile"><span class="num">{formatCount(Math.round(series.current))}</span><span>series</span></div>
-        <div class="tile"><span class="num">{formatCount(Math.round(finishedCount.current))}</span><span>finished</span></div>
+        <div class="tile"><span class="num">{formatCount(Math.round(books.current))}</span><span>{trn(library.books, 'book', 'books')}</span></div>
+        {#if library.audiobooks}<div class="tile"><span class="num">{formatCount(library.audiobooks)}</span><span>{trn(library.audiobooks, 'audiobook', 'audiobooks')}</span></div>{/if}
+        <div class="tile"><span class="num">{formatCount(Math.round(authors.current))}</span><span>{tr('authors')}</span></div>
+        <div class="tile"><span class="num">{formatCount(Math.round(series.current))}</span><span>{tr('series')}</span></div>
+        <div class="tile"><span class="num">{formatCount(Math.round(finishedCount.current))}</span><span>{tr('finished')}</span></div>
         <div class="tile wide">
-          <span class="num small">{formatBytes(library.stats.total_bytes)}</span><span>on disk</span>
+          <span class="num small">{formatBytes(library.stats.total_bytes)}</span><span>{tr('on disk')}</span>
         </div>
       </div>
       <div class="formats">
         {#each formats as [format, n], i (format)}
-          <button class="format" onclick={() => nav.go(formatRoute(format, FORMAT_LABEL[format]))}>
-            <span class="fname">{FORMAT_LABEL[format]}</span>
+          <button class="format" onclick={() => nav.go(formatRoute(format, tr(FORMAT_LABEL[format])))}>
+            <span class="fname">{tr(FORMAT_LABEL[format])}</span>
             <span class="track"
               ><span class="fill" style:--w="{(n / maxFormat) * 100}%" style:animation-delay="{300 + i * 70}ms"></span></span
             >

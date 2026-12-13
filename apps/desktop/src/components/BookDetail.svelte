@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import OnlineLookup from './OnlineLookup.svelte'
@@ -18,11 +19,10 @@
     isAudio,
     languageName,
     plainText,
-    plural,
     roleLabel,
   } from '../lib/format'
   import { confirm } from '../lib/dialog.svelte'
-  import { library } from '../lib/library.svelte'
+  import { library, TO_READ } from '../lib/library.svelte'
   import { rise, slideIn } from '../lib/motion'
   import { authorRoute, nav, seriesRoute, tagRoute } from '../lib/nav.svelte'
   import type { Book, BookStats } from '../lib/types'
@@ -74,13 +74,13 @@
     const comic = isComic(book.format)
     const items: { icon: 'clock' | 'text' | 'reading' | 'image'; value: string; label: string }[] = []
     if (stats.words > 0) {
-      items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: 'to read' })
-      items.push({ icon: 'text', value: formatCount(stats.words), label: plural(stats.words, 'word') })
+      items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: tr('to read') })
+      items.push({ icon: 'text', value: formatCount(stats.words), label: trn(stats.words, 'word', 'words') })
     }
-    if (isAudio(book.format)) items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: 'to hear' })
-    if (stats.chapters > 0) items.push({ icon: 'reading', value: formatCount(stats.chapters), label: plural(stats.chapters, 'chapter') })
+    if (isAudio(book.format)) items.push({ icon: 'clock', value: formatMinutesShort(stats.reading_minutes), label: tr('to hear') })
+    if (stats.chapters > 0) items.push({ icon: 'reading', value: formatCount(stats.chapters), label: trn(stats.chapters, 'chapter', 'chapters') })
     if (stats.images > 0)
-      items.push({ icon: 'image', value: formatCount(stats.images), label: comic ? plural(stats.images, 'page') : plural(stats.images, 'image') })
+      items.push({ icon: 'image', value: formatCount(stats.images), label: comic ? trn(stats.images, 'page', 'pages') : trn(stats.images, 'image', 'images') })
     return items
   })
 
@@ -116,9 +116,9 @@
     const next = !book.favorite
     if (!next) {
       const ok = await confirm({
-        title: 'Remove from favourites?',
-        message: `“${book.metadata.title ?? 'This book'}” stays in your library.`,
-        confirmLabel: 'Remove',
+        title: tr('Remove from favourites?'),
+        message: tr('“{title}” stays in your library.', { title: book.metadata.title ?? tr('This book') }),
+        confirmLabel: tr('Remove'),
       })
       if (!ok || !book) return
     }
@@ -137,11 +137,11 @@
     if (!book) return
     const member = !memberOf.includes(shelf)
     if (!member) {
-      const name = library.shelves.find((s) => s.id === shelf)?.name ?? 'this collection'
+      const name = library.shelves.find((s) => s.id === shelf)?.name ?? tr('this collection')
       const ok = await confirm({
-        title: `Remove from “${name}”?`,
-        message: 'The book stays in your library; only the collection changes.',
-        confirmLabel: 'Remove from collection',
+        title: tr('Remove from “{name}”?', { name }),
+        message: tr('The book stays in your library; only the collection changes.'),
+        confirmLabel: tr('Remove from collection'),
         danger: true,
       })
       if (!ok || !book) return
@@ -165,10 +165,10 @@
     await onlineMetadata.load()
     if (!onlineMetadata.enabled) {
       const ok = await confirm({
-        title: 'Look this book up online?',
+        title: tr('Look this book up online?'),
         message:
-          'Biblion will send its title, author and ISBN to Open Library (openlibrary.org) and AniList (anilist.co), and nothing else. You can turn this off any time in Settings, under Privacy & online.',
-        confirmLabel: 'Turn on and search',
+          tr('Biblion will send its title, author and ISBN to Open Library (openlibrary.org) and AniList (anilist.co), and nothing else. You can turn this off any time in Settings, under Privacy & online.'),
+        confirmLabel: tr('Turn on and search'),
       })
       if (!ok) return
       try {
@@ -204,16 +204,16 @@
   const started = $derived(!!book?.progress && book.progress.percent > 0 && !book.progress.finished)
 </script>
 
-<aside class="detail" aria-label="Book details" in:slideIn>
-  <button class="ghost close" onclick={onclose} aria-label="Close details"><Icon name="close" size={18} /></button>
+<aside class="detail" aria-label={tr('Book details')} in:slideIn>
+  <button class="ghost close" onclick={onclose} aria-label={tr('Close details')}><Icon name="close" size={18} /></button>
 
   {#if error && !book}
-    <p class="error">Could not load this book: {error}</p>
+    <p class="error">{tr('Could not load this book: {error}', { error })}</p>
   {:else if !book}
     <div class="loading"><div class="cover skeleton"></div></div>
   {:else}
     {@const m = book.metadata}
-    {@const title = m.title ?? book.path.split('/').pop() ?? 'Untitled'}
+    {@const title = m.title ?? book.path.split('/').pop() ?? tr('Untitled')}
     <div class="backdrop" aria-hidden="true">
       <BookCover {title} coverKey={book.cover_key} lazy={false} />
     </div>
@@ -228,7 +228,7 @@
       {#each m.authors as author, i (author)}
         <button class="link" onclick={() => openAuthor(author)}>{author}</button>{i < m.authors.length - 1 ? ', ' : ''}
       {:else}
-        <span class="muted">Unknown author</span>
+        <span class="muted">{tr('Unknown author')}</span>
       {/each}
     </p>
     {#each contributorGroups as g (g.label)}
@@ -242,16 +242,16 @@
     {/if}
 
     {#if book.missing}
-      <p class="error">The file is missing from disk. It will be matched again if it reappears.</p>
+      <p class="error">{tr('The file is missing from disk. It will be matched again if it reappears.')}</p>
     {/if}
 
     <div class="actions">
       <button class="primary read" disabled={!canRead} onclick={() => book && onread(book)}>
         <Icon name="play" size={14} filled />
         {#if isAudio(book.format)}
-          {started ? 'Continue listening' : book.progress?.finished ? 'Listen again' : 'Listen'}
+          {started ? tr('Continue listening') : book.progress?.finished ? tr('Listen again') : tr('Listen')}
         {:else}
-          {started ? 'Continue reading' : book.progress?.finished ? 'Read again' : 'Read'}
+          {started ? tr('Continue reading') : book.progress?.finished ? tr('Read again') : tr('Read')}
         {/if}
       </button>
       <button
@@ -259,16 +259,16 @@
         class:on={book.favorite}
         onclick={toggleFavorite}
         aria-pressed={book.favorite}
-        title={book.favorite ? 'Remove from favourites' : 'Add to favourites'}
+        title={book.favorite ? tr('Remove from favourites') : tr('Add to favourites')}
       >
         {#key heartPop}
           <span class="heart-icon" class:pop={heartPop > 0 && book.favorite}><Icon name="heart" size={18} filled={book.favorite} /></span>
         {/key}
       </button>
-      <button class="icon-btn" onclick={() => (editing = true)} title="Edit details" aria-label="Edit details">
+      <button class="icon-btn" onclick={() => (editing = true)} title={tr('Edit details')} aria-label={tr('Edit details')}>
         <Icon name="edit" size={17} />
       </button>
-      <button class="icon-btn" onclick={findOnline} title="Find details online" aria-label="Find details online">
+      <button class="icon-btn" onclick={findOnline} title={tr('Find details online')} aria-label={tr('Find details online')}>
         <Icon name="globe" size={18} />
       </button>
     </div>
@@ -276,13 +276,13 @@
       <p class="updated" role="status" in:rise={{ y: 6, duration: 240 }}><Icon name="check" size={14} strokeWidth={2.6} /> {updated}</p>
     {/if}
     {#if !READABLE.has(book.format)}
-      <p class="muted small">{FORMAT_LABEL[book.format]} reader coming soon</p>
+      <p class="muted small">{tr('{value} reader coming soon', { value: FORMAT_LABEL[book.format] })}</p>
     {/if}
 
     {#if book.progress}
       <div class="progress-row">
         <div class="bar"><div style:width="{Math.round(book.progress.percent * 100)}%"></div></div>
-        <span class="muted small">{book.progress.finished ? 'Finished' : `${Math.round(book.progress.percent * 100)}%`}</span>
+        <span class="muted small">{book.progress.finished ? tr('Finished||book') : `${Math.round(book.progress.percent * 100)}%`}</span>
       </div>
     {/if}
 
@@ -291,13 +291,13 @@
         {@const member = memberOf.includes(shelf.id)}
         <button class="chip" class:on={member} onclick={() => toggleShelf(shelf.id)} aria-pressed={member}>
           <Icon name={member ? 'check' : shelf.id === library.toRead?.id ? 'bookmark' : 'plus'} size={13} strokeWidth={2.2} />
-          {shelf.name}
+          {shelf.id === library.toRead?.id ? tr(TO_READ) : shelf.name}
         </button>
       {/each}
     </div>
 
     {#if statsState === 'loading'}
-      <div class="stats loading" aria-label="Analysing the book"><div class="shimmer"></div></div>
+      <div class="stats loading" aria-label={tr('Analysing the book')}><div class="shimmer"></div></div>
     {:else if statsState === 'done' && statItems.length}
       <div class="stats" style:--n={statItems.length}>
         {#each statItems as item, i (item.label)}
@@ -311,7 +311,7 @@
     {/if}
 
     {#if description}
-      <h3>About this book</h3>
+      <h3>{tr('About this book')}</h3>
       <p class="description">{description}</p>
     {/if}
 
@@ -323,24 +323,24 @@
       </div>
     {/if}
 
-    <h3>Details</h3>
+    <h3>{tr('Details')}</h3>
 
     <dl>
-      <dt>Format</dt>
-      <dd>{FORMAT_LABEL[book.format]} · {formatBytes(book.size)}</dd>
-      {#if m.format_version}<dt>{isAudio(book.format) ? 'Audio' : 'Edition'}</dt><dd>{m.format_version}</dd>{/if}
-      {#if m.publisher}<dt>Publisher</dt><dd>{m.publisher}</dd>{/if}
-      {#if m.published}<dt>Published</dt><dd>{formatPublished(m.published)}</dd>{/if}
-      {#if m.language}<dt>Language</dt><dd>{languageName(m.language)}</dd>{/if}
-      {#if m.page_count}<dt>Pages</dt><dd>{formatCount(m.page_count)}</dd>{/if}
-      {#if m.modified}<dt>Revised</dt><dd>{formatPublished(m.modified)}</dd>{/if}
-      {#if m.rights}<dt>Rights</dt><dd>{m.rights}</dd>{/if}
-      {#if m.source}<dt>Source</dt><dd class="small-text">{m.source}</dd>{/if}
+      <dt>{tr('Format')}</dt>
+      <dd>{tr(FORMAT_LABEL[book.format])} · {formatBytes(book.size)}</dd>
+      {#if m.format_version}<dt>{isAudio(book.format) ? tr('Audio') : tr('Edition')}</dt><dd>{m.format_version}</dd>{/if}
+      {#if m.publisher}<dt>{tr('Publisher')}</dt><dd>{m.publisher}</dd>{/if}
+      {#if m.published}<dt>{tr('Published')}</dt><dd>{formatPublished(m.published)}</dd>{/if}
+      {#if m.language}<dt>{tr('Language')}</dt><dd>{languageName(m.language)}</dd>{/if}
+      {#if m.page_count}<dt>{tr('Pages')}</dt><dd>{formatCount(m.page_count)}</dd>{/if}
+      {#if m.modified}<dt>{tr('Revised')}</dt><dd>{formatPublished(m.modified)}</dd>{/if}
+      {#if m.rights}<dt>{tr('Rights')}</dt><dd>{m.rights}</dd>{/if}
+      {#if m.source}<dt>{tr('Source')}</dt><dd class="small-text">{m.source}</dd>{/if}
       {#if m.identifiers?.length || m.isbn}
-        <dt>Identifiers</dt>
+        <dt>{tr('Identifiers')}</dt>
         <dd class="ids">
           {#each m.identifiers?.length ? m.identifiers : [{ scheme: 'isbn', value: m.isbn ?? '' }] as ident (ident.scheme + ident.value)}
-            <button class="ident" onclick={() => copy(ident.value)} title="Copy {identifierLabel(ident.scheme)}">
+            <button class="ident" onclick={() => copy(ident.value)} title={tr('Copy {scheme}', { scheme: identifierLabel(ident.scheme) })}>
               <span class="scheme">{identifierLabel(ident.scheme)}</span>
               <span class="value">{ident.value}</span>
               <Icon name={copiedId === ident.value ? 'check' : 'copy'} size={12} />
@@ -348,9 +348,9 @@
           {/each}
         </dd>
       {/if}
-      <dt>Added</dt>
+      <dt>{tr('Added')}</dt>
       <dd>{formatDate(book.added_at)}</dd>
-      <dt>File</dt>
+      <dt>{tr('File')}</dt>
       <dd class="path" title={book.path}>{book.path}</dd>
     </dl>
     {#if error}<p class="error small">{error}</p>{/if}

@@ -2,13 +2,14 @@
   // Finds a book in every online source at once (Open Library, AniList) and
   // lets the user pick, field by field, what to take from it. Nothing changes
   // until they confirm.
+  import { formatList, tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { onDestroy, onMount, untrack } from 'svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
-  import { formatCount, plainText, plural } from '../lib/format'
+  import { formatCount, plainText } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { applyChanges, proposedChanges, rankCandidates, type FieldId } from '../lib/metadataMatch'
   import { rise } from '../lib/motion'
@@ -126,12 +127,12 @@
 
   async function apply() {
     if (!picked || !count || saving) return
-    const names = [...(useCover ? ['cover'] : []), ...changes.filter((c) => chosen.has(c.field)).map((c) => c.label.toLowerCase())]
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+    const names = [...(useCover ? [tr('cover')] : []), ...changes.filter((c) => chosen.has(c.field)).map((c) => tr(c.label).toLowerCase())]
+    const list = formatList(names)
     const ok = await confirm({
-      title: `Update “${m.title ?? 'this book'}”?`,
-      message: `Its ${list} will come from ${sourceLabel(picked.source)}. The book file itself is not changed, and Biblion keeps these details after a rescan.`,
-      confirmLabel: 'Update book',
+      title: tr('Update “{title}”?', { title: m.title ?? tr('this book') }),
+      message: tr('Its {list} will come from {source}. The book file itself is not changed, and Biblion keeps these details after a rescan.', { list, source: sourceLabel(picked.source) }),
+      confirmLabel: tr('Update book'),
     })
     if (!ok) return
     saving = true
@@ -141,7 +142,7 @@
       if (fields.length) await api.updateMetadata(book.id, applyChanges(m, changes, chosen))
       if (useCover && picked.cover) await api.mdApplyCover(book.id, picked.cover)
       library.changed()
-      ondone(`Updated ${count} ${plural(count, 'detail')} from ${sourceLabel(picked.source)}`)
+      ondone(trn(count, 'Updated {n} detail from {source}', 'Updated {n} details from {source}', { source: sourceLabel(picked.source) }))
     } catch (err) {
       saveError = errorMessage(err)
     } finally {
@@ -180,9 +181,9 @@
   const meta = (c: MdCandidate) =>
     [
       c.year,
-      c.volumes ? `${formatCount(c.volumes)} ${plural(c.volumes, 'volume')}` : null,
-      c.editions > 1 ? `${formatCount(c.editions)} editions` : null,
-      c.pages ? `${formatCount(c.pages)} pages` : null,
+      c.volumes ? trn(c.volumes, '{n} volume', '{n} volumes') : null,
+      c.editions > 1 ? trn(c.editions, '{n} edition', '{n} editions') : null,
+      c.pages ? trn(c.pages, '{n} page', '{n} pages') : null,
     ]
       .filter(Boolean)
       .join(' · ')
@@ -203,19 +204,19 @@
     <header>
       <div class="badge"><Icon name="globe" size={20} /></div>
       <div>
-        <h2 id="lookup-title">Find details online</h2>
-        <p>From Open Library and AniList, all at once. Only what you type below is sent.</p>
+        <h2 id="lookup-title">{tr('Find details online')}</h2>
+        <p>{tr('From Open Library and AniList, all at once. Only what you type below is sent.')}</p>
       </div>
-      <button class="ghost close" onclick={onclose} aria-label="Close"><Icon name="close" size={18} /></button>
+      <button class="ghost close" onclick={onclose} aria-label={tr('Close')}><Icon name="close" size={18} /></button>
     </header>
 
     <form class="query" onsubmit={search}>
       <label class="title-field">
-        <span>Title</span>
+        <span>{tr('Title')}</span>
         <input bind:this={firstField} bind:value={title} spellcheck="false" />
       </label>
       <label>
-        <span>Author</span>
+        <span>{tr('Author')}</span>
         <input bind:value={author} spellcheck="false" />
       </label>
       <label class="isbn-field">
@@ -224,7 +225,7 @@
       </label>
       <button class="primary" type="submit" disabled={searching}>
         <Icon name="search" size={15} />
-        {searching ? 'Searching…' : 'Search'}
+        {searching ? tr('Searching…') : tr('Search')}
       </button>
     </form>
 
@@ -232,28 +233,28 @@
       {#if picked}
         {@const c = picked}
         <div class="compare" in:rise={{ y: 8, duration: 220 }}>
-          <button class="back ghost" onclick={() => (picked = null)}><Icon name="chevron-left" size={15} /> All results</button>
+          <button class="back ghost" onclick={() => (picked = null)}><Icon name="chevron-left" size={15} /> {tr('All results')}</button>
 
           <div class="covers">
             <figure>
               <div class="cover-frame"><BookCover title={m.title ?? ''} author={m.authors[0]} coverKey={book.cover_key} lazy={false} /></div>
-              <figcaption>Now</figcaption>
+              <figcaption>{tr('Now')}</figcaption>
             </figure>
             <span class="arrow" class:on={useCover} aria-hidden="true"><Icon name="chevron-right" size={22} /></span>
             <figure>
               <div class="cover-frame new" class:on={useCover}>
                 {#if c.cover && covers[c.cover] && covers[c.cover] !== 'none'}
-                  <img src={covers[c.cover]} alt="Cover from {sourceLabel(c.source)}" />
+                  <img src={covers[c.cover]} alt={tr('Cover from {source}', { source: sourceLabel(c.source) })} />
                 {:else if c.cover && !covers[c.cover]}
                   <span class="shimmer"></span>
                 {:else}
-                  <span class="no-cover">No cover</span>
+                  <span class="no-cover">{tr('No cover')}</span>
                 {/if}
               </div>
               <label class="check" class:disabled={!c.cover || covers[c.cover] === 'none'}>
                 <input type="checkbox" bind:checked={useCover} disabled={!c.cover || covers[c.cover] === 'none'} />
                 <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
-                Use this cover
+                {tr('Use this cover')}
               </label>
             </figure>
           </div>
@@ -263,7 +264,7 @@
               <span class="src {c.source}">{sourceLabel(c.source)}</span>
               {#if c.kind}<span class="kind">{c.kind}</span>{/if}
               {#if c.url}
-                <button class="ghost open-src" onclick={() => c.url && openUrl(c.url)}>View on {sourceLabel(c.source)} <Icon name="chevron-right" size={12} /></button>
+                <button class="ghost open-src" onclick={() => c.url && openUrl(c.url)}>{tr('View on {source}', { source: sourceLabel(c.source) })} <Icon name="chevron-right" size={12} /></button>
               {/if}
             </div>
             <h3>{c.title}{#if c.authors.length}<span class="h-by">{c.authors.join(', ')}</span>{/if}</h3>
@@ -273,7 +274,7 @@
                 <input type="checkbox" checked={on} onchange={() => toggle(ch.field)} />
                 <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
                 <span class="field-text">
-                  <span class="field-label">{ch.label}</span>
+                  <span class="field-label">{tr(ch.label)}</span>
                   {#if ch.field === 'tags'}
                     <span class="chips">
                       {#each m.tags as t (t)}<span class="chip">{t}</span>{/each}
@@ -287,13 +288,13 @@
               </label>
             {:else}
               {#if workState !== 'loading'}
-                <p class="nothing"><Icon name="check" size={16} /> This book already has everything {sourceLabel(c.source)} knows about it{c.cover ? ', apart from the cover' : ''}.</p>
+                <p class="nothing"><Icon name="check" size={16} /> {c.cover ? tr('This book already has everything {source} knows about it, apart from the cover.', { source: sourceLabel(c.source) }) : tr('This book already has everything {source} knows about it.', { source: sourceLabel(c.source) })}</p>
               {/if}
             {/each}
             {#if workState === 'loading'}
               <div class="field loading"><span class="shimmer"></span></div>
             {:else if workState === 'failed'}
-              <p class="hint">The description and subjects could not be loaded.</p>
+              <p class="hint">{tr('The description and subjects could not be loaded.')}</p>
             {/if}
           </div>
         </div>
@@ -305,22 +306,22 @@
         <div class="empty">
           <Icon name="globe" size={28} />
           <p>{searchError}</p>
-          <button onclick={() => search()}>Try again</button>
+          <button onclick={() => search()}>{tr('Try again')}</button>
         </div>
       {:else if answers && ranked.length === 0}
         <div class="empty">
           <Icon name="search" size={28} />
-          <p>Nothing found. Try a shorter title, or only the author’s last name.</p>
+          <p>{tr('Nothing found. Try a shorter title, or only the author’s last name.')}</p>
         </div>
       {:else if results}
         <div class="sources">
-          <button class:on={!only} onclick={() => (only = null)}>All <span>{ranked.length}</span></button>
+          <button class:on={!only} onclick={() => (only = null)}>{tr('All')} <span>{ranked.length}</span></button>
           {#each answers ?? [] as a (a.source)}
             <button class:on={only === a.source} class:failed={!!a.error} disabled={!!a.error} title={a.error ?? undefined} onclick={() => (only = a.source)}>
               <span class="dot {a.source}"></span>{a.label} <span>{a.error ? '!' : a.candidates.length}</span>
             </button>
           {/each}
-          <span class="pick-hint">Pick the one that is this book.</span>
+          <span class="pick-hint">{tr('Pick the one that is this book.')}</span>
         </div>
         {#each (answers ?? []).filter((a) => a.error) as a (a.source)}
           <p class="source-error"><Icon name="globe" size={13} /> {a.error}</p>
@@ -359,9 +360,9 @@
     {#if picked}
       <footer>
         {#if saveError}<p class="error">{saveError}</p>{/if}
-        <span class="selected">{count ? `${count} ${plural(count, 'change')} selected` : 'Nothing selected'}</span>
-        <button onclick={onclose}>Cancel</button>
-        <button class="primary" disabled={!count || saving} onclick={apply}>{saving ? 'Updating…' : 'Update book…'}</button>
+        <span class="selected">{count ? trn(count, '{n} change selected', '{n} changes selected') : tr('Nothing selected')}</span>
+        <button onclick={onclose}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!count || saving} onclick={apply}>{saving ? tr('Updating…') : tr('Update book…')}</button>
       </footer>
     {/if}
   </div>

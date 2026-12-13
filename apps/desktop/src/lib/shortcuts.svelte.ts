@@ -1,6 +1,7 @@
 // Keyboard shortcuts: the list shown in the help sheet and in Settings, and
 // the few that work everywhere (help, full screen, ambience).
 
+import { msg, tr } from './i18n.svelte'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ambience } from './ambience/store.svelte'
 
@@ -17,74 +18,85 @@ export interface ShortcutGroup {
 // "Ctrl+F" → ['Ctrl', 'F']; a "+" key stays whole ("Ctrl++" → ['Ctrl', '+']).
 export const k = (...alternatives: string[]) => alternatives.map((a) => a.split(/\+(?=.)/))
 
+/** Keys with a name of their own in some languages. */
+export const KEY_NAMES: Record<string, string> = {
+  Home: msg('Home||key'),
+  End: msg('End||key'),
+  Space: msg('Space||key'),
+  PgUp: msg('PgUp||key'),
+  PgDn: msg('PgDn||key'),
+  Enter: msg('Enter||key'),
+  Shift: msg('Shift||key'),
+}
+
 export const SHORTCUTS: ShortcutGroup[] = [
   {
-    title: 'Everywhere',
+    title: msg('Everywhere'),
     items: [
-      { keys: k('?', 'F1'), label: 'Show keyboard shortcuts' },
-      { keys: k('F11'), label: 'Full screen' },
-      { keys: k('Ctrl+M'), label: 'Play or pause the ambience' },
+      { keys: k('?', 'F1'), label: msg('Show keyboard shortcuts') },
+      { keys: k('F11'), label: msg('Full screen') },
+      { keys: k('Ctrl+M'), label: msg('Play or pause the ambience') },
     ],
   },
   {
-    title: 'Library',
+    title: msg('Library'),
     items: [
-      { keys: k('Ctrl+F', '/'), label: 'Search' },
-      { keys: k('Ctrl+B'), label: 'Show or hide the sidebar' },
-      { keys: k('Ctrl+1'), label: 'Home' },
-      { keys: k('Ctrl+2'), label: 'Books' },
-      { keys: k('Ctrl+3'), label: 'Reading now' },
-      { keys: k('Ctrl+4'), label: 'Favourites' },
-      { keys: k('Ctrl+5'), label: 'Notes' },
-      { keys: k('Ctrl+6'), label: 'Reading stats' },
-      { keys: k('Ctrl+7'), label: 'Authors' },
-      { keys: k('Ctrl+8'), label: 'Collections' },
-      { keys: k('Ctrl+9'), label: 'Audiobooks' },
-      { keys: k('Ctrl+,'), label: 'Settings' },
-      { keys: k('Alt+←', 'Esc'), label: 'Back' },
+      { keys: k('Ctrl+F', '/'), label: msg('Search') },
+      { keys: k('Ctrl+B'), label: msg('Show or hide the sidebar') },
+      { keys: k('Ctrl+1'), label: msg('Home') },
+      { keys: k('Ctrl+2'), label: msg('Books') },
+      { keys: k('Ctrl+3'), label: msg('Reading now') },
+      { keys: k('Ctrl+4'), label: msg('Favourites') },
+      { keys: k('Ctrl+5'), label: msg('Notes') },
+      { keys: k('Ctrl+6'), label: msg('Reading stats') },
+      { keys: k('Ctrl+7'), label: msg('Authors') },
+      { keys: k('Ctrl+8'), label: msg('Collections') },
+      { keys: k('Ctrl+9'), label: msg('Audiobooks') },
+      { keys: k('Ctrl+,'), label: msg('Settings') },
+      { keys: k('Alt+←', 'Esc'), label: msg('Back') },
     ],
   },
   {
-    title: 'Book grid',
+    title: msg('Book grid'),
     items: [
-      { keys: k('←', '→', '↑', '↓'), label: 'Move between books' },
-      { keys: k('Home', 'End'), label: 'First or last book' },
-      { keys: k('PgUp', 'PgDn'), label: 'A screen up or down' },
-      { keys: k('Space'), label: 'Show details' },
-      { keys: k('Enter'), label: 'Read' },
-      { keys: k('Ctrl+A'), label: 'Select all (when selecting)' },
+      { keys: k('←', '→', '↑', '↓'), label: msg('Move between books') },
+      { keys: k('Home', 'End'), label: msg('First or last book') },
+      { keys: k('PgUp', 'PgDn'), label: msg('A screen up or down') },
+      { keys: k('Space'), label: msg('Show details') },
+      { keys: k('Enter'), label: msg('Read') },
+      { keys: k('Ctrl+A'), label: msg('Select all (when selecting)') },
     ],
   },
   {
-    title: 'Reading',
+    title: msg('Reading'),
     items: [
-      { keys: k('←', '→'), label: 'Previous or next page' },
-      { keys: k('Space', 'Shift+Space'), label: 'Next or previous page' },
-      { keys: k('Home', 'End'), label: 'Start or end of the book' },
-      { keys: k('[', ']'), label: 'Previous or next chapter' },
-      { keys: k('Alt+←'), label: 'Back after following a link' },
-      { keys: k('T'), label: 'Contents' },
-      { keys: k('N'), label: 'Highlights and bookmarks' },
-      { keys: k('B'), label: 'Bookmark this page' },
-      { keys: k('Ctrl+F'), label: 'Search in the book' },
-      { keys: k('G'), label: 'Go to page' },
-      { keys: k('A'), label: 'Reading settings' },
-      { keys: k('M'), label: 'Ambience panel' },
-      { keys: k('Ctrl++', 'Ctrl+-'), label: 'Bigger or smaller text (zoom in PDFs)' },
-      { keys: k('Ctrl+0'), label: 'Reset text size (fit width in PDFs)' },
-      { keys: k('H'), label: 'Hide or show the bars' },
-      { keys: k('Esc'), label: 'Close a panel, then the book' },
+      { keys: k('←', '→'), label: msg('Previous or next page') },
+      { keys: k('Space', 'Shift+Space'), label: msg('Next or previous page') },
+      { keys: k('Home', 'End'), label: msg('Start or end of the book') },
+      { keys: k('[', ']'), label: msg('Previous or next chapter') },
+      { keys: k('Alt+←'), label: msg('Back after following a link') },
+      { keys: k('T'), label: msg('Contents') },
+      { keys: k('N'), label: msg('Highlights and bookmarks') },
+      { keys: k('B'), label: msg('Bookmark this page') },
+      { keys: k('Ctrl+F'), label: msg('Search in the book') },
+      { keys: k('G'), label: msg('Go to page') },
+      { keys: k('A'), label: msg('Reading settings') },
+      { keys: k('M'), label: msg('Ambience panel') },
+      { keys: k('Ctrl++', 'Ctrl+-'), label: msg('Bigger or smaller text (zoom in PDFs)') },
+      { keys: k('Ctrl+0'), label: msg('Reset text size (fit width in PDFs)') },
+      { keys: k('H'), label: msg('Hide or show the bars') },
+      { keys: k('Esc'), label: msg('Close a panel, then the book') },
     ],
   },
   {
-    title: 'Listening',
+    title: msg('Listening'),
     items: [
-      { keys: k('Space'), label: 'Play or pause' },
-      { keys: k('←', '→'), label: 'Back 15 or forward 30 seconds' },
-      { keys: k('[', ']'), label: 'Previous or next chapter' },
-      { keys: k('-', '+'), label: 'Slower or faster' },
-      { keys: k('B'), label: 'Bookmark this moment' },
-      { keys: k('Esc'), label: 'Back to the library (the book keeps playing)' },
+      { keys: k('Space'), label: msg('Play or pause') },
+      { keys: k('←', '→'), label: msg('Back 15 or forward 30 seconds') },
+      { keys: k('[', ']'), label: msg('Previous or next chapter') },
+      { keys: k('-', '+'), label: msg('Slower or faster') },
+      { keys: k('B'), label: msg('Bookmark this moment') },
+      { keys: k('Esc'), label: msg('Back to the library (the book keeps playing)') },
     ],
   },
 ]

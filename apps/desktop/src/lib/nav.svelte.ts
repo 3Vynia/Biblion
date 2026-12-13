@@ -1,5 +1,6 @@
 // In-app navigation: which screen is shown, with a back stack.
 
+import { msg } from './i18n.svelte'
 import type { BookQuery, Format, SortBy } from './types'
 
 /** Filters a "books" screen applies on top of the search text. */
@@ -64,19 +65,19 @@ export function sectionOf(route: Route): Section {
   }
 }
 
-export const allBooks = (): BooksRoute => ({ name: 'books', title: 'Books', filter: { media: 'books' }, section: 'all' })
-export const audiobooks = (): BooksRoute => ({ name: 'books', title: 'Audiobooks', filter: { media: 'audiobooks' }, section: 'audiobooks' })
+export const allBooks = (): BooksRoute => ({ name: 'books', title: msg('Books'), filter: { media: 'books' }, section: 'all' })
+export const audiobooks = (): BooksRoute => ({ name: 'books', title: msg('Audiobooks'), filter: { media: 'audiobooks' }, section: 'audiobooks' })
 export const readingNow = (): BooksRoute => ({
   name: 'books',
-  title: 'Reading now',
+  title: msg('Reading now'),
   filter: { reading_only: true },
   sort: 'recently_read',
   section: 'reading',
 })
-export const favorites = (): BooksRoute => ({ name: 'books', title: 'Favourites', filter: { favorites_only: true }, section: 'favorites' })
+export const favorites = (): BooksRoute => ({ name: 'books', title: msg('Favourites'), filter: { favorites_only: true }, section: 'favorites' })
 export const finished = (): BooksRoute => ({
   name: 'books',
-  title: 'Finished',
+  title: msg('Finished'),
   filter: { finished_only: true },
   sort: 'recently_read',
   section: 'finished',
@@ -84,7 +85,7 @@ export const finished = (): BooksRoute => ({
 export const shelfRoute = (id: number, name: string, section: Section = 'collections'): BooksRoute => ({
   name: 'books',
   title: name,
-  subtitle: 'Collection',
+  subtitle: msg('Collection'),
   filter: { shelf_id: id },
   sort: 'added_desc',
   section,
@@ -92,7 +93,7 @@ export const shelfRoute = (id: number, name: string, section: Section = 'collect
 export const authorRoute = (id: number, name: string): BooksRoute => ({
   name: 'books',
   title: name,
-  subtitle: 'Author',
+  subtitle: msg('Author'),
   filter: { author_id: id },
   sort: 'series',
   section: 'authors',
@@ -100,7 +101,7 @@ export const authorRoute = (id: number, name: string): BooksRoute => ({
 export const seriesRoute = (name: string): BooksRoute => ({
   name: 'books',
   title: name,
-  subtitle: 'Series',
+  subtitle: msg('Series||one'),
   filter: { series: name },
   sort: 'series',
   section: 'series',
@@ -108,7 +109,7 @@ export const seriesRoute = (name: string): BooksRoute => ({
 export const formatRoute = (format: Format, label: string): BooksRoute => ({
   name: 'books',
   title: label,
-  subtitle: 'Format',
+  subtitle: msg('Format'),
   filter: { format },
   section: 'formats',
 })
@@ -116,7 +117,7 @@ export const formatRoute = (format: Format, label: string): BooksRoute => ({
 export const tagRoute = (tag: string): BooksRoute => ({
   name: 'books',
   title: tag,
-  subtitle: 'Subject',
+  subtitle: msg('Subject'),
   filter: { tag },
   section: 'subjects',
 })

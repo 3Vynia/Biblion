@@ -1,5 +1,6 @@
 <script lang="ts">
   // The audiobook being played, while its own screen is closed.
+  import { tr } from '../lib/i18n.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { BACK_SECONDS, FORWARD_SECONDS, player } from '../lib/listen/player.svelte'
@@ -13,21 +14,21 @@
 </script>
 
 {#if player.book}
-  <section class="mini" aria-label="Audiobook player" in:rise={{ y: 20 }}>
+  <section class="mini" aria-label={tr('Audiobook player')} in:rise={{ y: 20 }}>
     <div class="line"><div style:width="{t ? (player.position / t.seconds) * 100 : 0}%"></div></div>
-    <button class="what" onclick={() => player.book && onopen(player.book)} title="Open the player">
+    <button class="what" onclick={() => player.book && onopen(player.book)} title={tr('Open the player')}>
       <span class="cover"><BookCover title={player.title} coverKey={player.book.cover_key} bare /></span>
       <span class="names">
-        <span class="chapter">{player.status === 'error' ? 'This audiobook cannot be played' : (player.chapter?.title ?? 'Opening…')}</span>
-        <span class="book">{player.title}{t ? ` · ${timeLeft((t.seconds - player.position) / player.speed)} left` : ''}</span>
+        <span class="chapter">{player.status === 'error' ? tr('This audiobook cannot be played') : (player.chapter?.title ?? tr('Opening…'))}</span>
+        <span class="book">{player.title}{t ? ` · ${tr('{time} left', { time: timeLeft((t.seconds - player.position) / player.speed) })}` : ''}</span>
       </span>
     </button>
-    <button class="ghost" onclick={() => player.skip(-BACK_SECONDS)} disabled={!t} title="Back {BACK_SECONDS} seconds" aria-label="Back {BACK_SECONDS} seconds"><Icon name="rewind" size={20} /></button>
-    <button class="primary" onclick={() => player.toggle()} disabled={player.status !== 'ready'} aria-label={player.playing ? 'Pause audiobook' : 'Play audiobook'}
+    <button class="ghost" onclick={() => player.skip(-BACK_SECONDS)} disabled={!t} title={tr('Back {n} seconds', { n: BACK_SECONDS })} aria-label={tr('Back {n} seconds', { n: BACK_SECONDS })}><Icon name="rewind" size={20} /></button>
+    <button class="primary" onclick={() => player.toggle()} disabled={player.status !== 'ready'} aria-label={player.playing ? tr('Pause audiobook') : tr('Play audiobook')}
       ><Icon name={player.playing ? 'pause' : 'play'} size={18} filled /></button
     >
-    <button class="ghost" onclick={() => player.skip(FORWARD_SECONDS)} disabled={!t} title="Forward {FORWARD_SECONDS} seconds" aria-label="Forward {FORWARD_SECONDS} seconds"><Icon name="forward" size={20} /></button>
-    <button class="ghost" onclick={() => player.close()} title="Save the place and stop" aria-label="Stop listening"><Icon name="close" size={16} /></button>
+    <button class="ghost" onclick={() => player.skip(FORWARD_SECONDS)} disabled={!t} title={tr('Forward {n} seconds', { n: FORWARD_SECONDS })} aria-label={tr('Forward {n} seconds', { n: FORWARD_SECONDS })}><Icon name="forward" size={20} /></button>
+    <button class="ghost" onclick={() => player.close()} title={tr('Save the place and stop')} aria-label={tr('Stop listening')}><Icon name="close" size={16} /></button>
   </section>
 {/if}
 

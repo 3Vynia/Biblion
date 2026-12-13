@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte'
   export interface TocItem {
     label?: string
     href?: string
@@ -32,10 +33,10 @@
             onclick={() => ongo(item.href!)}
             use:scrollIntoViewIfCurrent={item.href === currentHref}
           >
-            {item.label?.trim() || 'Untitled'}
+            {item.label?.trim() || tr('Untitled')}
           </button>
         {:else}
-          <span class="entry heading">{item.label?.trim() || 'Untitled'}</span>
+          <span class="entry heading">{item.label?.trim() || tr('Untitled')}</span>
         {/if}
         {#if item.subitems?.length}
           {@render items(item.subitems, depth + 1)}
@@ -46,11 +47,11 @@
 {/snippet}
 
 {#if toc.length}
-  <nav aria-label="Table of contents">
+  <nav aria-label={tr('Table of contents')}>
     {@render items(toc, 0)}
   </nav>
 {:else}
-  <p class="empty">This book has no table of contents.</p>
+  <p class="empty">{tr('This book has no table of contents.')}</p>
 {/if}
 
 <style>

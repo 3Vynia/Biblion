@@ -1,5 +1,7 @@
 // An audiobook as one line of time, whatever files it is made of.
 
+import { formatReadingTime } from '../readingStats'
+import { tr } from '../i18n.svelte'
 import type { AudioBookInfo } from '../types'
 
 export interface Chapter {
@@ -78,7 +80,7 @@ export function clock(seconds: number): string {
 /** "3 h 12 min", "8 min", "less than a minute". */
 export function timeLeft(seconds: number): string {
   const min = Math.round(seconds / 60)
-  if (min < 1) return 'less than a minute'
+  if (min < 1) return tr('less than a minute')
   const h = Math.floor(min / 60)
-  return h ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`
+  return h ? formatReadingTime(min * 60) : tr('{min} min', { min })
 }

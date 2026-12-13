@@ -21,6 +21,11 @@
 
 ## Features
 
+### In your language
+
+Biblion speaks English and Spanish. It starts in the language of your system,
+and you can pick another in Settings, under Appearance.
+
 ### A library that stays fast
 
 Point Biblion at your folders and it reads every book once: titles, authors,

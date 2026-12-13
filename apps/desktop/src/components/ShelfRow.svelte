@@ -1,5 +1,6 @@
 <script lang="ts">
   // A titled, horizontally scrolling row of covers with arrow buttons.
+  import { tr } from '../lib/i18n.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { rise } from '../lib/motion'
@@ -38,11 +39,11 @@
 <section class="row">
   <header>
     <h2>{title}</h2>
-    {#if onall}<button class="ghost all" onclick={onall}>See all</button>{/if}
-    <button class="ghost arrow" disabled={atStart} onclick={() => page(-1)} aria-label="Scroll left"
+    {#if onall}<button class="ghost all" onclick={onall}>{tr('See all')}</button>{/if}
+    <button class="ghost arrow" disabled={atStart} onclick={() => page(-1)} aria-label={tr('Scroll left')}
       ><Icon name="chevronLeft" size={18} /></button
     >
-    <button class="ghost arrow" disabled={atEnd} onclick={() => page(1)} aria-label="Scroll right"
+    <button class="ghost arrow" disabled={atEnd} onclick={() => page(1)} aria-label={tr('Scroll right')}
       ><Icon name="chevronRight" size={18} /></button
     >
   </header>
@@ -62,7 +63,7 @@
           {/if}
         </div>
         <span class="title">{book.title}</span>
-        <span class="author">{book.authors[0] ?? 'Unknown author'}</span>
+        <span class="author">{book.authors[0] ?? tr('Unknown author')}</span>
       </button>
     {/each}
   </div>

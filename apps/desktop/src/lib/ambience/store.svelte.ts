@@ -1,6 +1,7 @@
 // The ambience as the interface sees it: settings (saved), whether it is
 // playing, scenes and the sleep timer. The engine does the sound.
 
+import { tr } from '../i18n.svelte'
 import { api } from '../api'
 import type { MusicLibrary, Track } from '../types'
 import { Playlist } from './playlist'
@@ -143,9 +144,9 @@ class AmbienceStore {
 
   async forgetMusicFolder(): Promise<boolean> {
     const ok = await confirm({
-      title: 'Stop using this music folder?',
-      message: 'Your music files stay where they are; Biblion just stops playing them.',
-      confirmLabel: 'Stop using it',
+      title: tr('Stop using this music folder?'),
+      message: tr('Your music files stay where they are; Biblion just stops playing them.'),
+      confirmLabel: tr('Stop using it'),
       danger: true,
     })
     if (!ok) return false
@@ -218,9 +219,9 @@ class AmbienceStore {
 
   async deleteScene(scene: Scene): Promise<boolean> {
     const ok = await confirm({
-      title: `Delete the scene “${scene.name}”?`,
-      message: "Only the saved mix is removed; the sounds stay available. This can't be undone.",
-      confirmLabel: 'Delete scene',
+      title: tr('Delete the scene “{name}”?', { name: scene.name }),
+      message: tr("Only the saved mix is removed; the sounds stay available. This can't be undone."),
+      confirmLabel: tr('Delete scene'),
       danger: true,
     })
     if (!ok) return false

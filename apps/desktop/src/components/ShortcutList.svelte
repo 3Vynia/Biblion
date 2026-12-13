@@ -1,22 +1,23 @@
 <script lang="ts">
   // The keyboard shortcuts, grouped; used by the help sheet and Settings.
-  import { SHORTCUTS } from '../lib/shortcuts.svelte'
+  import { tr } from '../lib/i18n.svelte'
+  import { KEY_NAMES, SHORTCUTS } from '../lib/shortcuts.svelte'
 
   const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
-  const label = (key: string) => (mac && key === 'Ctrl' ? '⌘' : key)
+  const label = (key: string) => (mac && key === 'Ctrl' ? '⌘' : tr(KEY_NAMES[key] ?? key))
 </script>
 
 <div class="groups">
   {#each SHORTCUTS as group (group.title)}
     <section>
-      <h3>{group.title}</h3>
+      <h3>{tr(group.title)}</h3>
       <dl>
         {#each group.items as s (s.label)}
           <div class="row">
-            <dt>{s.label}</dt>
+            <dt>{tr(s.label)}</dt>
             <dd>
               {#each s.keys as chord, i (i)}
-                {#if i > 0}<span class="or">or</span>{/if}
+                {#if i > 0}<span class="or">{tr('or')}</span>{/if}
                 <span class="chord">
                   {#each chord as key, j (j)}{#if j > 0}<span class="plus">+</span>{/if}<kbd>{label(key)}</kbd>{/each}
                 </span>

@@ -1,13 +1,14 @@
 <script lang="ts">
   // Controls for the reading ambience. Colours come from --a-* variables so
   // it fits both the reader (its theme) and the main window.
+  import { msg, tr, trn } from '../lib/i18n.svelte'
   import AmbienceOrb from './AmbienceOrb.svelte'
   import Icon from './Icon.svelte'
   import Switch from './Switch.svelte'
   import { prompt } from '../lib/dialog.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { palette } from '../lib/ambience/palette'
-  import { LAYERS, MODES, type LayerId, type Mode, type Scene } from '../lib/ambience/settings'
+  import { LAYERS, MODES, sceneName, type LayerId, type Mode, type Scene } from '../lib/ambience/settings'
   import { rise } from '../lib/motion'
   import { rangeFill } from '../lib/rangeFill'
   import { onMount } from 'svelte'
@@ -24,10 +25,10 @@
   let { compact = false, tabs = false }: Props = $props()
 
   const TABS = [
-    { id: 'soundscape', label: 'Soundscape' },
-    { id: 'sounds', label: 'Sounds & scenes' },
-    { id: 'music', label: 'Your music' },
-    { id: 'timer', label: 'Timer & options' },
+    { id: 'soundscape', label: msg('Soundscape') },
+    { id: 'sounds', label: msg('Sounds & scenes') },
+    { id: 'music', label: msg('Your music') },
+    { id: 'timer', label: msg('Timer & options') },
   ] as const
   type Tab = (typeof TABS)[number]['id']
   let tab = $state<Tab>('soundscape')
@@ -46,7 +47,7 @@
   const active = $derived(ambience.active)
   const hour = new Date().getHours()
   const TIMERS = [0, 15, 30, 45, 60, 90]
-  const groups = ['Nature', 'Indoors', 'Noise'] as const
+  const groups = [msg('Nature'), msg('Indoors'), msg('Noise')] as const
 
   ambience.load()
 
@@ -59,7 +60,7 @@
   const remaining = $derived(ambience.timerEnds ? Math.max(0, Math.ceil((ambience.timerEnds - now) / 60000)) : 0)
 
   async function saveMix() {
-    const name = await prompt({ title: 'Save this mix', label: 'Scene name', value: '', confirmLabel: 'Save scene', maxLength: 60 })
+    const name = await prompt({ title: tr('Save this mix'), label: tr('Scene name'), value: '', confirmLabel: tr('Save scene'), maxLength: 60 })
     if (name) ambience.saveScene(name)
   }
 
@@ -74,7 +75,7 @@
 
   async function pickMusicFolder() {
     musicError = null
-    const path = await open({ directory: true, multiple: false, title: 'Choose a folder with music' })
+    const path = await open({ directory: true, multiple: false, title: tr('Choose a folder with music') })
     if (typeof path !== 'string') return
     try {
       await ambience.chooseMusicFolder(path)
@@ -92,28 +93,28 @@
         class="play"
         class:on={ambience.playing}
         onclick={() => ambience.toggle()}
-        aria-label={ambience.playing ? 'Pause ambience' : 'Play ambience'}
-        title={ambience.playing ? 'Pause' : 'Play'}
+        aria-label={ambience.playing ? tr('Pause ambience') : tr('Play ambience')}
+        title={ambience.playing ? tr('Pause') : tr('Play')}
       >
         <Icon name={ambience.playing ? 'pause' : 'play'} size={22} filled />
       </button>
     </div>
     <div class="now">
-      <span class="eyebrow">{ambience.playing ? 'Now playing' : 'Ambience'}</span>
-      <strong>{active?.name ?? (s.soundscape.on ? `${MODES.find((m) => m.id === s.soundscape.mode)?.label} soundscape` : 'Your mix')}</strong>
+      <span class="eyebrow">{ambience.playing ? tr('Now playing') : tr('Ambience')}</span>
+      <strong>{(active && sceneName(active)) ?? (s.soundscape.on ? tr('{mode} soundscape', { mode: tr(MODES.find((m) => m.id === s.soundscape.mode)?.label ?? '') }) : tr('Your mix'))}</strong>
       <label class="slider">
         <Icon name="sound" size={15} />
-        <input type="range" min="0" max="1" step="0.01" value={s.master} use:rangeFill={s.master} oninput={(e) => ambience.setMaster(Number(e.currentTarget.value))} aria-label="Master volume" />
+        <input type="range" min="0" max="1" step="0.01" value={s.master} use:rangeFill={s.master} oninput={(e) => ambience.setMaster(Number(e.currentTarget.value))} aria-label={tr('Master volume')} />
         <span>{pct(s.master)}</span>
       </label>
       {#if ambience.timerEnds}
-        <span class="timer-left"><Icon name="moon" size={13} /> Fades out in {remaining} min</span>
+        <span class="timer-left"><Icon name="moon" size={13} /> {tr('Fades out in {remaining} min', { remaining })}</span>
       {/if}
     </div>
   </div>
 
   {#if tabs}
-    <div class="tabs" role="tablist" aria-label="Ambience settings" tabindex="-1" onkeydown={tabKey}>
+    <div class="tabs" role="tablist" aria-label={tr('Ambience settings')} tabindex="-1" onkeydown={tabKey}>
       {#each TABS as t (t.id)}
         <button
           role="tab"
@@ -123,7 +124,7 @@
           class:on={tab === t.id}
           onclick={() => (tab = t.id)}
         >
-          {t.label}
+          {tr(t.label)}
           {#if t.id === 'soundscape' && s.soundscape.on}<span class="live" aria-hidden="true"></span>{/if}
           {#if t.id === 'sounds' && LAYERS.some((l) => s.layers[l.id].on)}<span class="live" aria-hidden="true"></span>{/if}
           {#if t.id === 'music' && s.music.on && lib?.tracks.length}<span class="live" aria-hidden="true"></span>{/if}
@@ -135,8 +136,8 @@
 
   {#if show('soundscape')}
     <section>
-      <h4>Soundscape</h4>
-      <div class="modes" role="radiogroup" aria-label="Mode">
+      <h4>{tr('Soundscape')}</h4>
+      <div class="modes" role="radiogroup" aria-label={tr('Mode')}>
         {#each MODES as m (m.id)}
           {@const [a, b] = palette(m.id, hour)}
           <button
@@ -145,46 +146,46 @@
             style:--m1={a}
             style:--m2={b}
             role="radio"
-            aria-label={m.label}
-            title={m.hint}
+            aria-label={tr(m.label)}
+            title={tr(m.hint)}
             aria-checked={s.soundscape.on && s.soundscape.mode === m.id}
             onclick={() => ambience.setSoundscape({ on: true, mode: m.id as Mode })}
           >
             <span class="swatch"></span>
-            <span class="mode-name">{m.label}</span>
-            {#if !compact}<span class="mode-hint">{m.hint}</span>{/if}
+            <span class="mode-name">{tr(m.label)}</span>
+            {#if !compact}<span class="mode-hint">{tr(m.hint)}</span>{/if}
           </button>
         {/each}
       </div>
       {#if s.soundscape.on}
         <div class="controls" in:rise={{ y: 4, duration: 200 }}>
           <label class="slider labeled">
-            <span class="name">Volume</span>
+            <span class="name">{tr('Volume')}</span>
             <input type="range" min="0" max="1" step="0.01" value={s.soundscape.volume} use:rangeFill={s.soundscape.volume} oninput={(e) => ambience.setSoundscape({ volume: Number(e.currentTarget.value) })} />
           </label>
           <label class="slider labeled">
-            <span class="name">Energy</span>
+            <span class="name">{tr('Energy')}</span>
             <input type="range" min="0" max="1" step="0.01" value={s.soundscape.energy} use:rangeFill={s.soundscape.energy} oninput={(e) => ambience.setSoundscape({ energy: Number(e.currentTarget.value) })} />
-            <span class="ends"><span>Sparse</span><span>Lively</span></span>
+            <span class="ends"><span>{tr('Sparse')}</span><span>{tr('Lively')}</span></span>
           </label>
           <label class="slider labeled">
-            <span class="name">Warmth</span>
+            <span class="name">{tr('Warmth')}</span>
             <input type="range" min="0" max="1" step="0.01" value={s.soundscape.warmth} use:rangeFill={s.soundscape.warmth} oninput={(e) => ambience.setSoundscape({ warmth: Number(e.currentTarget.value) })} />
-            <span class="ends"><span>Dark</span><span>Bright</span></span>
+            <span class="ends"><span>{tr('Dark')}</span><span>{tr('Bright')}</span></span>
           </label>
           <Switch
-            label="Follow the time of day"
-            description="Brighter in the morning, deeper at night."
+            label={tr('Follow the time of day')}
+            description={tr('Brighter in the morning, deeper at night.')}
             checked={s.soundscape.adaptToTime}
             onchange={(v) => ambience.setSoundscape({ adaptToTime: v })}
           />
           <Switch
-            label="Respond to my reading"
-            description="A soft note when you turn a page; calmer when you pause."
+            label={tr('Respond to my reading')}
+            description={tr('A soft note when you turn a page; calmer when you pause.')}
             checked={s.soundscape.reactToReading}
             onchange={(v) => ambience.setSoundscape({ reactToReading: v })}
           />
-          <button class="text" onclick={() => ambience.setSoundscape({ on: false })}>Turn the soundscape off</button>
+          <button class="text" onclick={() => ambience.setSoundscape({ on: false })}>{tr('Turn the soundscape off')}</button>
         </div>
       {/if}
     </section>
@@ -193,15 +194,15 @@
   {#if show('sounds')}
     <section>
       <div class="row-head">
-        <h4>Scenes</h4>
-        <button class="text" onclick={saveMix} title="Save the current mix as a scene"><Icon name="save" size={14} /> Save mix</button>
+        <h4>{tr('Scenes')}</h4>
+        <button class="text" onclick={saveMix} title={tr('Save the current mix as a scene')}><Icon name="save" size={14} /> {tr('Save mix')}</button>
       </div>
       <div class="scenes">
         {#each ambience.scenes as scene (scene.id)}
           <span class="scene-wrap">
-            <button class="scene" class:on={active?.id === scene.id} onclick={() => ambience.useScene(scene)}>{scene.name}</button>
+            <button class="scene" class:on={active?.id === scene.id} onclick={() => ambience.useScene(scene)}>{sceneName(scene)}</button>
             {#if scene.id.startsWith('user-')}
-              <button class="remove" onclick={() => ambience.deleteScene(scene as Scene)} aria-label="Delete scene {scene.name}" title="Delete scene"
+              <button class="remove" onclick={() => ambience.deleteScene(scene as Scene)} aria-label={tr('Delete scene {name}', { name: scene.name })} title={tr('Delete scene')}
                 ><Icon name="close" size={11} /></button
               >
             {/if}
@@ -214,11 +215,11 @@
   {#if show('music')}
     <section class="music">
       <div class="row-head">
-        <h4>Your music</h4>
+        <h4>{tr('Your music')}</h4>
         {#if lib?.folder}
           <span class="folder-actions">
-            <button class="text" onclick={pickMusicFolder} title={lib.folder}>Change folder</button>
-            <button class="text muted" onclick={() => ambience.forgetMusicFolder()}>Stop using it</button>
+            <button class="text" onclick={pickMusicFolder} title={lib.folder}>{tr('Change folder')}</button>
+            <button class="text muted" onclick={() => ambience.forgetMusicFolder()}>{tr('Stop using it')}</button>
           </span>
         {/if}
       </div>
@@ -226,18 +227,18 @@
         <button class="choose" onclick={pickMusicFolder}>
           <Icon name="music" size={16} />
           <span>
-            <strong>Choose a music folder…</strong>
-            <small>Your own songs, mixed with the ambience. MP3, OGG, Opus, FLAC, M4A or WAV.</small>
+            <strong>{tr('Choose a music folder…')}</strong>
+            <small>{tr('Your own songs, mixed with the ambience. MP3, OGG, Opus, FLAC, M4A or WAV.')}</small>
           </span>
         </button>
       {:else if lib.tracks.length === 0}
-        <p class="empty-music">No music found in {lib.folder}.</p>
+        <p class="empty-music">{tr('No music found in {folder}.', { folder: lib.folder })}</p>
       {:else}
         <div class="layer" class:on={s.music.on}>
-          <button class="toggle" role="switch" aria-checked={s.music.on} aria-label="Play my music" onclick={() => ambience.setMusic({ on: !s.music.on })}>
+          <button class="toggle" role="switch" aria-checked={s.music.on} aria-label={tr('Play my music')} onclick={() => ambience.setMusic({ on: !s.music.on })}>
             <span class="dot"></span>
-            Play my music
-            <span class="count">{lib.tracks.length} {lib.tracks.length === 1 ? 'track' : 'tracks'}</span>
+            {tr('Play my music')}
+            <span class="count">{trn(lib.tracks.length, '{n} track', '{n} tracks')}</span>
           </button>
           {#if s.music.on}
             <div class="playing-now" in:rise={{ y: 4, duration: 200 }}>
@@ -246,21 +247,21 @@
                 {#if ambience.track?.folder}<span class="track-folder">{ambience.track.folder}</span>{/if}
               </div>
               <div class="transport">
-                <button class="icon" onclick={() => ambience.prevTrack()} aria-label="Previous track" title="Previous track"><Icon name="skip-back" size={14} /></button>
-                <button class="icon" onclick={() => ambience.nextTrack()} aria-label="Next track" title="Next track"><Icon name="skip-forward" size={14} /></button>
+                <button class="icon" onclick={() => ambience.prevTrack()} aria-label={tr('Previous track')} title={tr('Previous track')}><Icon name="skip-back" size={14} /></button>
+                <button class="icon" onclick={() => ambience.nextTrack()} aria-label={tr('Next track')} title={tr('Next track')}><Icon name="skip-forward" size={14} /></button>
                 <button
                   class="icon"
                   class:on={s.music.shuffle}
                   onclick={() => ambience.setMusic({ shuffle: !s.music.shuffle })}
-                  aria-label="Shuffle"
+                  aria-label={tr('Shuffle')}
                   aria-pressed={s.music.shuffle}
-                  title="Shuffle"><Icon name="shuffle" size={14} /></button
+                  title={tr('Shuffle')}><Icon name="shuffle" size={14} /></button
                 >
               </div>
             </div>
             <label class="slider">
-              <span class="mini">Vol</span>
-              <input type="range" min="0" max="1" step="0.01" value={s.music.volume} use:rangeFill={s.music.volume} oninput={(e) => ambience.setMusic({ volume: Number(e.currentTarget.value) })} aria-label="Music volume" />
+              <span class="mini">{tr('Vol')}</span>
+              <input type="range" min="0" max="1" step="0.01" value={s.music.volume} use:rangeFill={s.music.volume} oninput={(e) => ambience.setMusic({ volume: Number(e.currentTarget.value) })} aria-label={tr('Music volume')} />
             </label>
           {/if}
         </div>
@@ -271,9 +272,9 @@
 
   {#if show('sounds')}
     <section>
-      <h4>Textures</h4>
+      <h4>{tr('Textures')}</h4>
       {#each groups as group (group)}
-        <p class="group">{group}</p>
+        <p class="group">{tr(group)}</p>
         {#each LAYERS.filter((l) => l.group === group) as layer (layer.id)}
           {@const st = s.layers[layer.id]}
           <div class="layer" class:on={st.on}>
@@ -281,22 +282,22 @@
               class="toggle"
               role="switch"
               aria-checked={st.on}
-              aria-label={layer.label}
+              aria-label={tr(layer.label)}
               onclick={() => ambience.setLayer(layer.id as LayerId, { on: !st.on })}
             >
               <span class="dot"></span>
-              {layer.label}
+              {tr(layer.label)}
             </button>
             {#if st.on}
               <div class="layer-controls" in:rise={{ y: 4, duration: 180 }}>
                 <label class="slider">
-                  <span class="mini">Vol</span>
-                  <input type="range" min="0" max="1" step="0.01" value={st.volume} use:rangeFill={st.volume} oninput={(e) => ambience.setLayer(layer.id, { volume: Number(e.currentTarget.value) })} aria-label="{layer.label} volume" />
+                  <span class="mini">{tr('Vol')}</span>
+                  <input type="range" min="0" max="1" step="0.01" value={st.volume} use:rangeFill={st.volume} oninput={(e) => ambience.setLayer(layer.id, { volume: Number(e.currentTarget.value) })} aria-label={tr('{layer} volume', { layer: tr(layer.label) })} />
                 </label>
                 {#if layer.tone}
                   <label class="slider labeled">
-                    <input type="range" min="0" max="1" step="0.01" value={st.tone} use:rangeFill={st.tone} oninput={(e) => ambience.setLayer(layer.id, { tone: Number(e.currentTarget.value) })} aria-label="{layer.label} character" />
-                    <span class="ends"><span>{layer.tone[0]}</span><span>{layer.tone[1]}</span></span>
+                    <input type="range" min="0" max="1" step="0.01" value={st.tone} use:rangeFill={st.tone} oninput={(e) => ambience.setLayer(layer.id, { tone: Number(e.currentTarget.value) })} aria-label={tr('{layer} character', { layer: tr(layer.label) })} />
+                    <span class="ends"><span>{tr(layer.tone[0])}</span><span>{tr(layer.tone[1])}</span></span>
                   </label>
                 {/if}
               </div>
@@ -309,21 +310,21 @@
 
   {#if show('timer')}
     <section>
-      <h4>Sleep timer</h4>
-      <div class="timers" role="radiogroup" aria-label="Sleep timer">
+      <h4>{tr('Sleep timer')}</h4>
+      <div class="timers" role="radiogroup" aria-label={tr('Sleep timer')}>
         {#each TIMERS as m (m)}
-          <button class:on={s.timerMinutes === m} role="radio" aria-checked={s.timerMinutes === m} onclick={() => ambience.setTimer(m)}>{m ? `${m} min` : 'Off'}</button>
+          <button class:on={s.timerMinutes === m} role="radio" aria-checked={s.timerMinutes === m} onclick={() => ambience.setTimer(m)}>{m ? tr('{m} min', { m }) : tr('Off')}</button>
         {/each}
       </div>
     </section>
 
     <section>
-      <h4>Options</h4>
-      <Switch label="Start when I open a book" checked={s.autoStart} onchange={(v) => ambience.setOptions({ autoStart: v })} />
-      <Switch label="Page-turn sound" description="A soft paper sound on every page." checked={s.pageTurn} onchange={(v) => ambience.setOptions({ pageTurn: v })} />
+      <h4>{tr('Options')}</h4>
+      <Switch label={tr('Start when I open a book')} checked={s.autoStart} onchange={(v) => ambience.setOptions({ autoStart: v })} />
+      <Switch label={tr('Page-turn sound')} description={tr('A soft paper sound on every page.')} checked={s.pageTurn} onchange={(v) => ambience.setOptions({ pageTurn: v })} />
       {#if s.pageTurn}
         <label class="slider labeled">
-          <span class="name">Page sound volume</span>
+          <span class="name">{tr('Page sound volume')}</span>
           <input type="range" min="0" max="1" step="0.01" value={s.pageTurnVolume} use:rangeFill={s.pageTurnVolume} oninput={(e) => ambience.setOptions({ pageTurnVolume: Number(e.currentTarget.value) })} />
         </label>
       {/if}

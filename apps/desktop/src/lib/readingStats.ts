@@ -1,6 +1,7 @@
 // Calculations for the reading statistics screen. Days are local dates
 // (YYYY-MM-DD), as the reader logs them.
 
+import { tr } from './i18n.svelte'
 import type { DayReading } from './types'
 import { localDay } from './readingLog'
 
@@ -114,10 +115,10 @@ export function byMonth(days: DayReading[]): MonthTotal[] {
 /** "42 h 10 min", "35 min", "0 min". */
 export function formatReadingTime(seconds: number): string {
   const min = Math.round(seconds / 60)
-  if (min < 60) return `${min} min`
+  if (min < 60) return tr('{min} min', { min })
   const h = Math.floor(min / 60)
   const m = min % 60
-  return m ? `${h} h ${m} min` : `${h} h`
+  return m ? tr('{h} h {m} min', { h, m }) : `${h} h`
 }
 
 /** Short form for axes and tight spots: "42h", "35m". */

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Extra filters on top of a books screen: status, format, language and
   // subject. Filters fixed by the screen itself (e.g. an author) are hidden.
+  import { msg, tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
   import { api } from '../lib/api'
@@ -85,9 +86,9 @@
   }
 
   const STATUS_LABEL: Record<Exclude<Status, 'any'>, string> = {
-    reading: 'Reading',
-    finished: 'Finished',
-    favorites: 'Favourites',
+    reading: msg('Reading||status'),
+    finished: msg('Finished'),
+    favorites: msg('Favourites'),
   }
 </script>
 
@@ -101,7 +102,7 @@
   {/if}
   {#if value.format}
     <button class="chip" onclick={() => set({ format: null })} in:rise={{ y: 4, duration: 180 }}>
-      {FORMAT_LABEL[value.format]} <Icon name="close" size={12} />
+      {tr(FORMAT_LABEL[value.format])} <Icon name="close" size={12} />
     </button>
   {/if}
   {#if value.language}
@@ -118,34 +119,34 @@
 
   <button class="toggle" class:active={open || activeCount > 0} onclick={() => (open = !open)} aria-expanded={open}>
     <Icon name="filter" size={15} />
-    Filters
+    {tr('Filters')}
     {#if activeCount}<span class="badge">{activeCount}</span>{/if}
   </button>
 
   {#if open}
-    <div class="panel" role="dialog" aria-label="Filters" in:rise={{ y: -6, duration: 200 }}>
+    <div class="panel" role="dialog" aria-label={tr('Filters')} in:rise={{ y: -6, duration: 200 }}>
       {#if !fixedStatus}
-        <h4>Status</h4>
+        <h4>{tr('Status')}</h4>
         <div class="segmented">
           {#each ['any', 'reading', 'finished', 'favorites'] as const as s (s)}
-            <button class:on={status === s} onclick={() => setStatus(s)}>{s === 'any' ? 'Any' : STATUS_LABEL[s]}</button>
+            <button class:on={status === s} onclick={() => setStatus(s)}>{s === 'any' ? tr('Any') : tr(STATUS_LABEL[s])}</button>
           {/each}
         </div>
       {/if}
 
       {#if !base.format && base.media !== 'audiobooks'}
-        <h4>Format</h4>
+        <h4>{tr('Format')}</h4>
         <div class="wrap">
           {#each formats as f (f)}
             <button class="pill" class:on={value.format === f} onclick={() => set({ format: value.format === f ? null : f })}>
-              {FORMAT_LABEL[f]}
+              {tr(FORMAT_LABEL[f])}
             </button>
           {/each}
         </div>
       {/if}
 
       {#if !base.language && languages.length}
-        <h4>Language</h4>
+        <h4>{tr('Language')}</h4>
         <div class="wrap">
           {#each languages.slice(0, 12) as [code, n] (code)}
             <button
@@ -160,10 +161,10 @@
       {/if}
 
       {#if !base.tag}
-        <h4>Subject</h4>
+        <h4>{tr('Subject')}</h4>
         <div class="search">
           <Icon name="search" size={14} />
-          <input placeholder="Science fiction, history, poetry…" bind:value={subjectQuery} spellcheck="false" />
+          <input placeholder={tr('Science fiction, history, poetry…')} bind:value={subjectQuery} spellcheck="false" />
         </div>
         <div class="subjects">
           {#each subjects as t (t.id)}
@@ -171,16 +172,16 @@
               <span>{t.name}</span><span class="n">{formatCount(t.book_count)}</span>
             </button>
           {:else}
-            <p class="empty">No subjects{subjectQuery.trim() ? ` starting with “${subjectQuery.trim()}”` : ' in this library yet'}.</p>
+            <p class="empty">{subjectQuery.trim() ? tr('No subjects starting with “{text}”.', { text: subjectQuery.trim() }) : tr('No subjects in this library yet.')}</p>
           {/each}
           {#if subjectsTotal > subjects.length}
-            <p class="empty">{formatCount(subjectsTotal - subjects.length)} more — keep typing to narrow down.</p>
+            <p class="empty">{tr('{n} more — keep typing to narrow down.', { n: formatCount(subjectsTotal - subjects.length) })}</p>
           {/if}
         </div>
       {/if}
 
       {#if activeCount}
-        <button class="clear" onclick={clearAll}>Clear all filters</button>
+        <button class="clear" onclick={clearAll}>{tr('Clear all filters')}</button>
       {/if}
     </div>
   {/if}

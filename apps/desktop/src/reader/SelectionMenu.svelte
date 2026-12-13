@@ -1,5 +1,6 @@
 <script lang="ts">
   // Floating menu over a text selection: highlight in a colour, add a note, copy.
+  import { tr } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import { HIGHLIGHT_COLORS, type HighlightColor } from '../lib/highlights'
   import { rise } from '../lib/motion'
@@ -28,7 +29,7 @@
   style:left="{Math.max(150, Math.min(window.innerWidth - 150, x))}px"
   style:top="{below ? y + 34 : y - 12}px"
   role="toolbar"
-  aria-label="Selection"
+  aria-label={tr('Selection')}
   in:rise={{ y: below ? -6 : 6, scale: 0.94, duration: 180 }}
 >
   {#if annotate}
@@ -36,20 +37,20 @@
       <button
         class="swatch"
         style:--c={c.value}
-        title="Highlight in {c.label.toLowerCase()}"
-        aria-label="Highlight in {c.label.toLowerCase()}"
+        title={tr('Highlight in {color}', { color: tr(c.label).toLowerCase() })}
+        aria-label={tr('Highlight in {color}', { color: tr(c.label).toLowerCase() })}
         onclick={() => onhighlight(id as HighlightColor)}
       ></button>
     {/each}
     <span class="sep"></span>
   {/if}
   {#if ondefine}
-    <button class="action" onclick={ondefine} title="Look up in the dictionary"><Icon name="define" size={16} /> Define</button>
+    <button class="action" onclick={ondefine} title={tr('Look up in the dictionary')}><Icon name="define" size={16} /> {tr('Define')}</button>
   {/if}
   {#if annotate}
-    <button class="action" onclick={onnote} title="Highlight and add a note"><Icon name="note" size={16} /> Note</button>
+    <button class="action" onclick={onnote} title={tr('Highlight and add a note')}><Icon name="note" size={16} /> {tr('Note')}</button>
   {/if}
-  <button class="action" onclick={oncopy} title="Copy text"><Icon name="copy" size={15} /> Copy</button>
+  <button class="action" onclick={oncopy} title={tr('Copy text')}><Icon name="copy" size={15} /> {tr('Copy')}</button>
 </div>
 
 <style>

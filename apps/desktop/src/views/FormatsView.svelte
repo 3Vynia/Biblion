@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte'
   import CollectionTile from '../components/CollectionTile.svelte'
   import { FORMAT_LABEL, isAudio } from '../lib/format'
   import { library } from '../lib/library.svelte'
@@ -31,32 +32,32 @@
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
-    <span class="subtitle">Browse</span>
-    <h1>Formats</h1>
+    <span class="subtitle">{tr('Browse')}</span>
+    <h1>{tr('Formats')}</h1>
   </header>
   <div class="grid">
     {#each formats as [format, n], i (format)}
       <div in:rise={{ delay: 40 + i * 50 }}>
         <CollectionTile
-          name={FORMAT_LABEL[format]}
+          name={tr(FORMAT_LABEL[format])}
           icon={isAudio(format) ? 'headphones' : 'file'}
           count={n}
           query={{ format, sort: 'added_desc' }}
           tint={TINT[format]}
-          onclick={() => nav.go(formatRoute(format, FORMAT_LABEL[format]))}
+          onclick={() => nav.go(formatRoute(format, tr(FORMAT_LABEL[format])))}
         />
       </div>
     {:else}
-      <p class="muted">No books yet.</p>
+      <p class="muted">{tr('No books yet.')}</p>
     {/each}
   </div>
   {#if others.length}
     <section in:rise={{ delay: 120 + formats.length * 50 }}>
-      <h2>Biblion also reads</h2>
-      <p class="muted">Put any of these in your library folders and they show up here.</p>
+      <h2>{tr('Biblion also reads')}</h2>
+      <p class="muted">{tr('Put any of these in your library folders and they show up here.')}</p>
       <ul>
         {#each others as format (format)}
-          <li style:--tint={TINT[format]}>{FORMAT_LABEL[format]}</li>
+          <li style:--tint={TINT[format]}>{tr(FORMAT_LABEL[format])}</li>
         {/each}
       </ul>
     </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
@@ -52,26 +53,26 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div class="titles">
-      <span class="subtitle">Browse</span>
-      <h1>Authors</h1>
+      <span class="subtitle">{tr('Browse')}</span>
+      <h1>{tr('Authors')}</h1>
     </div>
-    <span class="count">{total !== null ? `${formatCount(total)} authors` : ''}</span>
+    <span class="count">{total !== null ? trn(total, '{n} author', '{n} authors') : ''}</span>
     <div class="filter">
       <Icon name="search" size={16} />
-      <input placeholder="Filter by name" bind:value={filter} spellcheck="false" />
+      <input placeholder={tr('Filter by name')} bind:value={filter} spellcheck="false" />
     </div>
   </header>
 
   <div class="content">
     {#if total === 0}
-      <p class="empty">No authors{filter.trim() ? ` starting with “${filter.trim()}”` : ''}.</p>
+      <p class="empty">{filter.trim() ? tr('No authors starting with “{text}”.', { text: filter.trim() }) : tr('No authors.')}</p>
     {:else}
       <VirtualList bind:this={list} {cache} {version} rowHeight={64}>
         {#snippet row(a: AuthorEntry)}
           <button class="entry" onclick={() => nav.go(authorRoute(a.id, a.name))}>
             <span class="avatar" style:--hue={placeholderHue(a.name)}>{initials(a.name)}</span>
             <span class="name">{a.name}</span>
-            <span class="books">{formatCount(a.book_count)} {a.book_count === 1 ? 'book' : 'books'}</span>
+            <span class="books">{trn(a.book_count, '{n} book', '{n} books')}</span>
             <Icon name="chevronRight" size={16} />
           </button>
         {/snippet}

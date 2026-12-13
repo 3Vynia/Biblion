@@ -1,6 +1,7 @@
 <script lang="ts">
   // Popover for one highlight: colour, note, copy and delete. Changing an
   // existing note or deleting asks for confirmation first.
+  import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import { confirm } from '../lib/dialog.svelte'
@@ -46,9 +47,9 @@
     }
     if (previous) {
       const ok = await confirm({
-        title: next ? 'Save changes to this note?' : 'Remove this note?',
-        message: next ? 'The previous text of the note will be replaced.' : 'The highlight stays; only the note is removed.',
-        confirmLabel: next ? 'Save note' : 'Remove note',
+        title: next ? tr('Save changes to this note?') : tr('Remove this note?'),
+        message: next ? tr('The previous text of the note will be replaced.') : tr('The highlight stays; only the note is removed.'),
+        confirmLabel: next ? tr('Save note') : tr('Remove note'),
         danger: !next,
       })
       if (!ok) return
@@ -73,7 +74,7 @@
   style:top="{below ? y + 30 : y - 12}px"
   style:--c={highlightValue(annotation.color)}
   role="dialog"
-  aria-label="Highlight"
+  aria-label={tr('Highlight')}
   in:rise={{ y: below ? -8 : 8, scale: 0.96, duration: 200 }}
 >
   <blockquote>{annotation.text}</blockquote>
@@ -83,7 +84,7 @@
       bind:this={textarea}
       bind:value={draft}
       rows="4"
-      placeholder="Write a note…"
+      placeholder={tr('Write a note…')}
       onkeydown={(e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save()
         if (e.key === 'Escape') {
@@ -93,11 +94,11 @@
       }}
     ></textarea>
     <div class="row end">
-      <button class="ghost" onclick={() => (editing = false)}>Cancel</button>
-      <button class="primary-r" onclick={save}>Save</button>
+      <button class="ghost" onclick={() => (editing = false)}>{tr('Cancel')}</button>
+      <button class="primary-r" onclick={save}>{tr('Save')}</button>
     </div>
   {:else if annotation.note}
-    <button class="note" onclick={edit} title="Edit note"><Icon name="note" size={14} /> {annotation.note}</button>
+    <button class="note" onclick={edit} title={tr('Edit note')}><Icon name="note" size={14} /> {annotation.note}</button>
   {/if}
 
   {#if !editing}
@@ -107,20 +108,20 @@
           class="swatch"
           class:on={(annotation.color ?? 'yellow') === id}
           style:--s={c.value}
-          aria-label="{c.label} highlight"
-          title={c.label}
+          aria-label={tr('{color} highlight', { color: tr(c.label) })}
+          title={tr(c.label)}
           onclick={() => onrecolor(id as HighlightColor)}
         ></button>
       {/each}
       <span class="spacer"></span>
       {#if !annotation.note}
-        <button class="icon" onclick={edit} title="Add a note" aria-label="Add a note"><Icon name="note" size={16} /></button>
+        <button class="icon" onclick={edit} title={tr('Add a note')} aria-label={tr('Add a note')}><Icon name="note" size={16} /></button>
       {/if}
-      <button class="icon" onclick={copy} title="Copy text" aria-label="Copy text"><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
-      <button class="icon danger" onclick={ondelete} title="Delete highlight" aria-label="Delete highlight"
+      <button class="icon" onclick={copy} title={tr('Copy text')} aria-label={tr('Copy text')}><Icon name={copied ? 'check' : 'copy'} size={15} /></button>
+      <button class="icon danger" onclick={ondelete} title={tr('Delete highlight')} aria-label={tr('Delete highlight')}
         ><Icon name="trash" size={15} /></button
       >
-      <button class="icon" onclick={onclose} title="Close" aria-label="Close"><Icon name="close" size={15} /></button>
+      <button class="icon" onclick={onclose} title={tr('Close')} aria-label={tr('Close')}><Icon name="close" size={15} /></button>
     </div>
   {/if}
 </div>

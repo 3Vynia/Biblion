@@ -1,6 +1,7 @@
 // Plays audiobooks. There is one player for the whole app, so a book keeps
 // playing while its screen is closed and the library is browsed.
 
+import { tr } from '../i18n.svelte'
 import { api, errorMessage } from '../api'
 import { library } from '../library.svelte'
 import { ReadingTracker } from '../readingLog'
@@ -208,8 +209,8 @@ class AudioPlayer {
       const kind = this.book?.metadata.format_version ?? 'audio'
       this.#fail(
         unsupported
-          ? `This computer could not play the file. It may be damaged, or the system may lack a decoder for ${kind} files.`
-          : 'The file could not be read.',
+          ? tr('This computer could not play the file. It may be damaged, or the system may lack a decoder for {kind} files.', { kind })
+          : tr('The file could not be read.'),
       )
     })
     this.#audio = audio

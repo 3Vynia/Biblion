@@ -1,6 +1,7 @@
 <script lang="ts">
   // Every highlight, note and bookmark in the library, newest first. Loads
   // more as you scroll; a click opens the book at that exact place.
+  import { tr, trn } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
@@ -87,11 +88,11 @@
     const a = e.annotation
     const bookmark = a.kind === 'bookmark'
     const ok = await confirm({
-      title: bookmark ? 'Remove this bookmark?' : 'Delete this highlight?',
+      title: bookmark ? tr('Remove this bookmark?') : tr('Delete this highlight?'),
       message: bookmark
         ? `${e.book_title} · ${a.chapter ?? ''} ${Math.round(a.percent * 100)}%`
-        : `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”${a.note ? '\nIts note will be deleted too.' : ''}\nThis can't be undone.`,
-      confirmLabel: bookmark ? 'Remove bookmark' : 'Delete highlight',
+        : `“${a.text.length > 140 ? a.text.slice(0, 140) + '…' : a.text}”${a.note ? '\n' + tr('Its note will be deleted too.') : ''}\n${tr("This can't be undone.")}`,
+      confirmLabel: bookmark ? tr('Remove bookmark') : tr('Delete highlight'),
       danger: true,
     })
     if (!ok) return
@@ -105,26 +106,26 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div class="titles">
-      <span class="subtitle">My reading</span>
-      <h1>Notes</h1>
+      <span class="subtitle">{tr('My reading')}</span>
+      <h1>{tr('Notes')}</h1>
     </div>
-    <span class="count">{total !== null ? `${formatCount(total)} ${total === 1 ? 'item' : 'items'}` : ''}</span>
+    <span class="count">{total !== null ? trn(total, '{n} item', '{n} items') : ''}</span>
     <div class="search">
       <Icon name="search" size={15} />
-      <input placeholder="Search quotes and notes" bind:value={search} spellcheck="false" />
+      <input placeholder={tr('Search quotes and notes')} bind:value={search} spellcheck="false" />
     </div>
   </header>
 
   <div class="filters" in:rise={{ y: 6, delay: 40 }}>
-    <div class="segmented" role="radiogroup" aria-label="Kind">
+    <div class="segmented" role="radiogroup" aria-label={tr('Kind')}>
       {#each [null, 'highlight', 'bookmark'] as const as k (k)}
         <button role="radio" aria-checked={kind === k} class:on={kind === k} onclick={() => (kind = k)}>
-          {k === null ? 'All' : k === 'highlight' ? 'Highlights' : 'Bookmarks'}
+          {k === null ? tr('All') : k === 'highlight' ? tr('Highlights') : tr('Bookmarks')}
         </button>
       {/each}
     </div>
     {#if kind !== 'bookmark'}
-      <div class="colors" role="radiogroup" aria-label="Colour">
+      <div class="colors" role="radiogroup" aria-label={tr('Colour')}>
         {#each Object.entries(HIGHLIGHT_COLORS) as [id, c] (id)}
           <button
             class="dot"
@@ -132,8 +133,8 @@
             style:--c={c.value}
             role="radio"
             aria-checked={color === id}
-            aria-label={c.label}
-            title={c.label}
+            aria-label={tr(c.label)}
+            title={tr(c.label)}
             onclick={() => (color = color === id ? null : (id as HighlightColor))}
           ></button>
         {/each}
@@ -143,15 +144,15 @@
 
   <div class="scroller">
     {#if error}
-      <p class="empty error">Could not load notes: {error}</p>
+      <p class="empty error">{tr('Could not load notes: {error}', { error })}</p>
     {:else if total === 0}
       <div class="empty" in:rise>
         <Icon name="quote" size={40} strokeWidth={1.3} />
         {#if search.trim() || kind || color}
-          <p>Nothing matches these filters.</p>
+          <p>{tr('Nothing matches these filters.')}</p>
         {:else}
-          <h2>No notes yet</h2>
-          <p>While reading, select text to highlight it or add a note, or bookmark a page. Everything shows up here.</p>
+          <h2>{tr('No notes yet')}</h2>
+          <p>{tr('While reading, select text to highlight it or add a note, or bookmark a page. Everything shows up here.')}</p>
         {/if}
       </div>
     {:else}
@@ -159,14 +160,14 @@
         {#each entries as e, i (e.annotation.id)}
           {@const a = e.annotation}
           <article class="quote" style:--c={highlightValue(a.color)} in:rise={{ delay: Math.min(i % PAGE, 12) * 35, y: 10 }}>
-            <button class="body" onclick={() => onopen(a.book_id, a.locator)} title="Open the book here">
+            <button class="body" onclick={() => onopen(a.book_id, a.locator)} title={tr('Open the book here')}>
               {#if a.kind === 'highlight'}
                 <span class="mark" aria-hidden="true">“</span>
                 <span class="text">{a.text}</span>
                 {#if a.note}<span class="note"><Icon name="note" size={13} /> {a.note}</span>{/if}
               {:else}
-                <span class="bookmark"><Icon name="bookmark" size={14} filled /> Bookmark</span>
-                <span class="text plain">{a.text || 'Bookmarked page'}</span>
+                <span class="bookmark"><Icon name="bookmark" size={14} filled /> {tr('Bookmark')}</span>
+                <span class="text plain">{a.text || tr('Bookmarked page')}</span>
               {/if}
             </button>
             <footer>
@@ -175,16 +176,16 @@
                 <span class="book">{e.book_title}</span>
                 <span class="where">{a.chapter ? `${a.chapter} · ` : ''}{Math.round(a.percent * 100)}% · {formatDate(a.created_at)}</span>
               </div>
-              <button class="icon" onclick={() => copy(e)} title="Copy" aria-label="Copy"
+              <button class="icon" onclick={() => copy(e)} title={tr('Copy')} aria-label={tr('Copy')}
                 ><Icon name={copied === a.id ? 'check' : 'copy'} size={14} /></button
               >
-              <button class="icon danger" onclick={() => remove(e)} title="Delete" aria-label="Delete"><Icon name="trash" size={14} /></button>
+              <button class="icon danger" onclick={() => remove(e)} title={tr('Delete')} aria-label={tr('Delete')}><Icon name="trash" size={14} /></button>
             </footer>
           </article>
         {/each}
       </div>
       <div class="sentinel" use:loadNearEnd>
-        {#if loading}<span class="spinner" aria-label="Loading"></span>{/if}
+        {#if loading}<span class="spinner" aria-label={tr('Loading')}></span>{/if}
       </div>
     {/if}
   </div>

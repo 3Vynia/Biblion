@@ -3,6 +3,7 @@
   // near the screen are rendered. The file is read in ranges, the position is
   // saved as "page:N", and pages carry a text layer for selection, copy and
   // the dictionary.
+  import { msg, tr, trn } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -57,6 +58,7 @@
   let customScale = $state(1)
   let current = $state(0)
   let panel = $state<Panel>(null)
+  const PANEL_LABEL = { outline: msg('Contents'), search: msg('Search'), view: msg('View settings'), ambience: msg('Ambience') }
   let barsVisible = $state(true)
   let pageField = $state<HTMLInputElement>()
   let outline = $state<OutlineItem[]>([])
@@ -453,7 +455,7 @@
   <ul style:--depth={depth}>
     {#each items as item, i (i)}
       <li>
-        <button class="entry" onclick={() => goToDest(item.dest)}>{item.title || 'Untitled'}</button>
+        <button class="entry" onclick={() => goToDest(item.dest)}>{item.title || tr('Untitled')}</button>
         {#if item.items?.length}{@render outlineItems(item.items, depth + 1)}{/if}
       </li>
     {/each}
@@ -464,7 +466,7 @@
   class="reader"
   role="dialog"
   aria-modal="true"
-  aria-label="Reading {title}"
+  aria-label={tr('Reading {title}', { title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
   style:--r-bg={theme.dark ? theme.bg : theme.chrome}
   style:--r-fg={theme.fg}
@@ -476,28 +478,28 @@
   style:--page-filter={FILTERS[s.theme]}
 >
   <header class:hidden={!barsVisible}>
-    <button class="icon" onclick={onclose} title="Back to the library (Esc)" aria-label="Back to the library"
+    <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}
       ><Icon name="chevronLeft" size={20} /></button
     >
     <div class="heading">
       <span class="title">{title}</span>
-      {#if count}<span class="sub">Page {current + 1} of {count}</span>{/if}
+      {#if count}<span class="sub">{tr('Page {current} of {count}', { current: current + 1, count })}</span>{/if}
     </div>
-    <div class="zoom" role="group" aria-label="Zoom">
-      <button class="icon" onclick={() => zoomStep(-1)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Icon name="minus" size={16} /></button>
+    <div class="zoom" role="group" aria-label={tr('Zoom')}>
+      <button class="icon" onclick={() => zoomStep(-1)} title={tr('Zoom out (Ctrl −)')} aria-label={tr('Zoom out')}><Icon name="minus" size={16} /></button>
       <span class="zoom-value">{Math.round(scale * 100)}%</span>
-      <button class="icon" onclick={() => zoomStep(1)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="plus" size={16} /></button>
+      <button class="icon" onclick={() => zoomStep(1)} title={tr('Zoom in (Ctrl +)')} aria-label={tr('Zoom in')}><Icon name="plus" size={16} /></button>
     </div>
-    <button class="icon" class:on={panel === 'outline'} onclick={() => (panel = panel === 'outline' ? null : 'outline')} title="Contents (T)" aria-label="Contents"
+    <button class="icon" class:on={panel === 'outline'} onclick={() => (panel = panel === 'outline' ? null : 'outline')} title={tr('Contents (T)')} aria-label={tr('Contents')}
       ><Icon name="menu" size={18} /></button
     >
-    <button class="icon" class:on={panel === 'search'} onclick={() => (panel = panel === 'search' ? null : 'search')} title="Search (Ctrl+F)" aria-label="Search in document"
+    <button class="icon" class:on={panel === 'search'} onclick={() => (panel = panel === 'search' ? null : 'search')} title={tr('Search (Ctrl+F)')} aria-label={tr('Search in document')}
       ><Icon name="search" size={18} /></button
     >
-    <button class="icon" class:on={panel === 'ambience'} class:playing={ambience.playing} onclick={() => (panel = panel === 'ambience' ? null : 'ambience')} title="Ambience (M)" aria-label="Ambience"
+    <button class="icon" class:on={panel === 'ambience'} class:playing={ambience.playing} onclick={() => (panel = panel === 'ambience' ? null : 'ambience')} title={tr('Ambience (M)')} aria-label={tr('Ambience')}
       ><Icon name="sound" size={18} /></button
     >
-    <button class="icon" class:on={panel === 'view'} onclick={() => (panel = panel === 'view' ? null : 'view')} title="View settings (A)" aria-label="View settings"
+    <button class="icon" class:on={panel === 'view'} onclick={() => (panel = panel === 'view' ? null : 'view')} title={tr('View settings (A)')} aria-label={tr('View settings')}
       ><Icon name="settings" size={18} /></button
     >
   </header>
@@ -519,12 +521,12 @@
       ondblclick={() => (barsVisible = !barsVisible)}
     >
       {#if status === 'loading'}
-        <p class="message">Opening PDF…</p>
+        <p class="message">{tr('Opening PDF…')}</p>
       {:else if status === 'error'}
         <div class="message">
-          <p class="error">This PDF could not be opened.</p>
+          <p class="error">{tr('This PDF could not be opened.')}</p>
           <p>{error}</p>
-          <button onclick={onclose}>Back to the library</button>
+          <button onclick={onclose}>{tr('Back to the library')}</button>
         </div>
       {:else}
         <div class="column" style:height="{totalHeight}px">
@@ -535,7 +537,7 @@
               style:top="{tops[p]}px"
               style:width="{size.w * scale}px"
               style:height="{size.h * scale}px"
-              aria-label="Page {p + 1}"
+              aria-label={tr('Page {p}', { p: p + 1 })}
             ></div>
           {/each}
         </div>
@@ -543,42 +545,42 @@
     </div>
 
     {#if panel && status === 'ready'}
-      <aside class="panel" aria-label={panel}>
+      <aside class="panel" aria-label={tr(PANEL_LABEL[panel])}>
         {#if panel === 'outline'}
-          <h3>Contents</h3>
+          <h3>{tr('Contents')}</h3>
           {#if outline.length}
             {@render outlineItems(outline, 0)}
           {:else}
-            <p class="muted-text">This PDF has no table of contents.</p>
+            <p class="muted-text">{tr('This PDF has no table of contents.')}</p>
           {/if}
         {:else if panel === 'ambience'}
-          <h3>Ambience</h3>
+          <h3>{tr('Ambience')}</h3>
           <AmbiencePanel compact />
         {:else if panel === 'search'}
-          <h3>Search</h3>
+          <h3>{tr('Search')}</h3>
           <form onsubmit={search}>
             <!-- svelte-ignore a11y_autofocus -->
-            <input type="search" placeholder="Search in this document" bind:value={query} autofocus />
-            <button type="submit" disabled={query.trim().length < 2}>Search</button>
+            <input type="search" placeholder={tr('Search in this document')} bind:value={query} autofocus />
+            <button type="submit" disabled={query.trim().length < 2}>{tr('Search')}</button>
           </form>
           {#if searching}<div class="bar"><div style:width="{searchProgress * 100}%"></div></div>{/if}
           {#if !searching && highlightQuery.length >= 2}
-            <p class="muted-text">{results.length ? `${results.length}${results.length >= 300 ? '+' : ''} matches` : 'No matches.'}</p>
+            <p class="muted-text">{results.length ? trn(results.length, '{found} match', '{found} matches', { found: `${results.length}${results.length >= 300 ? '+' : ''}` }) : tr('No matches.')}</p>
           {/if}
           {#each results as r, i (i)}
             <button class="hit-row" onclick={() => goToPage(r.page)}>
-              <span class="hit-page">Page {r.page + 1}</span>
+              <span class="hit-page">{tr('Page {page}', { page: r.page + 1 })}</span>
               <span>{r.snippet}</span>
             </button>
           {/each}
         {:else}
-          <h3>View</h3>
-          <span class="label">Fit</span>
+          <h3>{tr('View settings')}</h3>
+          <span class="label">{tr('Fit')}</span>
           <div class="segmented">
-            <button class:on={fit === 'width'} onclick={() => zoomTo('width')}>Width</button>
-            <button class:on={fit === 'page'} onclick={() => zoomTo('page')}>Whole page</button>
+            <button class:on={fit === 'width'} onclick={() => zoomTo('width')}>{tr('Width')}</button>
+            <button class:on={fit === 'page'} onclick={() => zoomTo('page')}>{tr('Whole page')}</button>
           </div>
-          <span class="label">Theme</span>
+          <span class="label">{tr('Theme')}</span>
           <div class="themes">
             {#each Object.entries(THEMES) as [id, t] (id)}
               <button
@@ -586,13 +588,13 @@
                 class:on={s.theme === id}
                 style:background={t.bg}
                 style:color={t.fg}
-                aria-label="{t.label} theme"
-                title={t.label}
+                aria-label={tr('{theme} theme', { theme: tr(t.label) })}
+                title={tr(t.label)}
                 onclick={() => readerSettings.update({ theme: id as ThemeId })}>Aa</button
               >
             {/each}
           </div>
-          <p class="muted-text small">Night and console themes invert the page colours.</p>
+          <p class="muted-text small">{tr('Night and console themes invert the page colours.')}</p>
         {/if}
       </aside>
     {/if}
@@ -600,9 +602,9 @@
 
   <footer class:hidden={!barsVisible}>
     <form class="goto" onsubmit={jump}>
-      <span>Page</span>
-      <input inputmode="numeric" placeholder={String(current + 1)} bind:value={pageInput} bind:this={pageField} aria-label="Go to page" />
-      <span>of {count}</span>
+      <span>{tr('Page')}</span>
+      <input inputmode="numeric" placeholder={String(current + 1)} bind:value={pageInput} bind:this={pageField} aria-label={tr('Go to page')} />
+      <span>{tr('of {count}', { count })}</span>
     </form>
     <input
       type="range"
@@ -612,7 +614,7 @@
       use:rangeFill={[current, count]}
       onchange={(e) => goToPage(Number(e.currentTarget.value))}
       disabled={status !== 'ready'}
-      aria-label="Position in document"
+      aria-label={tr('Position in document')}
     />
     <span class="meta">{count > 1 ? Math.round((current / (count - 1)) * 100) : 100}%</span>
   </footer>

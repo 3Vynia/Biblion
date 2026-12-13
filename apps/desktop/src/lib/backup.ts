@@ -1,10 +1,11 @@
 // Backup actions shared by Settings: save, restore (after a preview and a
 // confirmation), and export every note as Markdown.
 
+import { tr, trn } from './i18n.svelte'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { api } from './api'
 import { confirm } from './dialog.svelte'
-import { formatCount, formatDate, plural } from './format'
+import { formatCount, formatDate } from './format'
 import { annotationsToMarkdown } from './highlights'
 import type { AnnotationEntry, BackupSummary, RestoreReport } from './types'
 
@@ -13,9 +14,9 @@ const today = () => new Date().toISOString().slice(0, 10)
 /** Asks where to save and writes a backup there. Null when cancelled. */
 export async function backUpNow(): Promise<BackupSummary | null> {
   const path = await save({
-    title: 'Save a backup',
+    title: tr('Save a backup'),
     defaultPath: `biblion-backup-${today()}.json`,
-    filters: [{ name: 'Biblion backup', extensions: ['json'] }],
+    filters: [{ name: tr('Biblion backup'), extensions: ['json'] }],
   })
   if (!path) return null
   return api.exportBackup(path)
@@ -24,14 +25,15 @@ export async function backUpNow(): Promise<BackupSummary | null> {
 /** The lines of a restore preview or result, in plain words. */
 export function describe(r: RestoreReport): string[] {
   const lines: string[] = []
-  const add = (n: number, one: string, many = `${one}s`) => n > 0 && lines.push(`${formatCount(n)} ${plural(n, one, many)}`)
-  add(r.annotations, 'highlight or note', 'highlights and notes')
-  add(r.progress, 'book with newer progress', 'books with newer progress')
-  add(r.shelves_created, 'new collection')
-  add(r.shelf_books, 'book added to a collection', 'books added to collections')
-  add(r.marks, 'favourite or rating', 'favourites and ratings')
-  add(r.reading_days, 'day of reading time', 'days of reading time')
-  add(r.edits ?? 0, 'book with edited details', 'books with edited details')
+  const add = (n: number, line: string) => n > 0 && lines.push(line)
+  add(r.annotations, trn(r.annotations, '{n} highlight or note', '{n} highlights and notes'))
+  add(r.progress, trn(r.progress, '{n} book with newer progress', '{n} books with newer progress'))
+  add(r.shelves_created, trn(r.shelves_created, '{n} new collection', '{n} new collections'))
+  add(r.shelf_books, trn(r.shelf_books, '{n} book added to a collection', '{n} books added to collections'))
+  add(r.marks, trn(r.marks, '{n} favourite or rating', '{n} favourites and ratings'))
+  add(r.reading_days, trn(r.reading_days, '{n} day of reading time', '{n} days of reading time'))
+  const edits = r.edits ?? 0
+  add(edits, trn(edits, '{n} book with edited details', '{n} books with edited details'))
   return lines
 }
 
@@ -43,22 +45,22 @@ export async function restoreFrom(path: string, withSettings: boolean): Promise<
   const preview = await api.inspectBackup(path)
   const r = preview.report
   const changes = describe(r)
-  const found = `${formatCount(r.matched)} of its ${formatCount(r.books)} ${plural(r.books, 'book')} are in this library.`
-  const missing = r.matched < r.books ? `\nNot found: ${r.missing_samples.join(', ')}${r.books - r.matched > r.missing_samples.length ? '…' : ''}` : ''
-  const settings = withSettings && preview.has_settings ? '\nYour preferences (reading, appearance, ambience) are replaced by the backup’s.' : ''
+  const found = trn(r.books, '{found} of its {n} book is in this library.', '{found} of its {n} books are in this library.', { found: formatCount(r.matched) })
+  const missing = r.matched < r.books ? '\n' + tr('Not found: {titles}', { titles: r.missing_samples.join(', ') + (r.books - r.matched > r.missing_samples.length ? '…' : '') }) : ''
+  const settings = withSettings && preview.has_settings ? '\n' + tr('Your preferences (reading, appearance, ambience) are replaced by the backup’s.') : ''
   const ok = await confirm({
-    title: `Restore the backup of ${formatDate(preview.created_at)}?`,
+    title: tr('Restore the backup of {date}?', { date: formatDate(preview.created_at) }),
     message: changes.length
-      ? `${found}${missing}\n\nIt adds:\n• ${changes.join('\n• ')}${settings}\n\nNothing in your library is deleted.`
-      : `${found}${missing}\n\nYour library already has everything in it.${settings}`,
-    confirmLabel: 'Restore',
+      ? `${found}${missing}\n\n${tr('It adds:')}\n• ${changes.join('\n• ')}${settings}\n\n${tr('Nothing in your library is deleted.')}`
+      : `${found}${missing}\n\n${tr('Your library already has everything in it.')}${settings}`,
+    confirmLabel: tr('Restore'),
   })
   if (!ok) return null
   return api.restoreBackup(path, withSettings && preview.has_settings)
 }
 
 export async function pickBackupFile(): Promise<string | null> {
-  const path = await open({ title: 'Choose a backup', multiple: false, filters: [{ name: 'Biblion backup', extensions: ['json'] }] })
+  const path = await open({ title: tr('Choose a backup'), multiple: false, filters: [{ name: tr('Biblion backup'), extensions: ['json'] }] })
   return typeof path === 'string' ? path : null
 }
 
@@ -87,11 +89,11 @@ export async function notesMarkdown(): Promise<{ text: string; books: number; no
 export async function exportNotes(): Promise<{ books: number; notes: number } | null> {
   const { text, books, notes } = await notesMarkdown()
   if (notes === 0) {
-    await confirm({ title: 'No notes yet', message: 'Highlight passages while reading and they can be exported here.', confirmLabel: 'OK' })
+    await confirm({ title: tr('No notes yet'), message: tr('Highlight passages while reading and they can be exported here.'), confirmLabel: 'OK' })
     return null
   }
   const path = await save({
-    title: 'Export notes',
+    title: tr('Export notes'),
     defaultPath: `biblion-notes-${today()}.md`,
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   })

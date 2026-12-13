@@ -159,6 +159,13 @@ apps/desktop/
   that cover them, and those folders get a light incremental scan (no
   ANALYZE or FTS optimise). The UI hears `library-changed`. It can be turned
   off in Settings.
+- **Languages** (`src/lib/i18n.svelte.ts`, `src/locales/*.json`): the English
+  text in the code is the key. Write `tr('Page {page}', { page })`, `trn(n,
+  '{n} book', '{n} books')` for what is counted, and `msg('…')` for a text kept
+  in a constant, translated with `tr` where it is shown. `||context` after a
+  text tells apart equal English words. Dates and numbers use `i18n.locale`.
+  To add a language: a JSON file plus a line in `LANGUAGES`; `pnpm run i18n`
+  (and the tests) say what is missing.
 - **Text documents** (`formats/{document,txt,rtf,office,fb2}.rs`): TXT, RTF,
   DOCX and ODT are read into a `Document` and written as an EPUB in memory
   when the book is opened (`Library::converted`, served by `book://`), so the

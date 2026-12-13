@@ -1,6 +1,8 @@
 // Reader preferences: defaults, validation of stored values, and how they
 // turn into foliate-js renderer attributes and book CSS. Pure functions.
 
+import { msg, tr } from '../lib/i18n.svelte'
+
 export type ThemeId = 'day' | 'sepia' | 'night' | 'console'
 export type FontId = 'publisher' | 'serif' | 'sans' | 'mono'
 export type Flow = 'paginated' | 'scrolled'
@@ -63,17 +65,17 @@ export interface Theme {
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
-  day: { label: 'Day', bg: '#fdfbf6', fg: '#1f1b16', link: '#8a5a12', chrome: '#f6f1e7', chromeBorder: '#ddd0b8', muted: '#7a6b5a', dark: false },
-  sepia: { label: 'Sepia', bg: '#f3e9d2', fg: '#4a3a28', link: '#7a4a10', chrome: '#eadcbd', chromeBorder: '#d4c29c', muted: '#7d6a50', dark: false },
-  night: { label: 'Night', bg: '#1d1f22', fg: '#d0ccc4', link: '#d9a95b', chrome: '#25282c', chromeBorder: '#383c42', muted: '#8d8a84', dark: true },
-  console: { label: 'Console', bg: '#000000', fg: '#a8a8a8', link: '#c9a050', chrome: '#0c0c0c', chromeBorder: '#262626', muted: '#6e6e6e', dark: true },
+  day: { label: msg('Day'), bg: '#fdfbf6', fg: '#1f1b16', link: '#8a5a12', chrome: '#f6f1e7', chromeBorder: '#ddd0b8', muted: '#7a6b5a', dark: false },
+  sepia: { label: msg('Sepia'), bg: '#f3e9d2', fg: '#4a3a28', link: '#7a4a10', chrome: '#eadcbd', chromeBorder: '#d4c29c', muted: '#7d6a50', dark: false },
+  night: { label: msg('Night'), bg: '#1d1f22', fg: '#d0ccc4', link: '#d9a95b', chrome: '#25282c', chromeBorder: '#383c42', muted: '#8d8a84', dark: true },
+  console: { label: msg('Console'), bg: '#000000', fg: '#a8a8a8', link: '#c9a050', chrome: '#0c0c0c', chromeBorder: '#262626', muted: '#6e6e6e', dark: true },
 }
 
 export const FONTS: Record<FontId, { label: string; stack: string | null }> = {
-  publisher: { label: 'Book', stack: null },
-  serif: { label: 'Serif', stack: "'Literata', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" },
-  sans: { label: 'Sans', stack: "'Inter', 'Noto Sans', 'Segoe UI', Roboto, system-ui, sans-serif" },
-  mono: { label: 'Mono', stack: "'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace" },
+  publisher: { label: msg('Book'), stack: null },
+  serif: { label: msg('Serif'), stack: "'Literata', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" },
+  sans: { label: msg('Sans'), stack: "'Inter', 'Noto Sans', 'Segoe UI', Roboto, system-ui, sans-serif" },
+  mono: { label: msg('Mono'), stack: "'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace" },
 }
 
 const MARGIN_GAP: Record<Margin, string> = { narrow: '3%', normal: '6%', wide: '10%' }
@@ -163,6 +165,6 @@ img { opacity: 0.88; }` : ''}
 export function formatMinutes(min: number | undefined | null): string {
   if (min === undefined || min === null || !Number.isFinite(min) || min <= 0) return ''
   const m = Math.max(1, Math.round(min))
-  if (m < 60) return `${m} min`
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+  if (m < 60) return tr('{m} min', { m })
+  return tr('{m} h {value} min', { m: Math.floor(m / 60), value: String(m % 60).padStart(2, '0') })
 }

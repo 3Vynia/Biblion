@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from './lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
   import BookDetail from './components/BookDetail.svelte'
@@ -109,11 +110,11 @@
     clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => (notice = null), 5000)
   }
-  free.onFinished = (title) => say(`“${title}” is in your library`)
+  free.onFinished = (title) => say(tr('“{title}” is in your library', { title }))
   function announce() {
     flushTimer = undefined
     if (pendingAdded === 0) return
-    say(`${formatCount(pendingAdded)} new ${pendingAdded === 1 ? 'book' : 'books'} in your library`)
+    say(trn(pendingAdded, '{n} new book in your library', '{n} new books in your library'))
     pendingAdded = 0
     lastNotice = Date.now()
   }
@@ -258,13 +259,13 @@
         <input
           id="search"
           type="search"
-          placeholder="Search titles, authors, series, tags…"
+          placeholder={tr('Search titles, authors, series, tags…')}
           autocomplete="off"
           spellcheck="false"
           bind:value={searchInput}
         />
         {#if searchInput}
-          <button class="ghost clear" onclick={() => (searchInput = '')} aria-label="Clear search"
+          <button class="ghost clear" onclick={() => (searchInput = '')} aria-label={tr('Clear search')}
             ><Icon name="close" size={14} /></button
           >
         {:else}
@@ -275,13 +276,13 @@
 
     <main>
       {#if startupError}
-        <div class="fatal"><p class="error">Biblion could not start: {startupError}</p></div>
+        <div class="fatal"><p class="error">{tr('Biblion could not start: {error}', { error: startupError })}</p></div>
       {:else}
         {#key viewKey}
           <div class="view" in:rise={{ y: 8, duration: 280 }}>
             {#if search}
               <BooksView
-                title="Search"
+                title={tr('Search')}
                 filter={{}}
                 text={search}
                 onsearch={(t) => (searchInput = t)}
@@ -293,8 +294,8 @@
               <HomeView onselect={(b) => (selectedId = b.id)} onopen={openBook} onfolders={() => (showScan = true)} />
             {:else if route.name === 'books'}
               <BooksView
-                title={route.title}
-                subtitle={route.subtitle}
+                title={route.subtitle ? route.title : tr(route.title)}
+                subtitle={route.subtitle && tr(route.subtitle)}
                 filter={route.filter}
                 sort={route.sort}
                 {selectedId}
@@ -358,7 +359,7 @@
   <div class="notice" role="status" in:rise={{ y: 12, duration: 260 }} out:rise={{ y: 12, duration: 180 }}>
     <Icon name="sparkle" size={15} />
     {notice}
-    <button class="ghost" onclick={() => (notice = null)} aria-label="Dismiss"><Icon name="close" size={13} /></button>
+    <button class="ghost" onclick={() => (notice = null)} aria-label={tr('Dismiss')}><Icon name="close" size={13} /></button>
   </div>
 {/if}
 

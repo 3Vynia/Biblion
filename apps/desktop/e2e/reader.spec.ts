@@ -38,7 +38,7 @@ test('highlight a passage, see it in Notes, then delete it after confirming', as
   await page.getByRole('button', { name: 'Highlight in green' }).click()
 
   await page.getByRole('button', { name: 'Highlights and bookmarks' }).click()
-  const panel = page.getByRole('complementary', { name: 'notes' })
+  const panel = page.getByRole('complementary', { name: 'Notes' })
   await expect(panel).toContainText('Highlights 1')
   await expect(panel).toContainText('The keeper kept a lo')
 
@@ -61,7 +61,7 @@ test('a highlight with a note', async ({ page }) => {
   await page.getByPlaceholder('Write a note…').fill('Lovely opening')
   await page.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('button', { name: 'Highlights and bookmarks' }).click()
-  await expect(page.getByRole('complementary', { name: 'notes' })).toContainText('Lovely opening')
+  await expect(page.getByRole('complementary', { name: 'Notes' })).toContainText('Lovely opening')
 })
 
 test('bookmark the page; removing it asks first', async ({ page }) => {

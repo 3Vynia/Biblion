@@ -1,5 +1,6 @@
 // Small display helpers.
 
+import { formatNumber, i18n, msg, tr } from './i18n.svelte'
 import type { Format } from './types'
 
 export const FORMAT_LABEL: Record<Format, string> = {
@@ -17,7 +18,7 @@ export const FORMAT_LABEL: Record<Format, string> = {
   djvu: 'DjVu',
   cb7: 'CB7',
   cbt: 'CBT',
-  audio: 'Audiobook',
+  audio: msg('Audiobook'),
 }
 
 /** Formats the built-in reader can open in this version. */
@@ -41,21 +42,22 @@ export function formatBytes(n: number): string {
     n /= 1024
     i++
   }
-  return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+  const digits = i === 0 ? 0 : 1
+  return `${n.toLocaleString(i18n.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${units[i]}`
 }
 
 export function formatCount(n: number): string {
-  return n.toLocaleString('en-US')
+  return formatNumber(n)
 }
 
 export function formatDuration(ms: number): string {
   const s = Math.round(ms / 1000)
   if (s < 60) return `${s} s`
-  return `${Math.floor(s / 60)} min ${s % 60} s`
+  return tr('{m} min {s} s', { m: Math.floor(s / 60), s: s % 60 })
 }
 
 export function formatDate(unixSeconds: number): string {
-  return new Date(unixSeconds * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(unixSeconds * 1000).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 /** Stable colour for books without a cover, derived from the title. */
@@ -72,32 +74,38 @@ export function plainText(html: string): string {
 }
 
 /** MARC relator codes used by EPUB, as readable roles. */
-const ROLES: Record<string, [string, string]> = {
-  trl: ['Translator', 'Translated by'],
-  ill: ['Illustrator', 'Illustrated by'],
-  edt: ['Editor', 'Edited by'],
-  nrt: ['Narrator', 'Narrated by'],
-  aui: ['Introduction', 'Introduction by'],
-  aft: ['Afterword', 'Afterword by'],
-  ann: ['Annotator', 'Annotated by'],
-  art: ['Artist', 'Art by'],
-  cov: ['Cover designer', 'Cover by'],
-  pht: ['Photographer', 'Photographs by'],
-  com: ['Compiler', 'Compiled by'],
-  bkp: ['Producer', 'Produced by'],
-  pbl: ['Publisher', 'Published by'],
-  ctb: ['Contributor', 'With contributions by'],
+const ROLES: Record<string, string> = {
+  trl: msg('Translated by'),
+  ill: msg('Illustrated by'),
+  edt: msg('Edited by'),
+  nrt: msg('Narrated by'),
+  aui: msg('Introduction by'),
+  aft: msg('Afterword by'),
+  ann: msg('Annotated by'),
+  art: msg('Art by'),
+  cov: msg('Cover by'),
+  pht: msg('Photographs by'),
+  com: msg('Compiled by'),
+  bkp: msg('Produced by'),
+  pbl: msg('Published by'),
+  ctb: msg('With contributions by'),
+}
+
+const roleText = (code: string) => {
+  const role = ROLES[code.toLowerCase()]
+  return role && tr(role)
 }
 
 export function roleLabel(code: string): string {
-  return ROLES[code.toLowerCase()]?.[1] ?? (code ? `${code.charAt(0).toUpperCase()}${code.slice(1)}` : 'Contributor')
+  return roleText(code) ?? (code ? `${code.charAt(0).toUpperCase()}${code.slice(1)}` : tr('Contributor'))
 }
 
 /** "es" → "Spanish", "pt-BR" → "Portuguese (Brazil)"; unknown codes are returned as-is. */
 export function languageName(code: string | null | undefined): string {
   if (!code) return ''
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code.trim()) ?? code
+    const name = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code.trim()) ?? code
+    return name.charAt(0).toLocaleUpperCase(i18n.locale) + name.slice(1)
   } catch {
     return code
   }
@@ -113,7 +121,7 @@ export function formatPublished(value: string | null | undefined): string {
   const [, y, mo, d] = m
   const date = new Date(Date.UTC(Number(y), Number(mo) - 1, d ? Number(d) : 1))
   if (Number.isNaN(date.getTime())) return v
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', ...(d ? { day: 'numeric' } : {}), timeZone: 'UTC' })
+  return date.toLocaleDateString(i18n.locale, { year: 'numeric', month: 'long', ...(d ? { day: 'numeric' } : {}), timeZone: 'UTC' })
 }
 
 const ID_LABELS: Record<string, string> = {
@@ -135,6 +143,3 @@ export function formatMinutesShort(min: number): string {
   const rest = m % 60
   return rest && h < 10 ? `${h}h ${rest}m` : `${h}h`
 }
-
-/** "1 image", "12 images". */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n === 1 ? one : many}`

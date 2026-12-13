@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
@@ -45,20 +46,20 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">Browse</span>
-      <h1>Subjects</h1>
+      <span class="subtitle">{tr('Browse')}</span>
+      <h1>{tr('Subjects')}</h1>
     </div>
-    <span class="count">{total !== null ? `${formatCount(total)} subjects` : ''}</span>
+    <span class="count">{total !== null ? trn(total, '{n} subject', '{n} subjects') : ''}</span>
     <div class="filter">
       <Icon name="search" size={16} />
-      <input placeholder="Science fiction, history…" bind:value={filter} spellcheck="false" />
+      <input placeholder={tr('Science fiction, history…')} bind:value={filter} spellcheck="false" />
     </div>
   </header>
 
   <div class="content">
     {#if total === 0}
       <p class="empty">
-        {filter.trim() ? `No subjects starting with “${filter.trim()}”.` : 'No subjects yet. They come from the books’ own metadata (EPUB subjects, comic genres).'}
+        {filter.trim() ? tr('No subjects starting with “{text}”.', { text: filter.trim() }) : tr('No subjects yet. They come from the books’ own metadata (EPUB subjects, comic genres).')}
       </p>
     {:else}
       <VirtualList bind:this={list} {cache} {version} rowHeight={56}>
@@ -66,7 +67,7 @@
           <button class="entry" onclick={() => nav.go(tagRoute(t.name))}>
             <span class="dot" style:--hue={placeholderHue(t.name)}><Icon name="tag" size={15} /></span>
             <span class="name">{t.name}</span>
-            <span class="books">{formatCount(t.book_count)} {t.book_count === 1 ? 'book' : 'books'}</span>
+            <span class="books">{trn(t.book_count, '{n} book', '{n} books')}</span>
             <Icon name="chevronRight" size={16} />
           </button>
         {/snippet}

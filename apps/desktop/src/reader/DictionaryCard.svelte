@@ -1,6 +1,7 @@
 <script lang="ts">
   // Definition of a selected word: offline dictionaries first, Wiktionary as
   // a fallback. Everything is shown as plain text.
+  import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import Icon from '../components/Icon.svelte'
@@ -46,16 +47,16 @@
   style:left="{Math.max(200, Math.min(window.innerWidth - 200, x))}px"
   style:top="{below ? y + 34 : y - 12}px"
   role="dialog"
-  aria-label="Definition of {word}"
+  aria-label={tr('Definition of {word}', { word })}
   in:rise={{ y: below ? -8 : 8, scale: 0.96, duration: 200 }}
 >
   <header>
     <h3>{word}</h3>
-    <button class="icon" onclick={onclose} aria-label="Close"><Icon name="close" size={15} /></button>
+    <button class="icon" onclick={onclose} aria-label={tr('Close')}><Icon name="close" size={15} /></button>
   </header>
 
   {#if !result}
-    <div class="loading"><span class="spinner"></span> Looking up…</div>
+    <div class="loading"><span class="spinner"></span> {tr('Looking up…')}</div>
   {:else if result.source === 'offline'}
     {#if groups.length > 1}
       <div class="tabs" role="tablist">
@@ -85,17 +86,16 @@
       {/each}
     </div>
     <footer>
-      From <button class="link" onclick={() => openUrl(`https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`)}>Wiktionary</button>,
-      CC BY-SA
+      {tr('From')} <button class="link" onclick={() => openUrl(`https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`)}>Wiktionary</button>{tr(', CC BY-SA')}
     </footer>
   {:else}
     <div class="empty">
-      <p>No definition found for “{word}”.</p>
+      <p>{tr('No definition found for “{word}”.', { word })}</p>
       {#if result.error}
-        <p class="hint">The online dictionary could not be reached ({result.error}).</p>
+        <p class="hint">{tr('The online dictionary could not be reached ({error}).', { error: result.error })}</p>
       {/if}
       <p class="hint">
-        Add offline dictionaries in Settings → Dictionaries{online ? '' : ', or turn on online lookups in Privacy & online'}.
+        {online ? tr('Add offline dictionaries in Settings → Dictionaries.') : tr('Add offline dictionaries in Settings → Dictionaries, or turn on online lookups in Privacy & online.')}
       </p>
     </div>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, trn } from '../lib/i18n.svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import { api, errorMessage } from '../lib/api'
   import { formatCount, formatDuration } from '../lib/format'
@@ -15,7 +16,7 @@
 
   async function addFolder() {
     folderError = null
-    const picked = await open({ directory: true, multiple: false, title: 'Choose a folder with books' })
+    const picked = await open({ directory: true, multiple: false, title: tr('Choose a folder with books') })
     if (typeof picked !== 'string') return
     try {
       onrootschange(await api.addRoot(picked))
@@ -38,18 +39,18 @@
 <div class="backdrop" onclick={onclose} role="presentation"></div>
 <div class="panel" role="dialog" aria-modal="true" aria-labelledby="scan-title">
   <header>
-    <h2 id="scan-title">Library folders</h2>
-    <button class="ghost" onclick={onclose} aria-label="Close">✕</button>
+    <h2 id="scan-title">{tr('Library folders')}</h2>
+    <button class="ghost" onclick={onclose} aria-label={tr('Close')}>✕</button>
   </header>
 
   {#if roots.length === 0}
-    <p class="muted">No folders yet. Add the folder where you keep your books; subfolders are included.</p>
+    <p class="muted">{tr('No folders yet. Add the folder where you keep your books; subfolders are included.')}</p>
   {:else}
     <ul class="roots">
       {#each roots as root (root)}
         <li>
           <span class="path" title={root}>{root}</span>
-          <button class="ghost" disabled={scan.running} onclick={() => removeFolder(root)}>Remove</button>
+          <button class="ghost" disabled={scan.running} onclick={() => removeFolder(root)}>{tr('Remove')}</button>
         </li>
       {/each}
     </ul>
@@ -57,17 +58,17 @@
   {#if folderError}<p class="error">{folderError}</p>{/if}
 
   <div class="buttons">
-    <button onclick={addFolder} disabled={scan.running}>Add folder…</button>
+    <button onclick={addFolder} disabled={scan.running}>{tr('Add folder…')}</button>
     <span class="spacer"></span>
     {#if scan.running}
-      <button onclick={() => scan.cancel()}>Cancel scan</button>
+      <button onclick={() => scan.cancel()}>{tr('Cancel scan')}</button>
     {:else}
       <button
         disabled={roots.length === 0}
         onclick={() => scan.start(true)}
-        title="Read every file again, even unchanged ones">Full rescan</button
+        title={tr('Read every file again, even unchanged ones')}>{tr('Full rescan')}</button
       >
-      <button class="primary" disabled={roots.length === 0} onclick={() => scan.start()}>Scan now</button>
+      <button class="primary" disabled={roots.length === 0} onclick={() => scan.start()}>{tr('Scan now')}</button>
     {/if}
   </div>
 
@@ -75,25 +76,26 @@
     <section class="status" aria-live="polite">
       {#if scan.phase === 'walking'}
         <div class="bar indeterminate"><div></div></div>
-        <p>Looking for books… {formatCount(scan.found)} found</p>
+        <p>{tr('Looking for books… {found} found', { found: formatCount(scan.found) })}</p>
       {:else if scan.phase === 'processing'}
         <div class="bar"><div style:width="{(scan.fraction ?? 0) * 100}%"></div></div>
-        <p>Reading {formatCount(scan.done)} of {formatCount(scan.total)} new or changed books…</p>
+        <p>{tr('Reading {done} of {total} new or changed books…', { done: formatCount(scan.done), total: formatCount(scan.total) })}</p>
       {:else if scan.phase === 'cancelled'}
-        <p>Scan cancelled. Books read so far were kept.</p>
+        <p>{tr('Scan cancelled. Books read so far were kept.')}</p>
       {:else if scan.phase === 'failed'}
-        <p class="error">The scan failed: {scan.error}</p>
+        <p class="error">{tr('The scan failed: {error}', { error: scan.error ?? '' })}</p>
       {:else if scan.phase === 'finished' && scan.report}
         {@const r = scan.report}
         <p>
-          <strong>Done in {formatDuration(r.elapsed_ms)}.</strong>
-          {formatCount(r.found)} books found: {formatCount(r.added)} new, {formatCount(r.updated)} updated,
-          {formatCount(r.unchanged)} unchanged{#if r.missing}, {formatCount(r.missing)} missing{/if}.
+          <strong>{tr('Done in {time}.', { time: formatDuration(r.elapsed_ms) })}</strong>
+          {trn(r.found, '{n} book found.', '{n} books found.')}
+          {tr('New: {added}. Updated: {updated}. Unchanged: {unchanged}.', { added: formatCount(r.added), updated: formatCount(r.updated), unchanged: formatCount(r.unchanged) })}
+          {#if r.missing}{tr('Missing: {missing}.', { missing: formatCount(r.missing) })}{/if}
         </p>
         {#if r.errors}
           <details>
-            <summary class="error">{formatCount(r.errors)} files could not be read completely</summary>
-            <p class="muted small">They are still in the library, with the details taken from the file name.</p>
+            <summary class="error">{trn(r.errors, '{n} file could not be read completely', '{n} files could not be read completely')}</summary>
+            <p class="muted small">{tr('They are still in the library, with the details taken from the file name.')}</p>
             <ul class="errors">
               {#each r.error_samples as [path, message] (path)}
                 <li><span class="path">{path}</span><span class="muted">{message}</span></li>

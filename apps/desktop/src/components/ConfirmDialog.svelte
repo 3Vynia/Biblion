@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
   import { dialog } from '../lib/dialog.svelte'
   import { rise } from '../lib/motion'
@@ -54,7 +55,7 @@
         </label>
       {/if}
       <div class="actions">
-        <button type="button" onclick={() => dialog.cancel()}>Cancel</button>
+        <button type="button" onclick={() => dialog.cancel()}>{tr('Cancel')}</button>
         <button
           type="submit"
           class={danger ? 'danger' : 'primary'}

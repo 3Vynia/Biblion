@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edits a book's details by hand. They are saved in Biblion (the file is
   // never touched), kept by rescans and included in backups.
+  import { formatList, tr, trn } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import BookCover from './BookCover.svelte'
@@ -51,27 +52,27 @@
   // Field labels that differ from what the book had.
   const changed = $derived(
     [
-      !same(original.title, title) && 'title',
-      !same(original.subtitle, subtitle) && 'subtitle',
-      !sameList(original.authors, authors) && 'authors',
-      (!same(original.series, series) || original.series_index !== numberValue) && 'series',
-      !same(original.publisher, publisher) && 'publisher',
-      !same(original.published, published) && 'date',
-      !same(original.language, language) && 'language',
+      !same(original.title, title) && tr('title'),
+      !same(original.subtitle, subtitle) && tr('subtitle'),
+      !sameList(original.authors, authors) && tr('authors'),
+      (!same(original.series, series) || original.series_index !== numberValue) && tr('series||one'),
+      !same(original.publisher, publisher) && tr('publisher'),
+      !same(original.published, published) && tr('date'),
+      !same(original.language, language) && tr('language'),
       !same(isbnOf(original), isbn) && 'ISBN',
-      !sameList(original.tags, tags) && 'subjects',
-      !same(original.description, description) && 'description',
+      !sameList(original.tags, tags) && tr('subjects'),
+      !same(original.description, description) && tr('description'),
     ].filter((x): x is string => !!x),
   )
-  const all = $derived(coverPath ? ['cover', ...changed] : changed)
+  const all = $derived(coverPath ? [tr('cover'), ...changed] : changed)
   const canSave = $derived(all.length > 0 && title.trim() !== '' && numberValid && !saving)
 
   async function chooseCover() {
     error = null
     const picked = await open({
       multiple: false,
-      title: 'Choose a cover image',
-      filters: [{ name: 'Image', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
+      title: tr('Choose a cover image'),
+      filters: [{ name: tr('Image'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
     })
     if (typeof picked !== 'string') return
     try {
@@ -119,11 +120,11 @@
   async function save(e?: Event) {
     e?.preventDefault()
     if (!canSave) return
-    const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]
+    const list = formatList(all)
     const ok = await confirm({
-      title: `Save changes to “${original.title ?? 'this book'}”?`,
-      message: `Its ${list} will change in Biblion. The file itself stays as it is, and the changes are kept after a rescan and in backups.`,
-      confirmLabel: 'Save changes',
+      title: tr('Save changes to “{title}”?', { title: original.title ?? tr('this book') }),
+      message: tr('Its {list} will change in Biblion. The file itself stays as it is, and the changes are kept after a rescan and in backups.', { list }),
+      confirmLabel: tr('Save changes'),
     })
     if (!ok) return
     saving = true
@@ -132,7 +133,7 @@
       if (changed.length) await api.updateMetadata(book.id, metadata())
       if (coverPath) await api.coverFromFile(book.id, coverPath)
       library.changed()
-      ondone('Details saved')
+      ondone(tr('Details saved'))
     } catch (err) {
       error = errorMessage(err)
     } finally {
@@ -142,7 +143,7 @@
 
   async function close() {
     if (all.length) {
-      const ok = await confirm({ title: 'Discard your changes?', message: 'The book keeps the details it had.', confirmLabel: 'Discard', danger: true })
+      const ok = await confirm({ title: tr('Discard your changes?'), message: tr('The book keeps the details it had.'), confirmLabel: tr('Discard'), danger: true })
       if (!ok) return
     }
     onclose()
@@ -189,70 +190,70 @@
     <header>
       <div class="badge"><Icon name="edit" size={19} /></div>
       <div>
-        <h2 id="edit-title">Edit details</h2>
-        <p>Saved in Biblion. The file stays as it is.</p>
+        <h2 id="edit-title">{tr('Edit details')}</h2>
+        <p>{tr('Saved in Biblion. The file stays as it is.')}</p>
       </div>
-      <button class="ghost close" onclick={close} aria-label="Close"><Icon name="close" size={18} /></button>
+      <button class="ghost close" onclick={close} aria-label={tr('Close')}><Icon name="close" size={18} /></button>
     </header>
 
     <form class="body" onsubmit={save}>
       <div class="cover-col">
         <div class="cover" class:new={!!coverPreview}>
           {#if coverPreview}
-            <img src={coverPreview} alt="New cover" />
+            <img src={coverPreview} alt={tr('New cover')} />
           {:else}
             <BookCover title={title || original.title || ''} author={authors[0]} coverKey={book.cover_key} lazy={false} />
           {/if}
         </div>
-        <button type="button" onclick={chooseCover}><Icon name="image" size={15} /> Choose image…</button>
+        <button type="button" onclick={chooseCover}><Icon name="image" size={15} /> {tr('Choose image…')}</button>
         {#if coverPath}
-          <button type="button" class="ghost small" onclick={undoCover}>Keep the old cover</button>
+          <button type="button" class="ghost small" onclick={undoCover}>{tr('Keep the old cover')}</button>
         {/if}
       </div>
 
       <div class="grid">
         <label class="wide">
-          <span>Title</span>
+          <span>{tr('Title')}</span>
           <input bind:this={first} bind:value={title} required spellcheck="false" />
         </label>
         <label class="wide">
-          <span>Subtitle</span>
+          <span>{tr('Subtitle')}</span>
           <input bind:value={subtitle} spellcheck="false" />
         </label>
         <div class="wide field">
-          <span>Authors <small>Enter after each name</small></span>
-          <ChipInput label="Authors" values={authors} commaAdds={false} placeholder="Add an author" onchange={(v) => (authors = v)} />
+          <span>{tr('Authors')} <small>{tr('Enter after each name')}</small></span>
+          <ChipInput label={tr('Authors')} values={authors} commaAdds={false} placeholder={tr('Add an author')} onchange={(v) => (authors = v)} />
         </div>
         <label>
-          <span>Series</span>
-          <input bind:value={series} spellcheck="false" placeholder="e.g. Crossed" />
+          <span>{tr('Series||one')}</span>
+          <input bind:value={series} spellcheck="false" placeholder={tr('e.g. Crossed')} />
         </label>
         <label class:invalid={!numberValid}>
-          <span>Number in series</span>
+          <span>{tr('Number in series')}</span>
           <input bind:value={number} inputmode="decimal" placeholder="e.g. 12" disabled={!series.trim()} />
         </label>
         <label>
-          <span>Publisher</span>
+          <span>{tr('Publisher')}</span>
           <input bind:value={publisher} spellcheck="false" />
         </label>
         <label>
-          <span>Published</span>
-          <input bind:value={published} placeholder="2011 or 2011-04-20" />
+          <span>{tr('Published')}</span>
+          <input bind:value={published} placeholder={tr('2011 or 2011-04-20')} />
         </label>
         <label>
-          <span>Language</span>
-          <input bind:value={language} placeholder="en, es, ja…" spellcheck="false" />
+          <span>{tr('Language')}</span>
+          <input bind:value={language} placeholder={tr('en, es, ja…')} spellcheck="false" />
         </label>
         <label>
           <span>ISBN</span>
           <input bind:value={isbn} inputmode="numeric" spellcheck="false" />
         </label>
         <div class="wide field">
-          <span>Subjects</span>
-          <ChipInput label="Subjects" values={tags} placeholder="Horror, Manhwa, Fantasy…" onchange={(v) => (tags = v)} />
+          <span>{tr('Subjects')}</span>
+          <ChipInput label={tr('Subjects')} values={tags} placeholder={tr('Horror, Manhwa, Fantasy…')} onchange={(v) => (tags = v)} />
         </div>
         <label class="wide">
-          <span>Description</span>
+          <span>{tr('Description')}</span>
           <textarea bind:value={description} rows="5"></textarea>
         </label>
       </div>
@@ -262,13 +263,13 @@
       {#if error}<p class="error">{error}</p>{/if}
       <span class="status">
         {#if all.length}
-          {all.length} {all.length === 1 ? 'change' : 'changes'}: {all.join(', ')}
+          {trn(all.length, '{n} change: {list}', '{n} changes: {list}', { list: all.join(', ') })}
         {:else}
-          No changes yet
+          {tr('No changes yet')}
         {/if}
       </span>
-      <button onclick={close}>Cancel</button>
-      <button class="primary" disabled={!canSave} onclick={() => save()}>{saving ? 'Saving…' : 'Save changes…'}</button>
+      <button onclick={close}>{tr('Cancel')}</button>
+      <button class="primary" disabled={!canSave} onclick={() => save()}>{saving ? tr('Saving…') : tr('Save changes…')}</button>
     </footer>
   </div>
 </div>
