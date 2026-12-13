@@ -286,6 +286,13 @@
     e.stopPropagation()
   }
 
+  // The button that was pressed goes away with its screen. Without this the keys
+  // would go to the library behind.
+  $effect(() => {
+    void picked
+    if (!box.contains(document.activeElement) && !dialog.current) box.focus()
+  })
+
   function portal(node: HTMLElement) {
     document.body.appendChild(node)
     return { destroy: () => node.remove() }
@@ -559,6 +566,7 @@
   }
 
   .lookup {
+    outline: none;
     position: fixed;
     z-index: 31;
     top: 50%;

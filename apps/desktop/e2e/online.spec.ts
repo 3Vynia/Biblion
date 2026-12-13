@@ -274,8 +274,12 @@ test('authors missing in the source come from the issues next to it', async ({ p
   // Nothing is known of the others yet, and it says so.
   await series.click()
   await expect(lookup.locator('.compare')).toContainText('does not have the authors of this issue yet')
+  // Back to the results, then closed: the search behind stays.
   await page.keyboard.press('Escape')
+  await expect(lookup.locator('.compare')).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(lookup).toHaveCount(0)
+  await expect(page.locator('input[type=search]').first()).toHaveValue('Blame!')
 
   // Filling the series from the first: the second gets what both sides agree on.
   await open('Tomo 1')
