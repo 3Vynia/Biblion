@@ -7,11 +7,12 @@
 
   let { title, author, art = null, progress = 0, playing = false }: AudioArtProps = $props()
 
-  const LEFT = 62
-  const RIGHT = 138
-  const AXIS = 68
+  const LEFT = 57.5
+  const RIGHT = 142.5
+  /** The middle of the picture, below the strip with the title. */
+  const AXIS = 65.5
   const EMPTY = 19
-  const FULL = 53
+  const FULL = 57
 
   // The area of tape is what moves from one reel to the other, not the radius.
   const radius = (share: number) => Math.sqrt(EMPTY ** 2 + Math.min(1, Math.max(0, share)) * (FULL ** 2 - EMPTY ** 2))
@@ -41,7 +42,7 @@
         <stop offset="1" stop-color="#fff" stop-opacity="0" />
       </linearGradient>
       <clipPath id="{id}-label"><rect x="14" y="9" width="172" height="88" rx="5" /></clipPath>
-      <clipPath id="{id}-window"><rect x="81" y="55" width="38" height="26" rx="3" /></clipPath>
+      <clipPath id="{id}-window"><rect x="78" y={AXIS - 13} width="44" height="26" rx="3" /></clipPath>
     </defs>
 
     <!-- The shell, with the notches of its edges -->
@@ -54,7 +55,7 @@
       {#if picture}
         <image href={picture} x="14" y="34" width="172" height="63" preserveAspectRatio="xMidYMid slice" onerror={() => (broken = picture)} />
       {:else}
-        <rect class="one" x="14" y="38" width="172" height="59" />
+        <rect class="one" x="14" y="34" width="172" height="63" />
         <rect class="two" x="14" y="85" width="172" height="4" />
         <rect class="three" x="14" y="90" width="172" height="2.5" />
       {/if}
@@ -62,12 +63,12 @@
     <rect class="rim" x="14" y="9" width="172" height="88" rx="5" />
 
     <!-- The tape, seen through the window between the two reels -->
-    <rect class="dark" x="81" y="55" width="38" height="26" rx="3" />
+    <rect class="dark" x="78" y={AXIS - 13} width="44" height="26" rx="3" />
     <g clip-path="url(#{id}-window)">
       <circle class="tape" cx={LEFT} cy={AXIS} r={radius(1 - progress)} />
       <circle class="tape" cx={RIGHT} cy={AXIS} r={radius(progress)} />
     </g>
-    <rect class="glass" fill="url(#{id}-glass)" x="81" y="55" width="38" height="26" rx="3" />
+    <rect class="glass" fill="url(#{id}-glass)" x="78" y={AXIS - 13} width="44" height="26" rx="3" />
 
     {#each [LEFT, RIGHT] as x (x)}
       <circle class="socket" cx={x} cy={AXIS} r="16" />
@@ -210,10 +211,10 @@
   /* Written on the label, in proportion to the cassette. */
   .writing {
     position: absolute;
-    top: 8%;
+    top: 7%;
     left: 9.5%;
     right: 9.5%;
-    height: 18%;
+    height: 19.5%;
     display: flex;
     align-items: center;
     gap: 3cqw;
