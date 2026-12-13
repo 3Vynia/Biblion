@@ -153,7 +153,7 @@ test('a volume of a manga is found by the name of the work', async ({ page }) =>
   expect((await calls(page, 'md_search')).slice(1).map((c) => c.args.title)).toEqual(['Blame! Master Edition Tomo 1', 'Blame! Master Edition', 'Blame!'])
 })
 
-test('a whole series is filled in, and its files get CBZ copies', async ({ page }) => {
+test('a whole series is filled in, and its files become CBZ', async ({ page }) => {
   await page.goto('/dev/mock.html?manga')
   await page.getByRole('searchbox').or(page.locator('input[type=search]')).first().fill('Blame!')
   await expect(page.locator('.cell .card')).toHaveCount(3)
@@ -179,12 +179,27 @@ test('a whole series is filled in, and its files get CBZ copies', async ({ page 
   expect(saved.map((m) => m.title)).toEqual([1, 2, 3].map((n) => `Blame! Master Edition Tomo ${n}`))
   expect(saved.every((m) => m.authors.length > 0)).toBe(true)
   expect(await calls(page, 'embed_details')).toHaveLength(0)
-  await ask.getByRole('button', { name: 'Make the copies' }).click()
+  await expect(ask.getByRole('checkbox', { name: /Delete the originals/ })).toBeChecked()
+  await ask.getByRole('button', { name: 'Convert' }).click()
   await expect(page.locator('.status')).toContainText(/Writing details: \d of 3/)
-  await expect(page.locator('.status')).toContainText('3 CBZ copies made.')
+  await expect(page.locator('.status')).toContainText('3 comics converted to CBZ, and their originals deleted.')
+  expect((await calls(page, 'embed_details'))[0].args.replace).toBe(true)
+  await expect(page.locator('.cell .badge')).toHaveText(['CBZ', 'CBZ', 'CBZ'])
 
-  // One comic alone, stopped half way or not confirmed.
+  // A CBZ is written as it is, and only after confirming.
   await panel.getByRole('button', { name: 'Write the details into the file' }).click()
   await ask.getByRole('button', { name: 'Cancel' }).click()
   expect(await calls(page, 'embed_details')).toHaveLength(1)
+})
+
+test('the original comic stays when asked to', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga')
+  await page.locator('input[type=search]').first().fill('Blame!')
+  await page.locator('.cell .card', { hasText: 'Tomo 2' }).click()
+  await page.getByRole('button', { name: 'Write the details into the file' }).click()
+  const ask = page.getByRole('alertdialog')
+  await ask.getByText('Delete the original when it is done').click()
+  await ask.getByRole('button', { name: 'Convert' }).click()
+  await expect(page.locator('.status')).toContainText('1 CBZ copy made.')
+  expect((await calls(page, 'embed_details'))[0].args.replace).toBe(false)
 })

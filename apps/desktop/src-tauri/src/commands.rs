@@ -953,6 +953,8 @@ pub async fn remove_dictionary(state: State<'_, AppState>, id: String) -> CmdRes
 pub struct EmbedReport {
     written: usize,
     copied: usize,
+    /// CBZ files that took the place of the originals.
+    converted: usize,
     /// Books that could not be written, and why.
     failed: Vec<(String, String)>,
     cancelled: bool,
@@ -966,7 +968,7 @@ pub async fn embed_plan(state: State<'_, AppState>, ids: Vec<BookId>) -> CmdResu
 
 /// Writes the details of these comics inside their files, one by one.
 #[tauri::command]
-pub async fn embed_details(state: State<'_, AppState>, ids: Vec<BookId>, on_progress: Channel<usize>) -> CmdResult<EmbedReport> {
+pub async fn embed_details(state: State<'_, AppState>, ids: Vec<BookId>, replace: bool, on_progress: Channel<usize>) -> CmdResult<EmbedReport> {
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut running = state.embedding.lock().unwrap();
@@ -981,10 +983,15 @@ pub async fn embed_details(state: State<'_, AppState>, ids: Vec<BookId>, on_prog
         let mut folders = std::collections::BTreeSet::new();
         for (i, id) in ids.into_iter().enumerate() {
             let _ = on_progress.send(i);
-            match lib.embed_details(id, &cancel) {
+            match lib.embed_details(id, replace, &cancel) {
                 Ok(None) => continue,
                 Ok(Some(done)) => {
-                    if done.copied { report.copied += 1 } else { report.written += 1 }
+                    let count = match done.copied {
+                        true if replace => &mut report.converted,
+                        true => &mut report.copied,
+                        false => &mut report.written,
+                    };
+                    *count += 1;
                 }
                 Err(biblion_core::Error::Cancelled) => {
                     report.cancelled = true;

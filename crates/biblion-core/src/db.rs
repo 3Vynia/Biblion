@@ -485,6 +485,25 @@ fn set_relations(tx: &Transaction, id: BookId, m: &Metadata, is_new: bool) -> Re
     Ok(())
 }
 
+/// The book is another file from now on, made from its own; everything else
+/// about it stays.
+pub fn change_file(conn: &mut Connection, id: BookId, path: &std::path::Path, format: Format, size: u64, mtime: i64, fingerprint: &str) -> Result<()> {
+    let path = path.to_string_lossy();
+    let tx = conn.transaction()?;
+    // A scan may have found the new file already, as a book of its own.
+    let found: Option<BookId> = tx.query_row("SELECT id FROM books WHERE path = ?1 AND id <> ?2", params![path, id], |r| r.get(0)).optional()?;
+    if let Some(other) = found {
+        tx.execute("DELETE FROM books_fts WHERE rowid = ?1", [other])?;
+        tx.execute("DELETE FROM books WHERE id = ?1", [other])?;
+    }
+    tx.execute(
+        "UPDATE books SET path=?2, format=?3, size=?4, mtime=?5, fingerprint=?6, missing=0, updated_at=?7, scan_error=NULL WHERE id=?1",
+        params![id, path, format.as_str(), size as i64, mtime, fingerprint, now()],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn mark_missing(tx: &Transaction, ids: &[BookId]) -> Result<()> {
     let mut stmt = tx.prepare_cached("UPDATE books SET missing = 1 WHERE id = ?1")?;
     for id in ids {

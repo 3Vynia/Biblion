@@ -76,7 +76,8 @@ turn it on, Biblion also searches **Open Library** (books) and **AniList**
 (manga, manhwa and light novels) at once, and lets you choose, field by field,
 what to take: cover, description, subjects, dates. A whole series can be filled
 in at once, and comics can carry their details inside the file for other
-programs to read (a CBR gets a CBZ copy, and the original stays).
+programs to read (a CBR becomes a CBZ, and you choose whether the
+original stays).
 
 ![Searching Open Library and AniList for Dune](docs/screenshots/online-details.png)
 

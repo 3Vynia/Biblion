@@ -77,6 +77,10 @@ struct FileEntry {
     mtime: i64,
 }
 
+pub fn mtime(meta: &std::fs::Metadata) -> i64 {
+    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
 pub fn fingerprint(path: &Path, size: u64) -> std::io::Result<String> {
     let mut f = File::open(path)?;
     let mut h = blake3::Hasher::new();
@@ -136,8 +140,7 @@ fn walk(opts: &ScanOptions, known: &HashMap<String, db::KnownFile>, cancel: &Ato
             if format == Format::Txt && !formats::txt::may_be_book(entry.path(), meta.len()) {
                 continue;
             }
-            let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
-            out.push(FileEntry { path: entry.into_path(), format, size: meta.len(), mtime });
+            out.push(FileEntry { path: entry.into_path(), format, size: meta.len(), mtime: mtime(&meta) });
             if out.len() % 5000 == 0 {
                 on_event(ScanEvent::Walking { found: out.len() });
             }

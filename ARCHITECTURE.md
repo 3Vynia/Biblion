@@ -181,7 +181,9 @@ apps/desktop/
   only for comics, as `ComicInfo.xml`. A CBZ is written to a hidden file beside
   it, checked whole and renamed into place; its pages are copied without being
   compressed again, and the fields Biblion does not know are kept. CBR, CB7 and
-  CBT get a CBZ copy and are never touched.
+  CBT cannot be written and get a CBZ copy. If the user wants it to replace the
+  original, the book's row moves to the new file first (same id, progress and
+  notes) and the original is deleted last.
 - **Dictionary downloads** (`src-tauri/src/freedict.rs`): off until turned on.
   The list is FreeDict's own `freedict-database.json`, made for programs like
   this one. Only StarDict files with a checksum and a known licence are offered;

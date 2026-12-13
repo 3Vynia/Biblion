@@ -312,12 +312,25 @@ impl Library {
 
     /// Writes a comic's details inside its file, or in a CBZ copy when the
     /// format cannot be written. Nothing when there was nothing to do.
-    pub fn embed_details(&self, id: BookId, cancel: &AtomicBool) -> Result<Option<formats::comic_write::Embedded>> {
+    ///
+    /// With `replace` the copy takes the original's place: the book becomes
+    /// the CBZ, with its progress, notes and collections, and only then is
+    /// the original deleted. The copy was checked whole by then.
+    pub fn embed_details(&self, id: BookId, replace: bool, cancel: &AtomicBool) -> Result<Option<formats::comic_write::Embedded>> {
         let book = self.get_book(id)?;
         if self.embed_target(&book).is_none() {
             return Ok(None);
         }
-        formats::comic_write::embed(Path::new(&book.path), &book.metadata, cancel).map(Some)
+        let original = Path::new(&book.path);
+        let done = formats::comic_write::embed(original, &book.metadata, cancel)?;
+        if done.copied && replace {
+            let io = |e| Error::io(&done.path, e);
+            let meta = std::fs::metadata(&done.path).map_err(io)?;
+            let print = scanner::fingerprint(&done.path, meta.len()).map_err(io)?;
+            self.user_write(|c| db::change_file(c, id, &done.path, Format::Cbz, meta.len(), scanner::mtime(&meta), &print))?;
+            std::fs::remove_file(original).map_err(|e| Error::io(original, e))?;
+        }
+        Ok(Some(done))
     }
 
     pub fn create_shelf(&self, name: &str) -> Result<i64> {

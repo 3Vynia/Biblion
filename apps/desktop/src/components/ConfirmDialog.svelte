@@ -48,6 +48,14 @@
       <h2 id="dialog-title">{d.title}</h2>
       {#if d.kind === 'confirm'}
         <p>{d.message}</p>
+        {#if d.option}
+          {@const o = d.option}
+          <label class="option">
+            <input type="checkbox" checked={o.checked} onchange={(e) => o.onchange(e.currentTarget.checked)} />
+            <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
+            <span class="option-text"><strong>{o.label}</strong>{#if o.hint}<small>{o.hint}</small>{/if}</span>
+          </label>
+        {/if}
       {:else}
         <label>
           <span>{d.label}</span>
@@ -144,6 +152,59 @@
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  .option {
+    flex-direction: row;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  .option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .box {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--muted);
+    border-radius: 6px;
+    color: transparent;
+  }
+
+  input:checked + .box {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  input:focus-visible + .box {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .option-text {
+    display: grid;
+    gap: 3px;
+  }
+
+  .option strong {
+    color: var(--text);
+    font-size: 13.5px;
+  }
+
+  .option small {
+    font-size: 12.5px;
+    line-height: 1.45;
   }
 
   .actions {

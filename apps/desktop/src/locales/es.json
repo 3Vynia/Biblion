@@ -186,6 +186,11 @@
   "Continue listening": "Seguir escuchando",
   "Continue reading": "Seguir leyendo",
   "Contributor": "Colaboración",
+  "Convert": "Convertir",
+  "Convert {n} comics to CBZ?": {
+    "one": "¿Convertir a CBZ?",
+    "other": "¿Convertir {n} cómics a CBZ?"
+  },
   "Copied": "Copiado",
   "Copy": "Copiar",
   "Copy all as Markdown": "Copiar todo como Markdown",
@@ -228,6 +233,10 @@
   "Delete highlight": "Eliminar subrayado",
   "Delete scene": "Eliminar escena",
   "Delete scene {name}": "Eliminar la escena {name}",
+  "Delete the originals when it is done": {
+    "one": "Eliminar el original al terminar",
+    "other": "Eliminar los originales al terminar"
+  },
   "Delete the scene “{name}”?": "¿Eliminar la escena «{name}»?",
   "Delete this highlight?": "¿Eliminar este subrayado?",
   "Delete “{name}”?": "¿Eliminar «{name}»?",
@@ -260,6 +269,10 @@
   "Duplicates": "Duplicados",
   "Duplicates, missing files and books that could not be read.": "Duplicados, archivos desaparecidos y libros que no se pudieron leer.",
   "e.g. Crossed": "p. ej. Crossed",
+  "Each one only after checking every page of its new file. They do not go to the trash. Your place, notes and collections stay. Without this, all the files stay and take {size} more.": {
+    "one": "Solo después de comprobar todas las páginas del archivo nuevo. No pasa por la papelera. Conservas tu avance, notas y colecciones. Sin esto, quedan los dos archivos y ocupan {size} más.",
+    "other": "Cada uno solo después de comprobar todas las páginas de su archivo nuevo. No pasan por la papelera. Conservas tu avance, notas y colecciones. Sin esto, quedan todos los archivos y ocupan {size} más."
+  },
   "Edit details": "Editar detalles",
   "Edit note": "Editar nota",
   "Edited by": "Edición de",
@@ -437,7 +450,6 @@
   "Low, dark and very slow": "Grave, oscuro y muy lento",
   "Maintenance": "Mantenimiento",
   "Make a copy": "Hacer una copia",
-  "Make the copies": "Crear las copias",
   "Manga (right to left)": "Manga (de derecha a izquierda)",
   "Many": "Muchos",
   "Margins": "Márgenes",
@@ -1068,9 +1080,13 @@
     "one": "{n} colección",
     "other": "{n} colecciones"
   },
-  "{n} comics are in a format that cannot be written (such as CBR), so a CBZ copy is made beside each one. The originals stay as they are, and the copies take about {size} and appear as other books.": {
-    "one": "{n} cómic está en un formato que no se puede modificar (como CBR), así que se crea una copia en CBZ a su lado. El original queda como está; la copia ocupa unos {size} y aparece como otro libro.",
-    "other": "{n} cómics están en un formato que no se puede modificar (como CBR), así que se crea una copia en CBZ al lado de cada uno. Los originales quedan como están; las copias ocupan unos {size} y aparecen como otros libros."
+  "{n} comics are in a format that cannot be written (such as CBR), so they are converted to CBZ, with the same pages and quality.": {
+    "one": "{n} cómic está en un formato que no se puede modificar (como CBR), así que se convierte en un CBZ con las mismas páginas y la misma calidad.",
+    "other": "{n} cómics están en un formato que no se puede modificar (como CBR), así que se convierten en CBZ con las mismas páginas y la misma calidad."
+  },
+  "{n} comics converted to CBZ, and their originals deleted.": {
+    "one": "{n} cómic convertido a CBZ y original eliminado.",
+    "other": "{n} cómics convertidos a CBZ y originales eliminados."
   },
   "{n} copies": {
     "one": "{n} copia",

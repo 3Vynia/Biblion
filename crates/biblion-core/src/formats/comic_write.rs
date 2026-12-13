@@ -37,9 +37,11 @@ pub fn target(path: &Path) -> Result<Embedded> {
 }
 
 pub fn embed(path: &Path, m: &Metadata, cancel: &AtomicBool) -> Result<Embedded> {
-    // A link keeps being a link: what it points to is written.
-    let path = &path.canonicalize().map_err(|e| Error::io(path, e))?;
-    let out = target(path)?;
+    let mut out = target(path)?;
+    if !out.copied {
+        // A link keeps being a link: what it points to is written.
+        out.path = path.canonicalize().map_err(|e| Error::io(path, e))?;
+    }
     if out.copied && out.path.exists() {
         return Err(Error::AlreadyExists(out.path));
     }

@@ -71,10 +71,10 @@ export const api = {
   correctSearch: (text: string) => invoke<{ text: string; total: number } | null>('correct_search', { text }),
   getBook: (id: BookId) => invoke<Book>('get_book', { id }),
   embedPlan: (ids: BookId[]) => invoke<EmbedPlan>('embed_plan', { ids }),
-  embedDetails(ids: BookId[], onProgress: (done: number) => void): Promise<EmbedReport> {
+  embedDetails(ids: BookId[], replace: boolean, onProgress: (done: number) => void): Promise<EmbedReport> {
     const channel = new Channel<number>()
     channel.onmessage = onProgress
-    return invoke<EmbedReport>('embed_details', { ids, onProgress: channel })
+    return invoke<EmbedReport>('embed_details', { ids, replace, onProgress: channel })
   },
   cancelEmbed: () => invoke<void>('cancel_embed'),
   updateMetadata: (id: BookId, metadata: Metadata) => invoke<void>('update_metadata', { id, metadata }),

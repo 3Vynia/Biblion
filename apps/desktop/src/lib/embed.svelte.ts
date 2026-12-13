@@ -29,15 +29,33 @@ class Embedding {
         parts.push(
           trn(
             plan.copy,
-            '{n} comic is in a format that cannot be written (such as CBR), so a CBZ copy is made beside it. The original stays as it is, and the copy takes about {size} and appears as another book.',
-            '{n} comics are in a format that cannot be written (such as CBR), so a CBZ copy is made beside each one. The originals stay as they are, and the copies take about {size} and appear as other books.',
-            { size: formatBytes(plan.copy_bytes) },
+            '{n} comic is in a format that cannot be written (such as CBR), so it is converted to CBZ, with the same pages and quality.',
+            '{n} comics are in a format that cannot be written (such as CBR), so they are converted to CBZ, with the same pages and quality.',
           ),
         )
-      const ok = await confirm({ title: tr('Write the details into the files?'), message: parts.join('\n\n'), confirmLabel: plan.write ? tr('Write') : tr('Make the copies') })
+      const size = formatBytes(plan.copy_bytes)
+      let replace = plan.copy > 0
+      const ok = await confirm({
+        title: plan.write ? tr('Write the details into the files?') : trn(plan.copy, 'Convert to CBZ?', 'Convert {n} comics to CBZ?'),
+        message: parts.join('\n\n'),
+        confirmLabel: plan.write ? tr('Write') : tr('Convert'),
+        option: plan.copy
+          ? {
+              label: trn(plan.copy, 'Delete the original when it is done', 'Delete the originals when it is done'),
+              hint: trn(
+                plan.copy,
+                'Only after checking every page of the new file. It does not go to the trash. Your place, notes and collections stay. Without this, both files stay and take {size} more.',
+                'Each one only after checking every page of its new file. They do not go to the trash. Your place, notes and collections stay. Without this, all the files stay and take {size} more.',
+                { size },
+              ),
+              checked: true,
+              onchange: (v) => (replace = v),
+            }
+          : undefined,
+      })
       if (!ok) return
       this.running = { done: 0, total: ids.length, stopping: false }
-      const report = await api.embedDetails(ids, (done) => this.running && (this.running.done = done))
+      const report = await api.embedDetails(ids, replace, (done) => this.running && (this.running.done = done))
       this.result = this.describe(report)
       this.failed = report.failed.map(([title, reason]) => `${title}: ${errorMessage(reason)}`)
       library.changed()
@@ -51,6 +69,7 @@ class Embedding {
   describe(r: EmbedReport) {
     const parts = []
     if (r.written) parts.push(trn(r.written, 'Details written in {n} file.', 'Details written in {n} files.'))
+    if (r.converted) parts.push(trn(r.converted, '{n} comic converted to CBZ, and its original deleted.', '{n} comics converted to CBZ, and their originals deleted.'))
     if (r.copied) parts.push(trn(r.copied, '{n} CBZ copy made.', '{n} CBZ copies made.'))
     if (r.failed.length) parts.push(trn(r.failed.length, '{n} file could not be written; it stays as it was.', '{n} files could not be written; they stay as they were.'))
     if (r.cancelled) parts.push(tr('Stopped. The files not reached stay as they were.'))

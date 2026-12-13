@@ -78,6 +78,7 @@ export interface EmbedPlan {
 export interface EmbedReport {
   written: number
   copied: number
+  converted: number
   /** Title and reason. */
   failed: [string, string][]
   cancelled: boolean

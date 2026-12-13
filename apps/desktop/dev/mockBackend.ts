@@ -593,14 +593,17 @@ async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], pro
 }
 
 let embedStop = false
-async function embedDetails(ids: number[], progress: { onmessage: (n: number) => void }) {
+async function embedDetails(ids: number[], replace: boolean, progress: { onmessage: (n: number) => void }) {
   embedStop = false
-  const report = { written: 0, copied: 0, failed: [] as [string, string][], cancelled: false }
+  const report = { written: 0, copied: 0, converted: 0, failed: [] as [string, string][], cancelled: false }
   for (const [i, id] of ids.entries()) {
     progress.onmessage(i)
     await new Promise((r) => setTimeout(r, 120))
     if (embedStop) return { ...report, cancelled: true }
-    if (rows[id - 1].format === 'cbr') report.copied++
+    if (rows[id - 1].format === 'cbr' && replace) {
+      rows[id - 1].format = 'cbz'
+      report.converted++
+    } else if (rows[id - 1].format === 'cbr') report.copied++
     else report.written++
   }
   return report
@@ -774,7 +777,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return { write, copy, copy_bytes: copy * 300_000_000, skipped: formats.length - copy - write }
     }
     case 'embed_details':
-      return embedDetails(args.ids as number[], args.onProgress as { onmessage: (n: number) => void })
+      return embedDetails(args.ids as number[], args.replace as boolean, args.onProgress as { onmessage: (n: number) => void })
     case 'cancel_embed':
       embedStop = true
       return null

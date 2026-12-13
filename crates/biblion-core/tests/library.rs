@@ -855,7 +855,7 @@ fn edited_details_are_written_into_comics() {
     assert_eq!((plan.write, plan.copy, plan.skipped), (1, 1, 1));
     let go = std::sync::atomic::AtomicBool::new(false);
     for &id in &ids {
-        lib.embed_details(id, &go).unwrap();
+        lib.embed_details(id, false, &go).unwrap();
     }
     // The copy is there now, so it is not made again.
     let plan = lib.embed_plan(&ids).unwrap();
@@ -869,6 +869,47 @@ fn edited_details_are_written_into_comics() {
     scan(&fresh, &comics);
     let told = find(&fresh, "blame").iter().filter(|b| fresh.get_book(b.id).unwrap().metadata.description.as_deref() == Some("A city without end.")).count();
     assert_eq!(told, 2);
+}
+
+#[test]
+fn a_converted_comic_is_still_the_same_book() {
+    let tmp = tempfile::tempdir().unwrap();
+    let comics = tmp.path().join("Comics");
+    std::fs::create_dir_all(&comics).unwrap();
+    let original = comics.join("Blame! 01.cbt");
+    let mut tar = tar::Builder::new(std::fs::File::create(&original).unwrap());
+    for n in 1..=3u8 {
+        let page = cover_jpeg(n);
+        let mut h = tar::Header::new_ustar();
+        h.set_size(page.len() as u64);
+        h.set_mode(0o644);
+        h.set_cksum();
+        tar.append_data(&mut h, format!("{n}.jpg"), page.as_slice()).unwrap();
+    }
+    tar.into_inner().unwrap();
+
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    scan(&lib, &comics);
+    let id = find(&lib, "blame")[0].id;
+    lib.set_progress(id, "1", 0.5, false).unwrap();
+    lib.set_favorite(id, true).unwrap();
+
+    // Stopped: nothing is deleted and the book is as it was.
+    let stop = std::sync::atomic::AtomicBool::new(true);
+    assert!(lib.embed_details(id, true, &stop).is_err());
+    assert!(original.exists() && lib.get_book(id).unwrap().path.ends_with(".cbt"));
+
+    let go = std::sync::atomic::AtomicBool::new(false);
+    let done = lib.embed_details(id, true, &go).unwrap().unwrap();
+    assert!(done.copied && done.path.exists() && !original.exists());
+    let report = scan(&lib, &comics);
+    assert_eq!((report.added, report.updated, report.missing, report.unchanged), (0, 0, 0, 1));
+    let book = lib.get_book(id).unwrap();
+    assert_eq!((book.format, book.path.as_str()), (biblion_core::Format::Cbz, done.path.to_str().unwrap()));
+    assert!(book.favorite && book.cover_key.is_some());
+    assert_eq!(book.progress.unwrap().percent, 0.5);
+    assert_eq!(lib.comic_pages(id).unwrap().len(), 3);
+    assert_eq!(find(&lib, "blame").len(), 1);
 }
 
 #[test]
