@@ -901,6 +901,10 @@ fn audiobooks_are_folders_or_files_in_their_own_folders() {
     let listen = BookQuery { format: Some(biblion_core::Format::Audio), ..Default::default() };
     let page = lib.list_books(&listen).unwrap();
     assert_eq!(page.total, 2);
+    let only = |media| lib.list_books(&BookQuery { media: Some(media), text: Some("marianela".into()), ..Default::default() }).unwrap();
+    let (read, heard) = (only(biblion_core::Media::Books), only(biblion_core::Media::Audiobooks));
+    assert_eq!((read.total, read.items[0].format), (1, biblion_core::Format::Epub));
+    assert_eq!((heard.total, heard.items[0].format), (1, biblion_core::Format::Audio));
     let folder = page.items.iter().find(|b| b.title == "Marianela").unwrap();
     assert_eq!(folder.authors, ["Benito Pérez Galdós"]);
     assert!(folder.has_cover, "from cover.jpg");

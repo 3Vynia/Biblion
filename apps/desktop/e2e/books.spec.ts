@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('changing the sort order reloads the list', async ({ page }) => {
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   const firstTitle = page.locator('.cell .caption .title').first()
   await expect(firstTitle).toHaveText('Abyss of the abyss 1')
 
@@ -40,7 +40,7 @@ test('sidebar sections filter the books', async ({ page }) => {
 test('no runtime errors while browsing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  for (const name of [/All books/, /Reading now/, /^Notes/, /Authors/, /Series/, /Subjects/, /Collections/, /Formats/, /Settings/, /Home/]) {
+  for (const name of [/^Books/, /Reading now/, /^Notes/, /Authors/, /Series/, /Subjects/, /Collections/, /Formats/, /Settings/, /Home/]) {
     await page.getByRole('button', { name }).first().click()
     await page.waitForTimeout(300)
   }
@@ -49,10 +49,10 @@ test('no runtime errors while browsing', async ({ page }) => {
 
 test('in a narrow window the book panel floats and the grid keeps its columns', async ({ page }) => {
   await page.setViewportSize({ width: 950, height: 1000 })
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell .card').first().click()
   await expect(page.locator('.drawer').getByRole('complementary', { name: 'Book details' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'All books', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Books', level: 1 })).toBeVisible()
   const columns = await page.locator('.cell').evaluateAll((cells) => new Set(cells.map((c) => c.getBoundingClientRect().top)).size)
   expect(columns).toBeGreaterThan(0)
   const cardWidth = await page.locator('.cell').first().evaluate((el) => el.getBoundingClientRect().width)

@@ -11,6 +11,7 @@ export type BookFilter = Pick<
   | 'language'
   | 'shelf_id'
   | 'format'
+  | 'media'
   | 'favorites_only'
   | 'reading_only'
   | 'finished_only'
@@ -35,6 +36,7 @@ export type BooksRoute = Extract<Route, { name: 'books' }>
 export type Section =
   | 'home'
   | 'all'
+  | 'audiobooks'
   | 'reading'
   | 'favorites'
   | 'to-read'
@@ -60,7 +62,8 @@ export function sectionOf(route: Route): Section {
   }
 }
 
-export const allBooks = (): BooksRoute => ({ name: 'books', title: 'All books', filter: {}, section: 'all' })
+export const allBooks = (): BooksRoute => ({ name: 'books', title: 'Books', filter: { media: 'books' }, section: 'all' })
+export const audiobooks = (): BooksRoute => ({ name: 'books', title: 'Audiobooks', filter: { media: 'audiobooks' }, section: 'audiobooks' })
 export const readingNow = (): BooksRoute => ({
   name: 'books',
   title: 'Reading now',

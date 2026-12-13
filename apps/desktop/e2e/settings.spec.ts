@@ -27,13 +27,13 @@ test('settings change theme, accent and cover size', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#0f766e')
 
   await page.getByRole('button', { name: 'Large', exact: true }).click()
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   const width = await page.locator('.cell').first().evaluate((el) => el.getBoundingClientRect().width)
   expect(width).toBeGreaterThan(190)
 })
 
 test('the book panel shows full metadata and stats', async ({ page }) => {
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell .card').first().click()
   const panel = page.getByRole('complementary', { name: 'Book details' })
   await expect(panel.getByText('Translated by')).toBeVisible()
@@ -100,7 +100,7 @@ test('books added in quick succession are announced together', async ({ page }) 
     )
   await page.clock.install()
   await page.goto('/dev/mock.html')
-  await expect(page.getByRole('button', { name: /All books/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Books/ })).toBeVisible()
   await page.waitForTimeout(300) // let the app subscribe
   const status = page.getByRole('status')
   await emit(2)

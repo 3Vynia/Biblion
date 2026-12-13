@@ -11,6 +11,7 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row, ToS
 
 use crate::formats::util::{author_sort_key, sort_key};
 use crate::{
+    Media,
     AuthorEntry, Book, BookId, BookQuery, BookSummary, Format, LibraryStats, Metadata, Page, ReadingProgress, Result,
     Shelf, SortBy,
 };
@@ -602,6 +603,9 @@ pub fn list_books(conn: &Connection, q: &BookQuery) -> Result<Page<BookSummary>>
     if let Some(f) = q.format {
         wheres.push("b.format = ?".into());
         args.push(Box::new(f.as_str()));
+    }
+    if let Some(m) = q.media {
+        wheres.push(if m == Media::Audiobooks { "b.format = 'audio'" } else { "b.format <> 'audio'" }.into());
     }
     if q.favorites_only {
         wheres.push("b.favorite = 1".into());

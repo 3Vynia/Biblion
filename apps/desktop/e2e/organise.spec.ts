@@ -43,11 +43,11 @@ test('deleting a collection needs confirmation and keeps the books', async ({ pa
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete collection' }).click()
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Temporary/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /All books/ })).toContainText('3,000')
+  await expect(page.getByRole('button', { name: /^Books/ })).toContainText('3,000')
 })
 
 test('books can be filtered by subject, language and format', async ({ page }) => {
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await expect(page.locator('.books .count')).toHaveText('3,000 books')
   await page.getByRole('button', { name: 'Filters' }).click()
   await page.getByPlaceholder(/Science fiction/).fill('Hist')
@@ -85,7 +85,7 @@ test('the compact sidebar centres its icons and has no folders button', async ({
 
 test('books can be taken out of a collection, after confirming', async ({ page }) => {
   // Put three books in "To read" from the book panel.
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   for (const n of [0, 1, 2]) {
     await page.locator('.cell .card').nth(n).click()
     await page.getByRole('complementary', { name: 'Book details' }).getByRole('button', { name: 'To read' }).click()
@@ -112,11 +112,11 @@ test('books can be taken out of a collection, after confirming', async ({ page }
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove from collection' }).click()
   await expect(page.locator('.books .count')).toHaveText('1 book')
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /All books/ })).toContainText('3,000')
+  await expect(page.getByRole('button', { name: /^Books/ })).toContainText('3,000')
 })
 
 test('select all picks every book, Esc leaves selection', async ({ page }) => {
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   for (const n of [0, 1]) {
     await page.locator('.cell .card').nth(n).click()
     await page.getByRole('complementary', { name: 'Book details' }).getByRole('button', { name: 'To read' }).click()
@@ -131,7 +131,7 @@ test('select all picks every book, Esc leaves selection', async ({ page }) => {
 })
 
 test('unfavouriting and leaving a collection from the book panel ask first', async ({ page }) => {
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell .card').first().click()
   const detail = page.getByRole('complementary', { name: 'Book details' })
   const dialog = page.getByRole('alertdialog')

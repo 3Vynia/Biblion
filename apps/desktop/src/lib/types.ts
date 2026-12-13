@@ -4,6 +4,8 @@ export type BookId = number
 
 export type Format = 'epub' | 'pdf' | 'cbz' | 'cbr' | 'mobi' | 'azw3' | 'audio'
 
+export type Media = 'books' | 'audiobooks'
+
 export type SortBy = 'title' | 'author' | 'series' | 'added_desc' | 'recently_read' | 'relevance'
 
 export interface BookQuery {
@@ -13,6 +15,8 @@ export interface BookQuery {
   tag?: string | null
   shelf_id?: number | null
   format?: Format | null
+  /** Only books to read, or only audiobooks. */
+  media?: Media | null
   favorites_only?: boolean
   reading_only?: boolean
   finished_only?: boolean

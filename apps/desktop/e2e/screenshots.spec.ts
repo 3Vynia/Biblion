@@ -24,7 +24,7 @@ test('home', async ({ page }) => {
 
 test('library with book details', async ({ page }) => {
   await open(page, 'dark')
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell').filter({ has: page.getByText('Dune', { exact: true }) }).locator('.card').first().click()
   await expect(page.getByRole('complementary', { name: 'Book details' })).toBeVisible()
   await settle(page)
@@ -33,7 +33,7 @@ test('library with book details', async ({ page }) => {
 
 test('reader', async ({ page }) => {
   await open(page, 'light')
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell').filter({ has: page.getByText('Frankenstein', { exact: true }) }).locator('.card').first().dblclick()
   await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible()
   await page.waitForTimeout(2500)
@@ -51,7 +51,7 @@ test('reader', async ({ page }) => {
 
 test('online details', async ({ page }) => {
   await open(page, 'dark')
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell').filter({ has: page.getByText('Dune', { exact: true }) }).locator('.card').first().click()
   await page.getByRole('button', { name: 'Find details online' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()

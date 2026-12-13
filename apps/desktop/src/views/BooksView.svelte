@@ -7,13 +7,13 @@
   import { deleteCollection, removeFromCollection, renameCollection } from '../lib/collections'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
-  import { formatCount } from '../lib/format'
+  import { formatCount, plural } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import { fly } from 'svelte/transition'
   import { nav, shelfRoute, type BookFilter } from '../lib/nav.svelte'
   import { PageCache, type Fetcher } from '../lib/pageCache'
-  import type { BookSummary, SortBy } from '../lib/types'
+  import type { BookSummary, Media, SortBy } from '../lib/types'
 
   interface Props {
     title: string
@@ -46,6 +46,16 @@
   let grid = $state<CoverGrid>()
   /** Filters picked in the Filters panel, on top of the screen's own. */
   let extra = $state<BookFilter>({})
+  /** Books or audiobooks, where a list can hold both. */
+  let media = $state<Media | null>(null)
+  const mixed = $derived(!filter.media && !filter.format && library.audiobooks > 0 && library.books > 0)
+  const MEDIA: [Media | null, string][] = [
+    [null, 'All'],
+    ['books', 'Books'],
+    ['audiobooks', 'Audiobooks'],
+  ]
+  const onlyAudio = $derived(filter.media === 'audiobooks' || media === 'audiobooks')
+  const noun = $derived(onlyAudio ? 'audiobook' : 'book')
 
   // In a collection, books can be picked and taken out. A collection the
   // user made (not "To read") can also be renamed or deleted.
@@ -132,7 +142,7 @@
   function currentQuery() {
     // Only set extra filters apply, so they never switch off the screen's own.
     const set = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== null && v !== undefined && v !== false))
-    return { ...filter, ...set, text: searched || null, sort: effectiveSort }
+    return { ...filter, ...(media && { media }), ...set, text: searched || null, sort: effectiveSort }
   }
 
   function fetcher(): Fetcher<BookSummary> {
@@ -159,7 +169,7 @@
     })
   })
   // Filters can also leave a search with no books: that is not a typo.
-  const filtered = $derived(Object.values(extra).some(Boolean))
+  const filtered = $derived(media !== null || Object.values(extra).some(Boolean))
   const suspicious = $derived(!!typed && !filtered && !fixed && total !== null && total <= FEW && checked !== typed)
   $effect(() => {
     if (!suspicious) return
@@ -196,9 +206,16 @@
         <h1>{searched ? `Results for “${searched}”` : title}</h1>
       </div>
       <span class="count">
-        {#if total !== null}{formatCount(total)} {total === 1 ? 'book' : 'books'}{/if}
+        {#if total !== null}{formatCount(total)} {plural(total, noun)}{/if}
       </span>
     </div>
+    {#if mixed}
+      <div class="media" role="radiogroup" aria-label="Show">
+        {#each MEDIA as [id, label] (label)}
+          <button role="radio" aria-checked={media === id} class:on={media === id} onclick={() => (media = id)}>{label}</button>
+        {/each}
+      </div>
+    {/if}
     <div class="tools">
       {#if shelf && !selecting && (total ?? 0) > 0}
         <button class="ghost icon-btn" onclick={startSelecting} title="Select books to remove" aria-label="Select books"
@@ -255,10 +272,14 @@
       <!-- Checking the spelling before saying there is nothing. -->
     {:else if total === 0}
       <div class="empty" in:rise>
-        <Icon name={text.trim() ? 'search' : 'books'} size={34} strokeWidth={1.4} />
+        <Icon name={text.trim() ? 'search' : onlyAudio ? 'headphones' : 'books'} size={34} strokeWidth={1.4} />
         <p>
-          {text.trim() ? `No books match “${text.trim()}”.` : Object.keys(extra).length ? 'No books match these filters.' : 'Nothing here yet.'}
+          {text.trim() ? `No ${noun}s match “${text.trim()}”.` : Object.keys(extra).length ? `No ${noun}s match these filters.` : 'Nothing here yet.'}
         </p>
+        {#if filter.media === 'audiobooks' && library.audiobooks === 0}
+          <p>Choose the folder where you keep your audiobooks in Settings, under Library.</p>
+          <button onclick={() => nav.go({ name: 'settings' })}>Open Settings</button>
+        {/if}
         {#if Object.values(extra).some(Boolean)}<button onclick={() => (extra = {})}>Clear filters</button>{/if}
       </div>
     {:else}
@@ -336,6 +357,30 @@
     align-items: center;
     gap: 14px;
     min-width: 0;
+  }
+
+  .media {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+
+  .media button {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .media button.on {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow);
   }
 
   .tools {

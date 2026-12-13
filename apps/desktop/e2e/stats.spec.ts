@@ -24,7 +24,7 @@ test('the stats screen shows the year, sets a goal and has a table view', async 
 
 test('reading a book logs the pages turned', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /All books/ }).click()
+  await page.getByRole('button', { name: /^Books/ }).click()
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
   await expect(reader.getByText(/^Page 1 of/)).toBeVisible()

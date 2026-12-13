@@ -2,6 +2,7 @@
   import Icon, { type IconName } from './Icon.svelte'
   import {
     allBooks,
+    audiobooks,
     favorites,
     finished,
     nav,
@@ -34,7 +35,8 @@
     {
       items: [
         { section: 'home', label: 'Home', icon: 'home', route: () => ({ name: 'home' }) },
-        { section: 'all', label: 'All books', icon: 'books', route: allBooks, count: library.stats?.books },
+        { section: 'all', label: 'Books', icon: 'books', route: allBooks, count: library.stats && library.books },
+        { section: 'audiobooks', label: 'Audiobooks', icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
       ],
     },
     {

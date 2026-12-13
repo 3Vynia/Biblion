@@ -269,6 +269,14 @@ pub enum SortBy {
     Relevance,
 }
 
+/// The two halves of a library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Media {
+    Books,
+    Audiobooks,
+}
+
 /// Listing query: combinable filters + pagination.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -280,6 +288,8 @@ pub struct BookQuery {
     pub tag: Option<String>,
     pub shelf_id: Option<i64>,
     pub format: Option<Format>,
+    /// Only books to read, or only audiobooks.
+    pub media: Option<Media>,
     pub favorites_only: bool,
     pub reading_only: bool,
     /// Only books marked as finished.

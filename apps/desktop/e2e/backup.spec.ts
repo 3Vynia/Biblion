@@ -9,7 +9,7 @@ const calls = (page: Page, cmd: string) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await expect(page.getByRole('button', { name: /All books/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Books/ })).toBeVisible()
   await page.keyboard.press('Control+,')
   await page.getByRole('button', { name: 'Backup', exact: true }).click()
 })

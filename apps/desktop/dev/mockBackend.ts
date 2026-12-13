@@ -226,6 +226,7 @@ function query(q: BookQuery) {
   if (q.author_id) list = list.filter((r) => AUTHORS.indexOf(r.authors[0]) + 1 === q.author_id)
   if (q.series) list = list.filter((r) => r.series?.toLowerCase() === q.series!.toLowerCase())
   if (q.format) list = list.filter((r) => r.format === q.format)
+  if (q.media) list = list.filter((r) => (r.format === 'audio') === (q.media === 'audiobooks'))
   if (q.tag) list = list.filter((r) => r.tags.some((t) => t.toLowerCase() === q.tag!.toLowerCase()))
   if (q.language) list = list.filter((r) => r.language === q.language!.toLowerCase())
   if (q.shelf_id) list = list.filter((r) => shelfBooks.get(q.shelf_id!)?.has(r.id))

@@ -131,10 +131,10 @@
         </div>
       {/if}
 
-      {#if !base.format}
+      {#if !base.format && base.media !== 'audiobooks'}
         <h4>Format</h4>
         <div class="wrap">
-          {#each FORMATS as f (f)}
+          {#each FORMATS.filter((f) => !base.media || f !== 'audio') as f (f)}
             <button class="pill" class:on={value.format === f} onclick={() => set({ format: value.format === f ? null : f })}>
               {FORMAT_LABEL[f]}
             </button>

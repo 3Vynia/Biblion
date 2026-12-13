@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await expect(page.getByRole('button', { name: /All books/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Books/ })).toBeVisible()
 })
 
 test('? shows every shortcut, Esc hides them', async ({ page }) => {

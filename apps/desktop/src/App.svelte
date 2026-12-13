@@ -32,7 +32,7 @@
   import { READABLE, formatCount, isAudio, isComic } from './lib/format'
   import { library } from './lib/library.svelte'
   import { rise } from './lib/motion'
-  import { allBooks, favorites, nav, readingNow, routeKey, type Route } from './lib/nav.svelte'
+  import { allBooks, audiobooks, favorites, nav, readingNow, routeKey, type Route } from './lib/nav.svelte'
   import { scan } from './lib/scan.svelte'
   import type { Book, BookSummary, Format } from './lib/types'
   import { ui } from './lib/uiSettings.svelte'
@@ -171,7 +171,7 @@
     library.changed() // progress changed
   }
 
-  // Ctrl+1…8 jump to the main sections, in sidebar order.
+  // Ctrl+1…9 jump to the main sections.
   const SECTION_KEYS: Record<string, () => Route> = {
     '1': () => ({ name: 'home' }),
     '2': allBooks,
@@ -181,6 +181,7 @@
     '6': () => ({ name: 'stats' }),
     '7': () => ({ name: 'authors' }),
     '8': () => ({ name: 'collections' }),
+    '9': audiobooks,
     ',': () => ({ name: 'settings' }),
   }
 

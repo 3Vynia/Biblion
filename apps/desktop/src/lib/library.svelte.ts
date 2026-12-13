@@ -17,6 +17,15 @@ class LibraryState {
     return this.shelves.find((s) => s.name.toLowerCase() === TO_READ.toLowerCase())
   }
 
+  get audiobooks(): number {
+    return this.stats?.by_format.find(([f]) => f === 'audio')?.[1] ?? 0
+  }
+
+  /** Books to read: all but the audiobooks. */
+  get books(): number {
+    return (this.stats?.books ?? 0) - this.audiobooks
+  }
+
   /** Other collections, without the built-in "To read". */
   get custom(): Shelf[] {
     const toRead = this.toRead

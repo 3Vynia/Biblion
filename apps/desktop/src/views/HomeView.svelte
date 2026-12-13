@@ -6,10 +6,10 @@
   import ProgressRing from '../components/ProgressRing.svelte'
   import ShelfRow from '../components/ShelfRow.svelte'
   import { api } from '../lib/api'
-  import { FORMAT_LABEL, formatBytes, formatCount, isAudio } from '../lib/format'
+  import { FORMAT_LABEL, formatBytes, formatCount, isAudio, plural } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
-  import { allBooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
+  import { allBooks, audiobooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
   import type { BookQuery, BookSummary } from '../lib/types'
 
   interface Props {
@@ -23,6 +23,7 @@
   let reading = $state<BookSummary[]>([])
   let recent = $state<BookSummary[]>([])
   let favs = $state<BookSummary[]>([])
+  let toHear = $state<BookSummary[]>([])
   let loaded = $state(false)
 
   const list = (q: Omit<BookQuery, 'offset'>) => api.listBooks({ offset: 0, ...q }).then((p) => p.items)
@@ -31,13 +32,15 @@
     void library.revision
     Promise.all([
       list({ reading_only: true, sort: 'recently_read', limit: 10 }),
-      list({ sort: 'added_desc', limit: 20 }),
+      list({ media: 'books', sort: 'added_desc', limit: 20 }),
       list({ favorites_only: true, sort: 'title', limit: 20 }),
+      list({ media: 'audiobooks', sort: 'added_desc', limit: 20 }),
     ])
-      .then(([r, a, f]) => {
+      .then(([r, a, f, h]) => {
         reading = r
         recent = a
         favs = f
+        toHear = h
         loaded = true
       })
       .catch((e) => console.error('home failed to load', e))
@@ -55,7 +58,7 @@
   const series = tween()
   const finishedCount = tween()
   $effect(() => {
-    books.target = library.stats?.books ?? 0
+    books.target = library.books
     authors.target = library.stats?.authors ?? 0
     series.target = library.stats?.series ?? 0
     finishedCount.target = library.counts.finished
@@ -139,6 +142,10 @@
     />
   {/if}
 
+  {#if toHear.length}
+    <ShelfRow title="Audiobooks" books={toHear} {onselect} {onopen} onall={() => nav.go(audiobooks())} />
+  {/if}
+
   {#if favs.length}
     <ShelfRow title="Favourites" books={favs} {onselect} {onopen} onall={() => nav.go(favorites())} />
   {/if}
@@ -148,6 +155,7 @@
       <h2>Your library</h2>
       <div class="tiles">
         <div class="tile"><span class="num">{formatCount(Math.round(books.current))}</span><span>books</span></div>
+        {#if library.audiobooks}<div class="tile"><span class="num">{formatCount(library.audiobooks)}</span><span>{plural(library.audiobooks, 'audiobook')}</span></div>{/if}
         <div class="tile"><span class="num">{formatCount(Math.round(authors.current))}</span><span>authors</span></div>
         <div class="tile"><span class="num">{formatCount(Math.round(series.current))}</span><span>series</span></div>
         <div class="tile"><span class="num">{formatCount(Math.round(finishedCount.current))}</span><span>finished</span></div>

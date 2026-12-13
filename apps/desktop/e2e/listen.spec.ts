@@ -114,3 +114,26 @@ test('audiobook folders are chosen in settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove folder' }).click()
   await expect(folder).toHaveCount(0)
 })
+
+test('books and audiobooks have their own place', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const count = page.locator('.books .count')
+  await page.getByRole('button', { name: /^Books/ }).click()
+  await expect(count).toHaveText('3,000 books')
+  await page.getByRole('button', { name: /^Audiobooks/ }).first().click()
+  await expect(count).toHaveText('1 audiobook')
+  await expect(page.getByRole('radiogroup', { name: 'Show' })).toHaveCount(0)
+
+  // Where both can appear, they can be told apart.
+  await page.locator('#search').fill('Ana Paz')
+  await expect(count).toHaveText(/^4\d\d books$/)
+  await page.getByRole('radio', { name: 'Audiobooks' }).click()
+  await expect(count).toHaveText('1 audiobook')
+})
+
+test('without audiobooks, their section says where to add them', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  await page.getByRole('button', { name: /^Audiobooks/ }).click()
+  await page.getByRole('button', { name: 'Open Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Add audiobook folder…' })).toBeVisible()
+})
