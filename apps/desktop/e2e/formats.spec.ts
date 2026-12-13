@@ -45,3 +45,11 @@ test('the format filter offers only what the library has', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'DjVu', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Audiobook', exact: true })).toHaveCount(0)
 })
+
+test('the Formats screen also names the formats without books', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  await page.getByRole('button', { name: /Formats/ }).click()
+  const others = page.locator('section', { hasText: 'Biblion also reads' })
+  await expect(others.getByText('DjVu', { exact: true })).toBeVisible()
+  await expect(others.getByText('EPUB', { exact: true })).toHaveCount(0)
+})
