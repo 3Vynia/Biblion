@@ -86,6 +86,8 @@ test('comics and PDF files have their own settings', async ({ page }) => {
   await expect(panel).toContainText('95%')
   await expect(reader.locator('header')).toContainText('Page 1 of 7') // the arrow moved the slider, not the page
   await expect(reader.locator('.spread img').first()).toHaveCSS('filter', 'brightness(0.95)')
+  await panel.getByRole('button', { name: 'Ink' }).click()
+  await expect(reader.locator('.spread img').first()).toHaveCSS('filter', 'grayscale(1) contrast(1.2) brightness(0.95)')
   await panel.getByRole('button', { name: 'Strip', exact: true }).click()
   await panel.getByRole('button', { name: 'Narrow' }).click()
   await panel.getByRole('button', { name: 'Small gap' }).click()
@@ -100,13 +102,21 @@ test('comics and PDF files have their own settings', async ({ page }) => {
   await expect(pdf.locator('canvas').first()).toBeVisible()
   await expect(pdf.locator('canvas').first()).toHaveCSS('filter', 'none')
   await page.getByRole('button', { name: 'View settings' }).click()
+  // The background leaves the pages as they are; their colour is a choice of its own.
+  const canvas = pdf.locator('canvas').first()
+  const around = await pdf.evaluate((e) => getComputedStyle(e).backgroundColor)
+  await pdf.getByRole('button', { name: 'Console theme' }).click()
+  await expect(canvas).toHaveCSS('filter', 'none')
+  expect(await pdf.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(around)
+  await pdf.getByRole('button', { name: 'Inverted' }).click()
+  await expect(canvas).toHaveCSS('filter', 'invert(0.9) hue-rotate(180deg)')
   await pdf.getByRole('button', { name: 'Whole page' }).click()
   await pdf.getByRole('button', { name: 'No gap' }).click()
   const saved = () =>
     page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { value: unknown } }[] }).__calls.filter((c) => c.cmd === 'set_reader_settings').at(-1)?.args.value)
-  await expect.poll(saved).toMatchObject({ theme: 'day', comicTheme: 'night', comicBrightness: 95, comicMode: 'strip', scanMode: 'pages', pdfTheme: 'day', pdfFit: 'page', pdfGap: 'none' })
+  await expect.poll(saved).toMatchObject({ theme: 'day', comicTheme: 'night', comicColor: 'ink', comicBrightness: 95, comicMode: 'strip', scanMode: 'pages', pdfTheme: 'console', pdfColor: 'inverted', pdfFit: 'page', pdfGap: 'none' })
   await pdf.getByRole('button', { name: 'Reset to defaults' }).click()
-  await expect.poll(saved).toMatchObject({ comicTheme: 'night', pdfFit: 'width', pdfGap: 'small' })
+  await expect.poll(saved).toMatchObject({ comicTheme: 'night', comicColor: 'ink', pdfTheme: 'day', pdfColor: 'original', pdfFit: 'width', pdfGap: 'small' })
 })
 
 test('the strip keeps in memory only the pages near the screen', async ({ page }) => {

@@ -4,7 +4,9 @@
 
 ### New
 
-- **Reader settings for each kind of book.** PDF files, comics and scanned books (DjVu) now have their own, apart from those of text: theme, brightness, fit, width of the strip and space between pages. You will find them in the reader and in *Settings → Reading*.
+- **Reader settings for each kind of book.** PDF files, comics and scanned books (DjVu) now have their own, apart from those of text: background, brightness, fit, width of the strip and space between pages. You will find them in the reader and in *Settings → Reading*.
+- **Page colour.** The background no longer changes the pages of a PDF file. Their colour is now a choice of its own, also for comics and scanned books: original, white, warm, ink or inverted.
+- **Pages of the same width.** The pages of a PDF file are all shown equally wide, whatever the size of each one, and without a gap they read as a single long page.
 
 ### Fixed
 

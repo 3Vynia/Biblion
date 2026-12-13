@@ -25,7 +25,7 @@
   {#if kind === 'comic'}
     <Segmented label={tr('Direction')} value={s.direction} onpick={(direction) => set({ direction })} wrap options={[['ltr', msg('Left to right'), 'arrowRight'], ['rtl', msg('Manga (right to left)'), 'arrowLeft']]} />
   {/if}
-  <PageLook theme={s.theme} brightness={s.brightness} ontheme={(theme) => set({ theme })} onbrightness={(brightness) => set({ brightness })} onreset={() => readerSettings.reset(GROUPS[kind])} />
+  <PageLook theme={s.theme} color={s.color} brightness={s.brightness} ontheme={(theme) => set({ theme })} oncolor={(color) => set({ color })} onbrightness={(brightness) => set({ brightness })} onreset={() => readerSettings.reset(GROUPS[kind])} />
 </div>
 
 <style>

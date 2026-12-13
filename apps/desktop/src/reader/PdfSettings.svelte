@@ -22,8 +22,7 @@
 <div class="pdf">
   <Segmented label={tr('Fit')} value={fit ?? s.pdfFit} onpick={pickFit} options={[['width', msg('Width'), 'fitWidth'], ['page', msg('Whole page'), 'fitScreen']]} />
   <Segmented label={tr('Between pages')} value={s.pdfGap} onpick={(pdfGap) => set({ pdfGap })} options={[['none', msg('No gap')], ['small', msg('Small gap')]]} />
-  <PageLook theme={s.pdfTheme} brightness={s.pdfBrightness} ontheme={(pdfTheme) => set({ pdfTheme })} onbrightness={(pdfBrightness) => set({ pdfBrightness })} onreset={() => (readerSettings.reset(GROUPS.pdf), onfit?.('width'))} />
-  <p>{tr('Night and console themes invert the page colours.')}</p>
+  <PageLook theme={s.pdfTheme} color={s.pdfColor} brightness={s.pdfBrightness} ontheme={(pdfTheme) => set({ pdfTheme })} oncolor={(pdfColor) => set({ pdfColor })} onbrightness={(pdfBrightness) => set({ pdfBrightness })} onreset={() => (readerSettings.reset(GROUPS.pdf), onfit?.('width'))} />
 </div>
 
 <style>
@@ -35,11 +34,5 @@
 
   .pdf > :global(.label:first-child) {
     margin-top: 0;
-  }
-
-  p {
-    margin: 6px 0 0;
-    color: var(--r-muted);
-    font-size: 12px;
   }
 </style>

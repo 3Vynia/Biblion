@@ -10,7 +10,7 @@
   import { ms, rise } from '../lib/motion'
   import type { Book } from '../lib/types'
   import { pageFromLocator, pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
-  import { pagedSettings, THEMES } from './readerSettings'
+  import { pagedSettings, pageFilter, THEMES } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
   import ComicSettings from './ComicSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
@@ -53,6 +53,7 @@
   const kind = $derived(isComic(book.format) ? ('comic' as const) : ('scan' as const))
   const s = $derived(pagedSettings(readerSettings.value, kind))
   const theme = $derived(THEMES[s.theme])
+  const filter = $derived(pageFilter(s.color, s.brightness))
   const rtl = $derived(s.direction === 'rtl')
   const double = $derived(s.mode === 'pages' && s.spread === 'auto' && wantsDouble(stageWidth, stageHeight))
   const list = $derived(spreads(count, double))
@@ -300,8 +301,9 @@
   aria-modal="true"
   aria-label={tr('Reading {title}', { title })}
   in:rise={{ y: 0, scale: 0.985, duration: 320 }}
-  style:--page-filter={s.brightness === 100 ? null : `brightness(${s.brightness}%)`}
-  style:--r-bg={theme.dark ? theme.bg : '#1b1b1d'}
+  style:--page-filter={filter}
+  style:--page-layer={filter === 'none' ? 'auto' : 'filter'}
+  style:--r-bg={theme.dark ? theme.bg : theme.chrome}
   style:--r-fg={theme.fg}
   style:--r-link={theme.link}
   style:--r-chrome={theme.chrome}
@@ -594,7 +596,9 @@
 
   .pages img,
   .strip img {
-    filter: var(--page-filter, none);
+    filter: var(--page-filter);
+    /* Its own layer, so that the filter is not worked out again on every scroll. */
+    will-change: var(--page-layer);
   }
 
   .strip-page {
@@ -638,7 +642,6 @@
   }
 
   .settings {
-    /* The stage is always dark; this panel follows the theme. */
     --r-bg: var(--r-chrome);
     position: absolute;
     top: 10px;

@@ -10,6 +10,21 @@ export interface Piece {
   slice: number
 }
 
+export interface Size {
+  w: number
+  h: number
+}
+
+/**
+ * The scale of each page. They all come out equally wide, whatever the size
+ * of each one: `zoom` is that width against the one of the first page. With
+ * `page`, each one is as large as fits whole in the window.
+ */
+export function pageScales(sizes: readonly Size[], fit: 'width' | 'page' | 'custom', zoom: number, width: number, height: number): number[] {
+  const across = fit === 'custom' ? zoom * (sizes[0]?.w ?? 1) : width
+  return sizes.map(({ w, h }) => (fit === 'page' ? Math.min(width / w, height / h) : across / w))
+}
+
 /** Index of the page at `y`, given the top of every page. */
 export function pageAt(tops: readonly number[], count: number, y: number): number {
   let lo = 0

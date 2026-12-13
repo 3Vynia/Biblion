@@ -15,6 +15,8 @@ export type ComicDirection = 'ltr' | 'rtl'
 export type StripWidth = 'narrow' | 'normal' | 'full'
 export type Gap = 'none' | 'small'
 export type PdfFit = 'width' | 'page'
+/** What is done to the pages themselves, whatever the background. */
+export type PageColor = 'original' | 'white' | 'warm' | 'ink' | 'inverted'
 
 /** How pages that are pictures are shown. */
 export interface PagedSettings {
@@ -27,7 +29,9 @@ export interface PagedSettings {
   stripWidth: StripWidth
   /** Between the pages of the strip. */
   gap: Gap
+  /** Of what surrounds the pages; they keep their colours. */
   theme: ThemeId
+  color: PageColor
   /** Percent. */
   brightness: number
 }
@@ -52,6 +56,7 @@ export interface ReaderSettings extends Prefixed<'comic'>, Prefixed<'scan'> {
   pdfFit: PdfFit
   pdfGap: Gap
   pdfTheme: ThemeId
+  pdfColor: PageColor
   pdfBrightness: number
 }
 
@@ -71,7 +76,8 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   comicDirection: 'ltr',
   comicStripWidth: 'normal',
   comicGap: 'none',
-  comicTheme: 'day',
+  comicTheme: 'night',
+  comicColor: 'original',
   comicBrightness: 100,
   scanMode: 'pages',
   scanFit: 'screen',
@@ -79,11 +85,13 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   scanDirection: 'ltr',
   scanStripWidth: 'normal',
   scanGap: 'small',
-  scanTheme: 'day',
+  scanTheme: 'night',
+  scanColor: 'original',
   scanBrightness: 100,
   pdfFit: 'width',
   pdfGap: 'small',
   pdfTheme: 'day',
+  pdfColor: 'original',
   pdfBrightness: 100,
 }
 
@@ -96,7 +104,7 @@ export const GROUPS = {
   text: KEYS.filter((k) => !/^(comic|scan|pdf)/.test(k)),
 }
 
-const PAGED = ['mode', 'fit', 'spread', 'direction', 'stripWidth', 'gap', 'theme', 'brightness'] as const
+const PAGED = ['mode', 'fit', 'spread', 'direction', 'stripWidth', 'gap', 'theme', 'color', 'brightness'] as const
 const prefixed = (kind: PagedKind, name: string) => kind + name[0].toUpperCase() + name.slice(1)
 
 export function pagedSettings(s: ReaderSettings, kind: PagedKind): PagedSettings {
@@ -130,6 +138,20 @@ export const THEMES: Record<ThemeId, Theme> = {
   console: { label: msg('Console'), bg: '#000000', fg: '#a8a8a8', link: '#c9a050', chrome: '#0c0c0c', chromeBorder: '#262626', muted: '#6e6e6e', dark: true },
 }
 
+export const PAGE_COLORS: Record<PageColor, { label: string; filter: string; /** Of a page not drawn yet. */ paper: string }> = {
+  original: { label: msg('Original'), filter: '', paper: '#ffffff' },
+  white: { label: msg('White'), filter: 'contrast(1.15) brightness(1.08)', paper: '#ffffff' },
+  warm: { label: msg('Warm'), filter: 'brightness(0.8) sepia(0.5) brightness(1.06)', paper: '#feeed1' },
+  ink: { label: msg('Ink'), filter: 'grayscale(1) contrast(1.2)', paper: '#ffffff' },
+  inverted: { label: msg('Inverted'), filter: 'invert(0.9) hue-rotate(180deg)', paper: '#1a1a1a' },
+}
+
+/** The CSS filter of the pages. */
+export function pageFilter(color: PageColor, brightness: number): string {
+  // Inverted pages get darker with a higher brightness unless it comes last.
+  return [PAGE_COLORS[color].filter, brightness === 100 ? '' : `brightness(${brightness}%)`].filter(Boolean).join(' ') || 'none'
+}
+
 export const FONTS: Record<FontId, { label: string; stack: string | null }> = {
   publisher: { label: msg('Book'), stack: null },
   serif: { label: msg('Serif'), stack: "'Literata', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" },
@@ -153,6 +175,9 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
   const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
   const themes = Object.keys(THEMES) as ThemeId[]
   const theme = oneOf(r.theme, themes, d.theme)
+  const colors = Object.keys(PAGE_COLORS) as PageColor[]
+  // Comics and scans were always on a dark background.
+  const around = THEMES[theme].dark ? theme : 'night'
   const brightness = (v: unknown) => Math.round(clamp(num(v, 100), BRIGHTNESS.min, BRIGHTNESS.max))
   // Every reader used to share one theme, and scans the settings of comics:
   // what was chosen then is kept.
@@ -165,7 +190,8 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
       direction: kind === 'scan' ? 'ltr' : oneOf(of('direction'), ['ltr', 'rtl'] as const, 'ltr'),
       stripWidth: oneOf(of('stripWidth'), ['narrow', 'normal', 'full'] as const, 'normal'),
       gap: oneOf(r[prefixed(kind, 'gap')], ['none', 'small'] as const, kind === 'scan' ? 'small' : 'none'),
-      theme: oneOf(r[prefixed(kind, 'theme')], themes, theme),
+      theme: oneOf(r[prefixed(kind, 'theme')], themes, around),
+      color: oneOf(r[prefixed(kind, 'color')], colors, 'original'),
       brightness: brightness(of('brightness')),
     }) as Prefixed<'comic'> & Prefixed<'scan'>
   }
@@ -175,6 +201,7 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
     pdfFit: oneOf(r.pdfFit, ['width', 'page'] as const, d.pdfFit),
     pdfGap: oneOf(r.pdfGap, ['none', 'small'] as const, d.pdfGap),
     pdfTheme: oneOf(r.pdfTheme, themes, theme),
+    pdfColor: oneOf(r.pdfColor, colors, d.pdfColor),
     pdfBrightness: brightness(r.pdfBrightness),
     theme,
     font: oneOf(r.font, Object.keys(FONTS) as FontId[], d.font),

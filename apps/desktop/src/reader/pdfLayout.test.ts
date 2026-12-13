@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { SLICE, pageAt, piecesBetween } from './pdfLayout'
+import { SLICE, pageAt, pageScales, piecesBetween } from './pdfLayout'
+
+describe('page sizes', () => {
+  const sizes = [{ w: 750, h: 750 }, { w: 720, h: 7700 }, { w: 374, h: 538 }]
+  const widths = (scales: number[]) => scales.map((k, i) => Math.round(sizes[i].w * k))
+
+  it('makes every page equally wide, whatever its size', () => {
+    expect(widths(pageScales(sizes, 'width', 1, 900, 600))).toEqual([900, 900, 900])
+    expect(widths(pageScales(sizes, 'custom', 2, 900, 600))).toEqual([1500, 1500, 1500])
+  })
+
+  it('shows each page whole', () => {
+    const scales = pageScales(sizes, 'page', 1, 900, 600)
+    sizes.forEach((z, i) => {
+      expect(z.h * scales[i]).toBeLessThanOrEqual(600.01)
+      expect(z.w * scales[i]).toBeLessThanOrEqual(900.01)
+    })
+  })
+})
 
 describe('pages in slices', () => {
   it('finds the page at a height', () => {

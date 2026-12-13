@@ -14,10 +14,10 @@
   import { ui } from '../lib/uiSettings.svelte'
   import { pageFromLocator, pageLocator } from './comicLayout'
   import DictionaryCard from './DictionaryCard.svelte'
-  import { pageAt as findPage, piecesBetween, SLICE, type Piece } from './pdfLayout'
+  import { pageAt as findPage, pageScales, piecesBetween, SLICE, type Piece, type Size } from './pdfLayout'
   import { openPdf, pdfjs, renderCover, type PDFDocumentProxy } from './pdf'
   import PdfSettings from './PdfSettings.svelte'
-  import { THEMES, type PdfFit, type ThemeId } from './readerSettings'
+  import { PAGE_COLORS, pageFilter, THEMES, type PdfFit } from './readerSettings'
   import SelectionMenu from './SelectionMenu.svelte'
   import { readerSettings } from './settingsStore.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
@@ -36,7 +36,7 @@
 
   const PADDING = 24
   const SAVE_DELAY_MS = 800
-  const ZOOM_STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
+  const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
   /** How many screens above and below the viewport stay drawn. */
   const OVERSCAN = 0.75
   /** Documents longer than this are measured as they are read. */
@@ -56,7 +56,7 @@
   let status = $state<'loading' | 'ready' | 'error'>('loading')
   let error = $state('')
   /** Unscaled page sizes (points); filled from page 1, refined as pages load. */
-  let sizes = $state<{ w: number; h: number }[]>([])
+  let sizes = $state<Size[]>([])
   let fit = $state<FitMode>('width')
   let customScale = $state(1)
   let current = $state(0)
@@ -74,33 +74,20 @@
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const s = $derived(readerSettings.value)
   const theme = $derived(THEMES[s.pdfTheme])
+  const filter = $derived(pageFilter(s.pdfColor, s.pdfBrightness))
   const gap = $derived(s.pdfGap === 'none' ? 0 : 16)
-  const FILTERS: Record<ThemeId, string> = {
-    day: 'none',
-    sepia: 'sepia(0.35) contrast(0.95)',
-    night: 'invert(0.9) hue-rotate(180deg)',
-    console: 'invert(1) hue-rotate(180deg) contrast(1.15)',
-  }
 
-  // Inverted pages get darker with a higher brightness unless it comes last.
-  const pageFilter = $derived([s.pdfTheme === 'day' ? '' : FILTERS[s.pdfTheme], s.pdfBrightness === 100 ? '' : `brightness(${s.pdfBrightness}%)`].join(' ').trim() || 'none')
-
-  const widest = $derived(Math.max(1, ...sizes.map((p) => p.w)))
-  const scale = $derived.by(() => {
-    if (fit === 'custom') return customScale
-    const byWidth = Math.max(0.2, (viewWidth - PADDING * 2) / widest)
-    if (fit === 'width') return Math.min(byWidth, 4)
-    const first = sizes[current] ?? sizes[0] ?? { w: 1, h: 1 }
-    return Math.min(byWidth, Math.max(0.2, (viewHeight - PADDING * 2) / first.h))
-  })
+  const scales = $derived(pageScales(sizes, fit, customScale, Math.max(80, viewWidth - PADDING * 2), Math.max(80, viewHeight - PADDING * 2)))
+  /** In whole pixels, so that pages and their slices join without a seam. */
+  const heights = $derived(sizes.map((z, p) => Math.round(z.h * scales[p])))
+  const zoom = $derived(sizes.length ? (scales[current] * sizes[current].w) / sizes[0].w : 1)
   /** Top of each page in the scroll area. */
   const tops = $derived.by(() => {
     const out: number[] = []
     let y = PADDING
-    for (const p of sizes) {
+    for (const h of heights) {
       out.push(y)
-      // Whole pixels, so that the slices of a page join without a seam.
-      y = Math.round(y + p.h * scale + gap)
+      y += h + gap
     }
     out.push(y - gap + PADDING)
     return out
@@ -122,7 +109,7 @@
   function saveAnchor() {
     if (!scroller || count === 0) return
     const page = pageAt(scroller.scrollTop)
-    anchor = { page, within: (scroller.scrollTop - tops[page]) / Math.max(1, sizes[page].h * scale) }
+    anchor = { page, within: (scroller.scrollTop - tops[page]) / Math.max(1, heights[page]) }
   }
 
   $effect(() => {
@@ -130,7 +117,7 @@
     if (status !== 'ready' || !scroller) return
     if (lastTops && now !== lastTops) {
       const { page, within } = anchor
-      scroller.scrollTop = now[page] + within * sizes[page].h * scale
+      scroller.scrollTop = now[page] + within * heights[page]
     }
     lastTops = now
   })
@@ -150,7 +137,7 @@
   const stale = new Map<number, HTMLCanvasElement[]>()
   const layers = new Map<number, { layer: HTMLElement; cancel: () => void }>()
   let wanted: Piece[] = []
-  let drawing: { key: string; scale: number; cancel: () => void } | null = null
+  let drawing: { key: string; page: number; scale: number; cancel: () => void } | null = null
   let closed = false
 
   function slot(p: number) {
@@ -194,7 +181,7 @@
     let cancelled = false
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let task: any = null
-    drawing = { key, scale: at, cancel: () => ((cancelled = true), task?.cancel()) }
+    drawing = { key, page: piece.page, scale: at, cancel: () => ((cancelled = true), task?.cancel()) }
     const canvas = document.createElement('canvas')
     try {
       const page = await doc.getPage(piece.page + 1)
@@ -270,24 +257,24 @@
   // is never drawn.
   async function drawWanted() {
     while (!drawing && !closed) {
-      const at = scale
       const next = wanted.find((w) => {
         const d = drawn.get(keyOf(w))
-        return !d || Math.abs(d.scale - at) > 0.001
+        return !d || Math.abs(d.scale - scales[w.page]) > 0.001
       })
       if (!next) {
         for (const p of [...stale.keys()]) discardStale(p)
         return
       }
-      await draw(next, at)
+      await draw(next, scales[next.page])
       // Let the window answer between one slice and the next.
       await new Promise((done) => setTimeout(done))
     }
   }
 
   /** Keeps what another zoom drew, stretched, until it is drawn again. */
-  function keepStretched(at: number) {
+  function keepStretched(scales: number[]) {
     for (const [key, d] of drawn) {
+      const at = scales[d.page]
       if (Math.abs(d.scale - at) <= 0.001) continue
       const ratio = at / d.scale
       const { style } = d.canvas
@@ -296,21 +283,20 @@
       stale.set(d.page, [...(stale.get(d.page) ?? []), d.canvas])
       drawn.delete(key)
     }
-    for (const { layer } of layers.values()) scaleText(layer, at)
+    for (const [p, { layer }] of layers) scaleText(layer, scales[p])
   }
 
   // Draw what is near the screen; free what is far away.
   $effect(() => {
     if (status !== 'ready' || !viewHeight) return
-    const at = scale
-    const heights = sizes.map((z) => z.h * at)
+    const at = scales
     const near = piecesBetween(tops, heights, scrollTop - viewHeight * OVERSCAN, scrollTop + viewHeight * (1 + OVERSCAN), scrollTop + viewHeight / 2)
     untrack(() => {
       wanted = near
       keepStretched(at)
       const keys = new Set(near.map(keyOf))
       const pages = new Set(near.map((w) => w.page))
-      if (drawing && (!keys.has(drawing.key) || Math.abs(drawing.scale - at) > 0.001)) drawing.cancel()
+      if (drawing && (!keys.has(drawing.key) || Math.abs(drawing.scale - at[drawing.page]) > 0.001)) drawing.cancel()
       for (const p of new Set([...[...drawn.values()].map((d) => d.page), ...layers.keys(), ...stale.keys()])) if (!pages.has(p)) release(p)
       for (const [key, d] of drawn) {
         if (keys.has(key)) continue
@@ -354,7 +340,7 @@
   }
 
   function zoomStep(dir: 1 | -1) {
-    const now = scale
+    const now = zoom
     const next = dir > 0 ? ZOOM_STEPS.find((z) => z > now + 0.01) : [...ZOOM_STEPS].reverse().find((z) => z < now - 0.01)
     if (next) zoomTo('custom', next)
   }
@@ -607,7 +593,9 @@
   style:--r-border={theme.chromeBorder}
   style:--r-muted={theme.muted}
   style:--r-hover={theme.dark ? 'rgb(255 255 255 / 0.06)' : 'rgb(0 0 0 / 0.05)'}
-  style:--page-filter={pageFilter}
+  style:--page-filter={filter}
+  style:--page-layer={filter === 'none' ? 'auto' : 'filter'}
+  style:--paper={PAGE_COLORS[s.pdfColor].paper}
 >
   <header class:hidden={!barsVisible}>
     <button class="icon" onclick={onclose} title={tr('Back to the library (Esc)')} aria-label={tr('Back to the library')}
@@ -619,7 +607,7 @@
     </div>
     <div class="zoom" role="group" aria-label={tr('Zoom')}>
       <button class="icon" onclick={() => zoomStep(-1)} title={tr('Zoom out (Ctrl −)')} aria-label={tr('Zoom out')}><Icon name="minus" size={16} /></button>
-      <span class="zoom-value">{Math.round(scale * 100)}%</span>
+      <span class="zoom-value">{Math.round(zoom * 100)}%</span>
       <button class="icon" onclick={() => zoomStep(1)} title={tr('Zoom in (Ctrl +)')} aria-label={tr('Zoom in')}><Icon name="plus" size={16} /></button>
     </div>
     <button class="icon" class:on={panel === 'outline'} onclick={() => (panel = panel === 'outline' ? null : 'outline')} title={tr('Contents (T)')} aria-label={tr('Contents')}
@@ -661,14 +649,14 @@
           <button onclick={onclose}>{tr('Back to the library')}</button>
         </div>
       {:else}
-        <div class="column" style:height="{totalHeight}px">
+        <div class="column" class:joined={gap === 0} style:height="{totalHeight}px">
           {#each sizes as size, p (p)}
             <div
               class="page"
               data-page={p}
               style:top="{tops[p]}px"
-              style:width="{size.w * scale}px"
-              style:height="{size.h * scale}px"
+              style:width="{size.w * scales[p]}px"
+              style:height="{heights[p]}px"
               aria-label={tr('Page {p}', { p: p + 1 })}
             ></div>
           {/each}
@@ -888,10 +876,15 @@
     position: absolute;
     left: 50%;
     translate: -50% 0;
-    background: #fff;
+    background: var(--paper);
     box-shadow: 0 2px 14px rgb(0 0 0 / 0.25);
     overflow: hidden;
     isolation: isolate;
+  }
+
+  /* One after another, as a single long page. */
+  .joined .page {
+    box-shadow: none;
   }
 
   .page :global(canvas) {
@@ -899,6 +892,8 @@
     left: 0;
     display: block;
     filter: var(--page-filter);
+    /* Its own layer, so that the filter is not worked out again on every scroll. */
+    will-change: var(--page-layer);
   }
 
   .page :global(canvas.stale) {

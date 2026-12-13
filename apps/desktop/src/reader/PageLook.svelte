@@ -1,22 +1,24 @@
 <script lang="ts">
-  // Theme and brightness of the readers that show pages as pictures, and the
-  // way back to how they were.
+  // The readers that show pages as pictures: the background around them, the
+  // colour and brightness of the pages, and the way back to how they were.
   import { tr } from '../lib/i18n.svelte'
   import { rangeFill } from '../lib/rangeFill'
-  import { BRIGHTNESS, THEMES, type ThemeId } from './readerSettings'
+  import { BRIGHTNESS, PAGE_COLORS, pageFilter, THEMES, type PageColor, type ThemeId } from './readerSettings'
 
   interface Props {
     theme: ThemeId
+    color: PageColor
     brightness: number
     ontheme: (theme: ThemeId) => void
+    oncolor: (color: PageColor) => void
     onbrightness: (brightness: number) => void
     onreset: () => void
   }
 
-  let { theme, brightness, ontheme, onbrightness, onreset }: Props = $props()
+  let { theme, color, brightness, ontheme, oncolor, onbrightness, onreset }: Props = $props()
 </script>
 
-<span class="label">{tr('Theme')}</span>
+<span class="label">{tr('Background')}</span>
 <div class="themes">
   {#each Object.entries(THEMES) as [id, t] (id)}
     <button
@@ -29,6 +31,16 @@
       aria-pressed={theme === id}
       onclick={() => ontheme(id as ThemeId)}>Aa</button
     >
+  {/each}
+</div>
+
+<span class="label">{tr('Page colour')}</span>
+<div class="colors" role="group" aria-label={tr('Page colour')}>
+  {#each Object.entries(PAGE_COLORS) as [id, c] (id)}
+    <button class="color" class:on={color === id} aria-pressed={color === id} onclick={() => oncolor(id as PageColor)}>
+      <span class="sample" style:filter={pageFilter(id as PageColor, 100)} aria-hidden="true"></span>
+      {tr(c.label)}
+    </button>
   {/each}
 </div>
 
@@ -89,6 +101,48 @@
     border-color: var(--r-link);
     outline: 2px solid var(--r-link);
     outline-offset: 1px;
+  }
+
+  .colors {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+
+  .color {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 5px 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--r-muted);
+    font-size: 11px;
+  }
+
+  .color:hover:not(:disabled, .on) {
+    background: var(--r-hover);
+    color: var(--r-fg);
+  }
+
+  .color.on {
+    background: color-mix(in srgb, var(--r-link) 13%, transparent);
+    color: var(--r-link);
+    font-weight: 600;
+  }
+
+  /* A tiny printed page, a little yellowed, with a picture and two lines. */
+  .sample {
+    width: 34px;
+    height: 44px;
+    border-radius: 3px;
+    background:
+      linear-gradient(135deg, #3f7fb5 0 45%, #e2794f 45% 72%, #f2c84b 72%) 5px 5px / 24px 20px no-repeat,
+      linear-gradient(#2a2622, #2a2622) 5px 30px / 24px 2px no-repeat,
+      linear-gradient(#2a2622, #2a2622) 5px 35px / 16px 2px no-repeat,
+      #f5f1e6;
   }
 
   .reset {

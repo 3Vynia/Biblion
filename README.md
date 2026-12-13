@@ -48,7 +48,7 @@ are reading or have finished, and search everything at once.
   Download them with one click or add your own StarDict files.
 - **Text documents** too: FB2, TXT, DOCX, ODT and RTF open as books, with their
   chapters, notes and pictures, and everything above works in them.
-- **PDF** with zoom, contents, search and a night mode.
+- **PDF** with zoom, contents, search and page colours: warm, ink or inverted.
 - **Comics and manga** (CBZ, CBR, CB7, CBT): single pages, spreads,
   right-to-left, or a long strip.
 - **DjVu**, for scanned books.

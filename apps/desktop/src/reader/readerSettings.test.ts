@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, formatMinutes, GROUPS, normalizeSettings, pagedPatch, pagedSettings, readerCss, rendererAttributes } from './readerSettings'
+import { DEFAULT_SETTINGS, formatMinutes, GROUPS, normalizeSettings, pagedPatch, pageFilter, pagedSettings, readerCss, rendererAttributes } from './readerSettings'
 
 describe('normalizeSettings', () => {
   it('returns the defaults for missing or broken values', () => {
@@ -30,6 +30,14 @@ describe('normalizeSettings', () => {
     const after = normalizeSettings({ ...before, theme: 'sepia', comicMode: 'pages', pdfBrightness: 999 })
     expect(after).toMatchObject({ theme: 'sepia', comicTheme: 'night', pdfTheme: 'night', comicMode: 'pages', scanMode: 'strip', pdfBrightness: 130 })
     expect(normalizeSettings(after)).toEqual(after)
+  })
+
+  it('keeps the colour of the pages apart from the background', () => {
+    const s = normalizeSettings({ theme: 'night', pdfColor: 'ink', comicColor: 'green' })
+    expect(s).toMatchObject({ pdfTheme: 'night', pdfColor: 'ink', comicColor: 'original', scanColor: 'original' })
+    expect(normalizeSettings({ theme: 'sepia' })).toMatchObject({ pdfTheme: 'sepia', comicTheme: 'night' })
+    expect(pageFilter('original', 100)).toBe('none')
+    expect(pageFilter('ink', 90)).toBe('grayscale(1) contrast(1.2) brightness(90%)')
   })
 
   it('reads and writes the settings of comics and scans apart', () => {
