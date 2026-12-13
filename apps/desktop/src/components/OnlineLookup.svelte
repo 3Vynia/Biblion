@@ -147,6 +147,8 @@
   /** Those not unticked here. */
   const shared = $derived(SHARED.filter((f) => !changes.some((c) => c.field === f) || chosen.has(f)))
   const ready = $derived(count > 0 || (wholeSeries && shared.length > 0))
+  /** Nothing new to take, but the details the book has can go into its file. */
+  const onlyFiles = $derived(!ready && intoFiles)
 
   /** Gives the rest of the series what each book lacks. How many changed. */
   async function fillSeries(c: MdCandidate): Promise<number> {
@@ -162,7 +164,14 @@
   }
 
   async function apply() {
-    if (!picked || !ready || saving) return
+    if (!picked || saving) return
+    if (onlyFiles) {
+      // It asks before writing, and shows its progress at the bottom.
+      void embedding.start([book.id, ...(wholeSeries ? others : [])])
+      onclose()
+      return
+    }
+    if (!ready) return
     const names = [...(useCover ? [tr('cover')] : []), ...changes.filter((c) => chosen.has(c.field)).map((c) => tr(c.label).toLowerCase())]
     const list = formatList(names)
     const ok = await confirm({
@@ -429,9 +438,9 @@
       {/if}
       <footer>
         {#if saveError}<p class="error">{saveError}</p>{/if}
-        <span class="selected">{count ? trn(count, '{n} change selected', '{n} changes selected') : tr('Nothing selected')}</span>
+        <span class="selected">{count ? trn(count, '{n} change selected', '{n} changes selected') : onlyFiles ? tr('The details it has now go into the file') : tr('Nothing selected')}</span>
         <button onclick={onclose}>{tr('Cancel')}</button>
-        <button class="primary" disabled={!ready || saving} onclick={apply}>{saving ? tr('Updating…') : tr('Update book…')}</button>
+        <button class="primary" disabled={!(ready || onlyFiles) || saving} onclick={apply}>{saving ? tr('Updating…') : onlyFiles ? tr('Write into the file…') : tr('Update book…')}</button>
       </footer>
     {/if}
   </div>

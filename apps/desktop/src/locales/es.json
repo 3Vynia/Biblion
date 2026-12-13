@@ -846,6 +846,7 @@
     "one": "Los detalles se escriben dentro de {n} archivo CBZ. Sus páginas no cambian.",
     "other": "Los detalles se escriben dentro de {n} archivos CBZ. Sus páginas no cambian."
   },
+  "The details it has now go into the file": "Los detalles que ya tiene se escriben en el archivo",
   "The file could not be read.": "No se pudo leer el archivo.",
   "The file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.": "El archivo va a la papelera del sistema, así que aún puedes restaurarlo. Biblion olvida su progreso y sus notas.",
   "The file is missing from disk. It will be matched again if it reappears.": "El archivo ya no está en el disco. Si reaparece, Biblion lo reconocerá.",
@@ -976,6 +977,7 @@
   "Words in": "Palabras en",
   "Write": "Escribir",
   "Write a note…": "Escribe una nota…",
+  "Write into the file…": "Escribir en el archivo…",
   "Write the details into the file": "Escribir los detalles en el archivo",
   "Write the details into the files?": "¿Escribir los detalles en los archivos?",
   "Write them inside the files too": "Escribirlos también dentro de los archivos",
