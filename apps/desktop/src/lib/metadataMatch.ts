@@ -126,6 +126,27 @@ export function issueNumber(m: Metadata): string | null {
   return n ?? null
 }
 
+export interface Issue {
+  id: number
+  index: number | null
+  authors: string[]
+}
+
+/**
+ * Who made an issue, going by the rest of its series: the issues before and
+ * after it, when they agree. At either end, all those known must. Nobody when
+ * there is any doubt, as in series that change hands.
+ */
+export function authorsFromSeries(index: number | null, issues: Issue[]): string[] {
+  if (index == null) return []
+  const known = issues.filter((i) => i.index != null && i.index !== index && i.authors.length).sort((a, b) => a.index! - b.index!)
+  const key = (i: Issue) => i.authors.map(norm).sort().join('|')
+  const before = known.filter((i) => i.index! < index).at(-1)
+  const after = known.find((i) => i.index! > index)
+  if (before && after) return key(before) === key(after) ? before.authors : []
+  return known.length > 1 && new Set(known.map(key)).size === 1 ? known[0].authors : []
+}
+
 const words = (s: string) => new Set(norm(s).split(' ').filter((w) => w.length > 1))
 
 /** How alike two titles are, 0 to 1: shared words over all words. */

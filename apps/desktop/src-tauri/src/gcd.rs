@@ -169,7 +169,9 @@ fn parse_issue(v: &Value) -> Details {
             }
         }
     }
-    for s in &stories {
+    // Many issues have only their cover described, with the genre at least.
+    let any: Vec<&Value> = v["stories"].as_array().into_iter().flatten().collect();
+    for s in if stories.is_empty() { &any } else { &stories } {
         for genre in s["genre"].as_str().unwrap_or("").split(';') {
             let mut c = genre.trim().chars();
             let genre: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
@@ -231,6 +233,8 @@ mod tests {
         assert_eq!(d.authors, ["Garth Ennis", "Jacen Burrows"]);
         assert_eq!(d.subjects, ["Horror-suspense", "War"]);
         assert_eq!((d.subtitle.as_deref(), d.published.as_deref(), d.description), (Some("Of the World in Its Becoming"), Some("2012-02"), None));
+        let d = parse_issue(&json!({ "stories": [{ "type": { "name": "cover" }, "pencils": ["Cover Artist"], "genre": "horror-suspense" }] }));
+        assert_eq!((d.authors.len(), d.subjects), (0, vec!["Horror-suspense".to_owned()]));
         assert_eq!(parse_issue(&json!({})), Details::default());
     }
 

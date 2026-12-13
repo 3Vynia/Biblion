@@ -12,7 +12,7 @@
   import { embedding } from '../lib/embed.svelte'
   import { formatCount, formatPublished, isComic, languageName, plainText } from '../lib/format'
   import { library } from '../lib/library.svelte'
-  import { applyChanges, proposedChanges, issueNumber, mergeAnswers, rankCandidates, searchForms, type FieldId } from '../lib/metadataMatch'
+  import { applyChanges, authorsFromSeries, proposedChanges, issueNumber, mergeAnswers, rankCandidates, searchForms, type FieldId, type Issue } from '../lib/metadataMatch'
   import { rise } from '../lib/motion'
   import { onlineComics } from '../lib/onlineMetadata.svelte'
   import type { Book, MdCandidate, MdDetails, SourceResults } from '../lib/types'
@@ -46,6 +46,10 @@
   let saving = $state(false)
   /** The other books of its series, and whether they get these details too. */
   let others = $state<number[]>([])
+  /** Who made them, as far as the library knows. */
+  let issues: Issue[] = []
+  /** The source lacked the authors, and these are the ones of its neighbours. */
+  let borrowed = $state(false)
   let wholeSeries = $state(false)
   let intoFiles = $state(false)
   /** Books of the series looked at so far, while it is filled in. */
@@ -131,6 +135,7 @@
   async function pick(c: MdCandidate) {
     picked = c
     work = null
+    borrowed = false
     workState = 'loading'
     useCover = !book.has_cover && !!c.cover
     chosen = new Set(proposedChanges(m, c, null).filter((ch) => ch.suggested).map((ch) => ch.field))
@@ -138,6 +143,10 @@
       const w = await api.mdDetails(c.source, c.key, issueNumber(m))
       if (picked !== c) return
       const before = new Set(proposedChanges(m, c, null).map((ch) => ch.field))
+      if (c.issues != null && !w.authors?.length && !m.authors.length) {
+        w.authors = authorsFromSeries(m.series_index, issues)
+        borrowed = w.authors.length > 0
+      }
       work = w
       workState = 'done'
       // What arrives now is suggested too; what was there, the user may have unticked.
@@ -176,7 +185,12 @@
    * why it stopped early, if it did. Running it again goes on from there.
    */
   async function fillSeries(c: MdCandidate): Promise<{ changed: number; stopped: string | null }> {
-    let changed = 0
+    const changed = new Set<number>()
+    let stopped: string | null = null
+    /** Those whose authors the source does not have. */
+    const unsigned: number[] = []
+    const knows = (id: number, authors: string[]) => (issues = issues.map((i) => (i.id === id ? { ...i, authors } : i)))
+    if (chosen.has('authors')) knows(book.id, changes.find((ch) => ch.field === 'authors')?.names ?? m.authors)
     for (const [i, id] of others.entries()) {
       filling = i + 1
       const other = (await api.getBook(id)).metadata
@@ -186,15 +200,27 @@
         try {
           its = await api.mdDetails(c.source, c.key, issueNumber(other))
         } catch (err) {
-          return { changed, stopped: errorMessage(err) }
+          stopped = errorMessage(err)
+          break
         }
+        if (!other.authors.length && !its.authors?.length) unsigned.push(id)
       }
       const missing = proposedChanges(other, c, its).filter((ch) => ch.suggested && shared.includes(ch.field))
       if (!missing.length) continue
       await api.updateMetadata(id, applyChanges(other, missing, new Set(missing.map((ch) => ch.field))))
-      changed++
+      changed.add(id)
+      if (byIssue && missing.some((ch) => ch.field === 'authors')) knows(id, its?.authors ?? [])
     }
-    return { changed, stopped: null }
+    // Now that more of the series is known. Each is decided from what the
+    // source said, and not from the others decided here.
+    const said = issues
+    for (const id of shared.includes('authors') ? unsigned : []) {
+      const authors = authorsFromSeries(said.find((i) => i.id === id)?.index ?? null, said)
+      if (!authors.length) continue
+      await api.updateMetadata(id, { ...(await api.getBook(id)).metadata, authors: [...authors] })
+      changed.add(id)
+    }
+    return { changed: changed.size, stopped }
   }
 
   async function apply() {
@@ -271,7 +297,10 @@
     if (m.series)
       api
         .listBooks({ series: m.series, sort: 'series', offset: 0, limit: 500 })
-        .then((p) => (others = p.items.filter((b) => b.id !== book.id).map((b) => b.id)))
+        .then((p) => {
+          others = p.items.filter((b) => b.id !== book.id).map((b) => b.id)
+          issues = p.items.map((b) => ({ id: b.id, index: b.series_index, authors: b.authors }))
+        })
         .catch(() => {})
   })
 
@@ -380,6 +409,7 @@
                 <span class="box"><Icon name="check" size={12} strokeWidth={3} /></span>
                 <span class="field-text">
                   <span class="field-label">{tr(ch.label)}</span>
+                  {#if ch.field === 'authors' && borrowed}<span class="was">{tr('{source} does not have them for this issue. These are the ones of the issues next to it in your library.', { source: sourceLabel(c.source) })}</span>{/if}
                   {#if ch.field === 'tags'}
                     <span class="chips">
                       {#each m.tags as t (t)}<span class="chip">{t}</span>{/each}
@@ -392,10 +422,18 @@
                 </span>
               </label>
             {:else}
-              {#if workState !== 'loading'}
+              {#if workState === 'done' && (c.issues == null || m.authors.length)}
                 <p class="nothing"><Icon name="check" size={16} /> {c.cover ? tr('This book already has everything {source} knows about it, apart from the cover.', { source: sourceLabel(c.source) }) : tr('This book already has everything {source} knows about it.', { source: sourceLabel(c.source) })}</p>
               {/if}
             {/each}
+            {#if c.issues != null && workState === 'done'}
+              {#if !work?.authors?.length && !m.authors.length}
+                <p class="hint">{tr('{source} does not have the authors of this issue yet.', { source: sourceLabel(c.source) })}</p>
+              {/if}
+              {#if !work?.description && !m.description?.trim()}
+                <p class="hint">{tr('{source} has no description of this issue. Open Library may have the one of its volume: look for it in all results.', { source: sourceLabel(c.source) })}</p>
+              {/if}
+            {/if}
             {#if workState === 'loading'}
               <div class="field loading"><span class="shimmer"></span></div>
             {:else if workState === 'failed'}

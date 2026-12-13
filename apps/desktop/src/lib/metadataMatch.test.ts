@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, issueNumber, mergeAnswers, proposedChanges, rankCandidates, searchForms, titleLikeness, type FieldId } from './metadataMatch'
+import { applyChanges, authorsFromSeries, issueNumber, mergeAnswers, proposedChanges, rankCandidates, searchForms, titleLikeness, type FieldId } from './metadataMatch'
 import type { MdCandidate, Metadata, SourceResults } from './types'
 
 const meta = (m: Partial<Metadata> = {}): Metadata => ({
@@ -140,6 +140,20 @@ describe('what is searched', () => {
 })
 
 describe('issues of a comic', () => {
+  it('borrows the authors of its neighbours only when they agree', () => {
+    const issue = (index: number, ...authors: string[]) => ({ id: index, index, authors })
+    const same = [issue(1, 'Matt Kindt', 'Ron Garney'), issue(2, 'Ron Garney', 'Matt Kindt'), issue(3), issue(5, 'Matt Kindt', 'Ron Garney')]
+    expect(authorsFromSeries(3, same)).toEqual(['Ron Garney', 'Matt Kindt'])
+    expect(authorsFromSeries(12, same)).toEqual(['Matt Kindt', 'Ron Garney'])
+    // A series that changes hands.
+    const mixed = [issue(1, 'Garth Ennis'), issue(3, 'Garth Ennis'), issue(4, 'Jamie Delano'), issue(6, 'Garth Ennis')]
+    expect(authorsFromSeries(2, mixed)).toEqual(['Garth Ennis'])
+    expect(authorsFromSeries(5, mixed)).toEqual([])
+    expect(authorsFromSeries(9, mixed)).toEqual([])
+    expect(authorsFromSeries(2, [issue(1, 'Garth Ennis')])).toEqual([])
+    expect(authorsFromSeries(null, same)).toEqual([])
+  })
+
   it('finds the number in the series or in the title', () => {
     expect(issueNumber(meta({ series_index: 75 }))).toBe('75')
     expect(issueNumber(meta({ title: 'Crossed - Badlands 075 (2015)' }))).toBe('75')

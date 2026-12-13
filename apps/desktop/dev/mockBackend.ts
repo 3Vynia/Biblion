@@ -476,8 +476,10 @@ function gcdSearch(title: string): SourceResults {
 }
 
 function gcdIssue(number: string | null): MdDetails {
-  if (number === '3') throw { code: 'online_error', message: 'Grand Comics Database answers only 30 searches an hour. Try again later.' }
-  return { description: null, subjects: ['Horror-suspense'], subtitle: `Story ${number}`, authors: [`Writer ${number}`, 'Rafa Lopez'], published: `2015-0${number}` }
+  if (number === '3' && !new URLSearchParams(location.search).has('gap')) throw { code: 'online_error', message: 'Grand Comics Database answers only 30 searches an hour. Try again later.' }
+  // As for many real issues, nobody wrote down who made the second.
+  if (number === '2' && new URLSearchParams(location.search).has('gap')) return { description: null, subjects: ['Horror-suspense'], subtitle: null, authors: [], published: '2015-02' }
+  return { description: null, subjects: ['Horror-suspense'], subtitle: `Story ${number}`, authors: [new URLSearchParams(location.search).has('gap') ? 'Matt Kindt' : `Writer ${number}`, 'Rafa Lopez'], published: `2015-0${number}` }
 }
 
 /** A small coloured JPEG standing in for a downloaded cover. */

@@ -257,3 +257,34 @@ test('comics can also be looked up in the Grand Comics Database, issue by issue'
   const saved = await calls(page, 'update_metadata')
   expect(saved.map((c) => (c.args.metadata as { authors: string[] }).authors[0])).toEqual(['Writer 1', 'Writer 2'])
 })
+
+test('authors missing in the source come from the issues next to it', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga&gap')
+  await page.locator('input[type=search]').first().fill('Blame!')
+  const open = async (tome: string) => {
+    await page.locator('.cell .card', { hasText: tome }).click()
+    await page.getByRole('button', { name: 'Find details online' }).click()
+  }
+  const lookup = page.getByRole('dialog', { name: 'Find details online' })
+  const series = lookup.locator('.result', { has: page.locator('.src.gcd') })
+  await open('Tomo 2')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()
+  await expect(lookup.locator('.result').first()).toBeVisible()
+  await lookup.locator('.offer').getByRole('button', { name: 'Turn on and search' }).click()
+  // Nothing is known of the others yet, and it says so.
+  await series.click()
+  await expect(lookup.locator('.compare')).toContainText('does not have the authors of this issue yet')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  // Filling the series from the first: the second gets what both sides agree on.
+  await open('Tomo 1')
+  await series.click()
+  await expect(lookup.locator('.compare')).toContainText('Matt Kindt, Rafa Lopez')
+  await lookup.getByText(/Also the other 2 books/).click()
+  await lookup.getByRole('button', { name: 'Update book…' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Update book' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Updated 3 books' })).toBeVisible()
+  const last = (await calls(page, 'update_metadata')).at(-1)!.args.metadata as { series_index: number; authors: string[] }
+  expect([last.series_index, last.authors]).toEqual([2, ['Matt Kindt', 'Rafa Lopez']])
+})
