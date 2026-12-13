@@ -784,7 +784,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       if (!String(args.path).endsWith('.json')) throw { code: 'invalid_backup', message: 'This is not a Biblion backup.' }
       return {
         created_at: Math.floor(Date.now() / 1000) - 3 * 86_400,
-        app_version: '0.1.0',
+        app_version: '0.1.1',
         has_settings: true,
         report: { books: 64, matched: 61, progress: 12, annotations: 9, shelves_created: 1, shelf_books: 4, marks: 2, reading_days: 30, missing_samples: ['Lost Book (Some One)'] },
       }

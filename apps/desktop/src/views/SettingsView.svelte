@@ -355,7 +355,7 @@
       : 'Automatic backups off',
     privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled),
     keyboard: 'Press ? anywhere to see them',
-    about: 'Biblion 0.1.0',
+    about: 'Biblion 0.1.1',
   })
 </script>
 
@@ -733,7 +733,7 @@
       <div class="card about">
         <div class="logo" aria-hidden="true"><Icon name="reading" size={26} strokeWidth={2} /></div>
         <div>
-          <strong>Biblion</strong> <span class="muted">version 0.1.0</span>
+          <strong>Biblion</strong> <span class="muted">version 0.1.1</span>
           <p class="hint">A local library manager for large collections. Everything stays on this computer.</p>
         </div>
       </div>
