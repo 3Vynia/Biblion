@@ -131,6 +131,7 @@ pub fn parse_search(v: &Value) -> Vec<Candidate> {
                 pages: None,
                 editions: 0,
                 volumes: m["volumes"].as_u64().and_then(|n| u32::try_from(n).ok()).filter(|&n| n > 0),
+                issues: None,
                 subjects,
                 description: text(&m["description"]).map(|d| clean_description(&d)).filter(|d| !d.is_empty()),
                 url: text(&m["siteUrl"]).filter(|u| u.starts_with("https://anilist.co/")),

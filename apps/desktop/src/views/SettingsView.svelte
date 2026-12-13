@@ -34,7 +34,7 @@
   import { library } from '../lib/library.svelte'
   import { nav } from '../lib/nav.svelte'
   import { free, SOURCES } from '../lib/free.svelte'
-  import { onlineMetadata } from '../lib/onlineMetadata.svelte'
+  import { onlineComics, onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
   import { player, SPEEDS } from '../lib/listen/player.svelte'
   import { scan } from '../lib/scan.svelte'
@@ -246,6 +246,7 @@
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     dictionaries.load()
     onlineMetadata.load()
+    onlineComics.load()
     free.load()
   })
 
@@ -380,7 +381,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(dictionaries.enabled ? ['FreeDict'] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? ['FreeDict'] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: 'Biblion 0.1.1',
   })
@@ -841,6 +842,14 @@
           checked={onlineMetadata.enabled}
           onchange={(v) => onlineMetadata.set(v).catch(() => {})}
         />
+        {#if onlineMetadata.enabled}
+          <Switch
+            label={tr('Comics from Grand Comics Database')}
+            description={tr('For comics, the search above also asks comics.org for the authors, date and publisher of each issue. Only the title is sent. Its data is licensed CC BY-SA 4.0.')}
+            checked={onlineComics.enabled}
+            onchange={(v) => onlineComics.set(v).catch(() => {})}
+          />
+        {/if}
       </div>
 
       <h3>{tr('Free books')}</h3>

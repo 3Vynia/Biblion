@@ -369,6 +369,7 @@ let uiSettings: unknown = null
 let ambienceSettings: unknown = null
 let watchFolders = true
 let onlineMetadata = false
+let onlineComics = false
 let freeSources: string[] = []
 const freeOwned = new Map<string, number>()
 let freeStop = false
@@ -450,6 +451,20 @@ function mdSearch(title: string, author: string): SourceResults[] {
       : { source: 'openlibrary', label: 'Open Library', candidates: books, error: null },
     { source: 'anilist', label: 'AniList', candidates: comics, error: null },
   ]
+}
+
+/** A series from the comics database, and one of its issues. */
+function gcdSearch(title: string): SourceResults {
+  const series = (key: string, title: string, issues: number): MdCandidate => ({
+    source: 'gcd', key, kind: 'Comic', title, subtitle: null, alt_titles: [], authors: [], year: 2012, publishers: ['Avatar Press'], isbn: null,
+    cover: null, languages: ['en'], pages: null, editions: 0, volumes: null, issues, subjects: [], description: null, url: `https://www.comics.org/series/${key}/`,
+  })
+  return { source: 'gcd', label: 'Grand Comics Database', candidates: /zzz/i.test(title) ? [] : [series('64241', `${title} Comics`, 100)], error: null }
+}
+
+function gcdIssue(number: string | null): MdDetails {
+  if (number === '3') throw { code: 'online_error', message: 'Grand Comics Database answers only 30 searches an hour. Try again later.' }
+  return { description: null, subjects: ['Horror-suspense'], subtitle: `Story ${number}`, authors: [`Writer ${number}`, 'Rafa Lopez'], published: `2015-0${number}` }
 }
 
 /** A small coloured JPEG standing in for a downloaded cover. */
@@ -770,6 +785,11 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'set_online_metadata':
       onlineMetadata = args.on as boolean
       return null
+    case 'get_online_comics':
+      return onlineComics
+    case 'set_online_comics':
+      onlineComics = args.on as boolean
+      return null
     case 'embed_plan': {
       const formats = (args.ids as number[]).map((id) => rows[id - 1].format)
       const copy = formats.filter((f) => f === 'cbr').length
@@ -828,7 +848,8 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'md_cover':
     case 'md_apply_cover':
       if (!onlineMetadata) throw { code: 'disabled', message: 'Looking up books online is turned off in Settings' }
-      if (cmd === 'md_search') return mdSearch(args.title as string, args.author as string)
+      if (cmd === 'md_search') return [...mdSearch(args.title as string, args.author as string), ...(args.comic && onlineComics ? [gcdSearch(args.title as string)] : [])]
+      if (cmd === 'md_details' && args.source === 'gcd') return gcdIssue(args.number as string | null)
       if (cmd === 'md_details')
         return args.source === 'openlibrary'
           ? { description: 'A long journey there and back again, told for the first time in full.', subjects: ['Dragons', 'Dwarves', 'Treasure'] }

@@ -580,6 +580,20 @@ pub fn set_online_metadata(state: State<'_, AppState>, on: bool) -> CmdResult<()
     Ok(())
 }
 
+#[tauri::command]
+pub fn get_online_comics(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_comics.unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn set_online_comics(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_comics = Some(on);
+        Ok(())
+    })?;
+    Ok(())
+}
+
 /// Runs a request on the blocking pool, only when the user allowed it.
 async fn online<T, F>(state: &AppState, f: F) -> CmdResult<T>
 where
@@ -595,15 +609,20 @@ where
         .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
 }
 
-/// Searches every source at once (Open Library, AniList).
+/// Searches every source at once; the Grand Comics Database, only for comics
+/// and when it is allowed.
 #[tauri::command]
-pub async fn md_search(state: State<'_, AppState>, title: String, author: String, isbn: String) -> CmdResult<Vec<SourceResults>> {
-    online(&state, move |s| Ok(s.search(&title, &author, &isbn))).await
+pub async fn md_search(state: State<'_, AppState>, title: String, author: String, isbn: String, comic: bool) -> CmdResult<Vec<SourceResults>> {
+    let comics = comic && get_online_comics(state.clone());
+    online(&state, move |s| Ok(s.search(&title, &author, &isbn, comics))).await
 }
 
 #[tauri::command]
-pub async fn md_details(state: State<'_, AppState>, source: String, key: String) -> CmdResult<Details> {
-    online(&state, move |s| Ok(s.details(&source, &key)?)).await
+pub async fn md_details(state: State<'_, AppState>, source: String, key: String, number: Option<String>) -> CmdResult<Details> {
+    if source == "gcd" && !get_online_comics(state.clone()) {
+        return Err(CmdError::new("disabled", "Looking up books online is turned off in Settings"));
+    }
+    online(&state, move |s| Ok(s.details(&source, &key, number.as_deref())?)).await
 }
 
 /// A cover preview, sent as raw bytes.

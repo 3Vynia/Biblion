@@ -97,8 +97,11 @@ export const api = {
     return invoke<BookId | null>('free_download', { source, id, onProgress: channel })
   },
   freeCancel: (source: FreeSource, id: string) => invoke<void>('free_cancel', { source, id }),
-  mdSearch: (title: string, author: string, isbn: string) => invoke<SourceResults[]>('md_search', { title, author, isbn }),
-  mdDetails: (source: string, key: string) => invoke<MdDetails>('md_details', { source, key }),
+  getOnlineComics: () => invoke<boolean>('get_online_comics'),
+  setOnlineComics: (on: boolean) => invoke<void>('set_online_comics', { on }),
+  mdSearch: (title: string, author: string, isbn: string, comic: boolean) => invoke<SourceResults[]>('md_search', { title, author, isbn, comic }),
+  /** `number`: which issue of a comic series. */
+  mdDetails: (source: string, key: string, number: string | null = null) => invoke<MdDetails>('md_details', { source, key, number }),
   mdCover: (token: string) => invoke<ArrayBuffer>('md_cover', { token }),
   mdApplyCover: (id: BookId, token: string) => invoke<string>('md_apply_cover', { id, token }),
   stats: () => invoke<LibraryStats>('stats'),
@@ -210,6 +213,7 @@ const BACKEND = [
   msg('Could not reach {site}: {reason}'),
   msg('{site} has nothing for this book'),
   msg('{site} asks to slow down. Try again in a minute.'),
+  msg('{site} answers only 30 searches an hour. Try again later.'),
   msg('{site} answered with an error ({code})'),
   msg('{site} sent something unexpected: {reason}'),
   msg('Another dictionary is being downloaded'),

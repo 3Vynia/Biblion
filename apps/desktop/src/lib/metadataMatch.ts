@@ -5,7 +5,7 @@
 import { msg } from './i18n.svelte'
 import type { MdCandidate, MdDetails, Metadata, SourceResults } from './types'
 
-export type FieldId = 'title' | 'subtitle' | 'authors' | 'published' | 'description' | 'tags'
+export type FieldId = 'title' | 'subtitle' | 'authors' | 'published' | 'publisher' | 'description' | 'tags'
 
 export interface Change {
   field: FieldId
@@ -34,20 +34,31 @@ const yearOf = (published: string | null) => published?.match(/\d{4}/)?.[0] ?? '
 /** What applying this Open Library book could change, field by field. */
 export function proposedChanges(m: Metadata, c: MdCandidate, work: MdDetails | null): Change[] {
   const changes: Change[] = []
+  // A comic series: its name and first year are not those of one issue.
+  const series = c.issues != null
   const title = m.title ?? ''
-  if (c.title && !same(title, c.title)) changes.push({ field: 'title', label: msg('Title'), current: title, next: c.title, suggested: !title })
+  if (!series && c.title && !same(title, c.title)) changes.push({ field: 'title', label: msg('Title'), current: title, next: c.title, suggested: !title })
 
   const subtitle = m.subtitle ?? ''
-  if (c.subtitle && !same(subtitle, c.subtitle))
-    changes.push({ field: 'subtitle', label: msg('Subtitle'), current: subtitle, next: c.subtitle, suggested: !subtitle })
+  const newSubtitle = work?.subtitle ?? c.subtitle
+  if (newSubtitle && !same(subtitle, newSubtitle))
+    changes.push({ field: 'subtitle', label: msg('Subtitle'), current: subtitle, next: newSubtitle, suggested: !subtitle })
 
   const authors = m.authors.join(', ')
-  if (c.authors.length && !same(authors, c.authors.join(', ')))
-    changes.push({ field: 'authors', label: c.authors.length > 1 ? msg('Authors') : msg('Author'), current: authors, next: c.authors.join(', '), names: c.authors, suggested: !authors })
+  const names = work?.authors?.length ? work.authors : c.authors
+  if (names.length && !same(authors, names.join(', ')))
+    changes.push({ field: 'authors', label: names.length > 1 ? msg('Authors') : msg('Author'), current: authors, next: names.join(', '), names, suggested: !authors })
 
   const year = yearOf(m.published)
-  if (c.year && String(c.year) !== year)
+  if (work?.published) {
+    if (!m.published?.startsWith(work.published))
+      changes.push({ field: 'published', label: msg('Published'), current: m.published ?? '', next: work.published, suggested: !year })
+  } else if (!series && c.year && String(c.year) !== year)
     changes.push({ field: 'published', label: msg('First published'), current: m.published ?? '', next: String(c.year), suggested: !year })
+
+  const publisher = series ? c.publishers[0] : undefined
+  if (publisher && !same(m.publisher ?? '', publisher))
+    changes.push({ field: 'publisher', label: msg('Publisher'), current: m.publisher ?? '', next: publisher, suggested: !m.publisher })
 
   const description = c.description ?? work?.description ?? ''
   if (description && !same(m.description ?? '', description))
@@ -72,6 +83,7 @@ export function applyChanges(m: Metadata, changes: Change[], chosen: Set<FieldId
     else if (ch.field === 'subtitle') out.subtitle = ch.next
     else if (ch.field === 'authors') out.authors = [...(ch.names ?? [])]
     else if (ch.field === 'published') out.published = ch.next
+    else if (ch.field === 'publisher') out.publisher = ch.next
     else if (ch.field === 'description') out.description = ch.next
     else if (ch.field === 'tags') out.tags = [...m.tags, ...(ch.added ?? [])]
   }
@@ -105,6 +117,13 @@ export function mergeAnswers(before: SourceResults[] | null, now: SourceResults[
     const old = before?.find((b) => b.source === r.source)
     return old && (old.candidates.length || (r.error && !old.error)) ? old : r
   })
+}
+
+/** Which issue of its series a comic is: "75" for "Crossed - Badlands 075". */
+export function issueNumber(m: Metadata): string | null {
+  if (m.series_index != null) return String(m.series_index)
+  const n = m.title?.match(/(?:^|[\s#])0*(\d+(?:\.\d+)?)\s*(?:\([^)]*\)\s*)*$/)?.[1]
+  return n ?? null
 }
 
 const words = (s: string) => new Set(norm(s).split(' ').filter((w) => w.length > 1))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, mergeAnswers, proposedChanges, rankCandidates, searchForms, titleLikeness, type FieldId } from './metadataMatch'
+import { applyChanges, issueNumber, mergeAnswers, proposedChanges, rankCandidates, searchForms, titleLikeness, type FieldId } from './metadataMatch'
 import type { MdCandidate, Metadata, SourceResults } from './types'
 
 const meta = (m: Partial<Metadata> = {}): Metadata => ({
@@ -136,5 +136,25 @@ describe('what is searched', () => {
     const merged = mergeAnswers([r('a', 2), r('b', 0)], [r('a', 5), r('b', 3)])
     expect(merged.map((x) => x.candidates.length)).toEqual([2, 3])
     expect(mergeAnswers([r('a', 0)], [r('a', 0, 'offline')])[0].error).toBeNull()
+  })
+})
+
+describe('issues of a comic', () => {
+  it('finds the number in the series or in the title', () => {
+    expect(issueNumber(meta({ series_index: 75 }))).toBe('75')
+    expect(issueNumber(meta({ title: 'Crossed - Badlands 075 (2015)' }))).toBe('75')
+    expect(issueNumber(meta({ title: 'Superman #0' }))).toBe('0')
+    expect(issueNumber(meta({ title: 'Watchmen' }))).toBe(null)
+  })
+
+  it('takes people and date from the issue, not from the series', () => {
+    const series = { ...hobbit, source: 'gcd', title: 'Crossed', subtitle: null, authors: [], year: 2008, issues: 10, publishers: ['Avatar Press'], subjects: [] }
+    const bare = meta({ title: 'Crossed 02', publisher: null, tags: [] })
+    const issue = { description: null, subjects: ['Horror'], authors: ['Garth Ennis'], published: '2008-11' }
+    expect(proposedChanges(bare, series, null).map((c) => c.field)).toEqual(['publisher'])
+    const changes = proposedChanges(bare, series, issue)
+    const out = applyChanges(bare, changes, new Set(changes.map((c) => c.field)))
+    expect(out).toMatchObject({ title: 'Crossed 02', authors: ['Garth Ennis'], published: '2008-11', publisher: 'Avatar Press' })
+    expect(proposedChanges(out, series, issue)).toEqual([])
   })
 })

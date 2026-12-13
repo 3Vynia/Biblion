@@ -73,7 +73,8 @@ Comics are named from their files ("Superman 012.cbr" is issue 12 of
 *Superman*, "Magik v02.cbz" is volume 2 of *Magik*), and any book's details
 can be edited by hand. If you
 turn it on, Biblion also searches **Open Library** (books) and **AniList**
-(manga, manhwa and light novels) at once, and lets you choose, field by field,
+(manga, manhwa and light novels) at once, and the
+**Grand Comics Database** for comics, issue by issue; then it lets you choose, field by field,
 what to take: cover, description, subjects, dates. A whole series can be filled
 in at once, and comics can carry their details inside the file for other
 programs to read (a CBR becomes a CBZ, and you choose whether the
@@ -114,6 +115,8 @@ things can reach the internet, and all stay off until you turn them on in
 - looking up a word on Wiktionary (only that word is sent),
 - searching Open Library and AniList for a book you choose (only the title,
   author and ISBN you search for are sent),
+- searching the Grand Comics Database for a comic (only the title is sent; its
+  data is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)),
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask, and
 - searching and downloading LibriVox audiobooks, kept at archive.org;

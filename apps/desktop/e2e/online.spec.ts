@@ -225,3 +225,35 @@ test('a book with nothing left to update can still be written into its file', as
   await expect(page.locator('.status')).toContainText('1 comic converted to CBZ')
   expect(await calls(page, 'update_metadata')).toHaveLength(0)
 })
+
+test('comics can also be looked up in the Grand Comics Database, issue by issue', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga')
+  await page.locator('input[type=search]').first().fill('Blame!')
+  await page.locator('.cell .card', { hasText: 'Tomo 1' }).click()
+  await page.getByRole('button', { name: 'Find details online' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()
+  const lookup = page.getByRole('dialog', { name: 'Find details online' })
+  // Off until it is turned on here.
+  await expect(lookup.locator('.offer')).toContainText('Grand Comics Database')
+  await expect(lookup.locator('.result').first()).toBeVisible()
+  await expect(lookup.locator('.result .src.gcd')).toHaveCount(0)
+  await lookup.locator('.offer').getByRole('button', { name: 'Turn on and search' }).click()
+  await expect(lookup.locator('.offer')).toHaveCount(0)
+  const series = lookup.locator('.result', { has: page.locator('.src.gcd') })
+  await expect(series).toContainText('Avatar Press')
+  await expect(series).toContainText('100 issues')
+  await series.click()
+  // This issue's own people and date; the name of the series is not a title.
+  await expect(lookup.locator('.compare')).toContainText('Writer 1, Rafa Lopez')
+  await expect(lookup.locator('.compare')).toContainText('January 2015')
+  await expect(lookup.locator('.compare .field-label', { hasText: /^Title$/ })).toHaveCount(0)
+  expect((await calls(page, 'md_details')).at(-1)?.args).toEqual({ source: 'gcd', key: '64241', number: '1' })
+
+  // The series: the second is filled in, and the limit stops it at the third.
+  await lookup.getByText(/Also the other 2 books/).click()
+  await lookup.getByRole('button', { name: 'Update book…' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Update book' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Updated 2 books' })).toContainText('answers only 30 searches an hour')
+  const saved = await calls(page, 'update_metadata')
+  expect(saved.map((c) => (c.args.metadata as { authors: string[] }).authors[0])).toEqual(['Writer 1', 'Writer 2'])
+})

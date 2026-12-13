@@ -355,7 +355,7 @@ export interface MusicLibrary {
 
 /** A book found online, by any source (Open Library, AniList…). */
 export interface MdCandidate {
-  source: 'openlibrary' | 'anilist' | string
+  source: 'openlibrary' | 'anilist' | 'gcd' | string
   key: string
   /** "Manga", "Manhwa", "Light novel"… when the source says. */
   kind: string | null
@@ -372,6 +372,8 @@ export interface MdCandidate {
   pages: number | null
   editions: number
   volumes: number | null
+  /** A comic series: how many issues it has. */
+  issues?: number | null
   subjects: string[]
   description: string | null
   url: string | null
@@ -411,6 +413,10 @@ export interface FreeDetails {
 export interface MdDetails {
   description: string | null
   subjects: string[]
+  /** For one issue of a comic: its own story, people and date. */
+  subtitle?: string | null
+  authors?: string[]
+  published?: string | null
 }
 
 /** One source's answer to a search. */

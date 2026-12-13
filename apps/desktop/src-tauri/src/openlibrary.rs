@@ -102,6 +102,7 @@ pub fn parse_search(v: &Value) -> Vec<Candidate> {
                 pages: d["number_of_pages_median"].as_u64().and_then(|p| u32::try_from(p).ok()).filter(|&p| p > 0),
                 editions: d["edition_count"].as_u64().unwrap_or(0).min(u32::MAX as u64) as u32,
                 volumes: None,
+                issues: None,
                 subjects: clean_subjects(&strings(&d["subject"], 60)),
                 description: None,
             })
@@ -112,7 +113,7 @@ pub fn parse_search(v: &Value) -> Vec<Candidate> {
 pub fn parse_work(v: &Value) -> Details {
     // A description is either a string or {"type": "/type/text", "value": "…"}.
     let raw = text(&v["description"]).or_else(|| text(&v["description"]["value"]));
-    Details { description: raw.map(|d| clean_description(&d)).filter(|d| !d.is_empty()), subjects: clean_subjects(&strings(&v["subjects"], 60)) }
+    Details { description: raw.map(|d| clean_description(&d)).filter(|d| !d.is_empty()), subjects: clean_subjects(&strings(&v["subjects"], 60)), ..Default::default() }
 }
 
 /// Library-catalogue subjects are noisy ("nyt:combined-print=2008-06-01",

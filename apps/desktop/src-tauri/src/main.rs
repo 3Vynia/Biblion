@@ -4,6 +4,7 @@
 mod backup;
 mod commands;
 mod anilist;
+mod gcd;
 mod media;
 mod music;
 mod free;
@@ -189,6 +190,8 @@ fn main() {
             commands::cover_from_file,
             commands::get_online_metadata,
             commands::set_online_metadata,
+            commands::get_online_comics,
+            commands::set_online_comics,
             commands::get_free_sources,
             commands::set_free_source,
             commands::free_search,

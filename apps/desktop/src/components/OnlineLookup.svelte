@@ -10,10 +10,11 @@
   import { api, errorMessage } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
   import { embedding } from '../lib/embed.svelte'
-  import { formatCount, isComic, plainText } from '../lib/format'
+  import { formatCount, formatPublished, isComic, languageName, plainText } from '../lib/format'
   import { library } from '../lib/library.svelte'
-  import { applyChanges, proposedChanges, mergeAnswers, rankCandidates, searchForms, type FieldId } from '../lib/metadataMatch'
+  import { applyChanges, proposedChanges, issueNumber, mergeAnswers, rankCandidates, searchForms, type FieldId } from '../lib/metadataMatch'
   import { rise } from '../lib/motion'
+  import { onlineComics } from '../lib/onlineMetadata.svelte'
   import type { Book, MdCandidate, MdDetails, SourceResults } from '../lib/types'
 
   interface Props {
@@ -25,6 +26,7 @@
   let { book, onclose, ondone }: Props = $props()
 
   const m = $derived(book.metadata)
+  const comic = $derived(isComic(book.format))
   // The search starts from what the book has; the user can change it.
   const start = untrack(() => book.metadata)
   let title = $state(start.title ?? '')
@@ -38,6 +40,7 @@
   let picked = $state<MdCandidate | null>(null)
   let work = $state<MdDetails | null>(null)
   let workState = $state<'loading' | 'done' | 'failed'>('loading')
+  let workError = $state<string | null>(null)
   let chosen = $state(new Set<FieldId>())
   let useCover = $state(false)
   let saving = $state(false)
@@ -45,6 +48,8 @@
   let others = $state<number[]>([])
   let wholeSeries = $state(false)
   let intoFiles = $state(false)
+  /** Books of the series looked at so far, while it is filled in. */
+  let filling = $state<number | null>(null)
   let saveError = $state<string | null>(null)
 
   let box: HTMLDivElement
@@ -90,7 +95,7 @@
       let found: SourceResults[] | null = null
       for (const form of e ? new Set([typed, ...forms]) : forms.length ? forms : [typed]) {
         const before = found
-        found = mergeAnswers(before, await api.mdSearch(form, author, isbn))
+        found = mergeAnswers(before, await api.mdSearch(form, author, isbn, comic))
         if (!alive) return
         if (found.some((r) => r.candidates.length && !before?.find((b) => b.source === r.source)?.candidates.length)) title = form
         if (found.every((r) => r.candidates.length)) break
@@ -113,6 +118,16 @@
   const results = $derived(answers ? ranked.filter((c) => !only || c.source === only) : null)
   const sourceLabel = (source: string) => answers?.find((a) => a.source === source)?.label ?? source
 
+  async function allowComics() {
+    try {
+      await onlineComics.set(true)
+    } catch (err) {
+      searchError = errorMessage(err)
+      return
+    }
+    await search()
+  }
+
   async function pick(c: MdCandidate) {
     picked = c
     work = null
@@ -120,15 +135,18 @@
     useCover = !book.has_cover && !!c.cover
     chosen = new Set(proposedChanges(m, c, null).filter((ch) => ch.suggested).map((ch) => ch.field))
     try {
-      const w = await api.mdDetails(c.source, c.key)
+      const w = await api.mdDetails(c.source, c.key, issueNumber(m))
       if (picked !== c) return
+      const before = new Set(proposedChanges(m, c, null).map((ch) => ch.field))
       work = w
       workState = 'done'
-      // The description and subjects arrive now: suggest them too.
-      for (const ch of proposedChanges(m, c, w)) if (ch.suggested && (ch.field === 'description' || ch.field === 'tags')) chosen.add(ch.field)
+      // What arrives now is suggested too; what was there, the user may have unticked.
+      for (const ch of proposedChanges(m, c, w)) if (ch.suggested && (!before.has(ch.field) || ch.field === 'description' || ch.field === 'tags')) chosen.add(ch.field)
       chosen = new Set(chosen)
-    } catch {
-      if (picked === c) workState = 'failed'
+    } catch (err) {
+      if (picked !== c) return
+      workState = 'failed'
+      workError = c.issues != null ? errorMessage(err) : null
     }
   }
 
@@ -143,24 +161,40 @@
   }
 
   /** What a series shares. Each volume keeps its own title and cover. */
-  const SHARED: FieldId[] = ['authors', 'published', 'description', 'tags']
+  const SHARED: FieldId[] = ['authors', 'published', 'publisher', 'description', 'tags']
   /** Those not unticked here. */
   const shared = $derived(SHARED.filter((f) => !changes.some((c) => c.field === f) || chosen.has(f)))
   const ready = $derived(count > 0 || (wholeSeries && shared.length > 0))
   /** Nothing new to take, but the details the book has can go into its file. */
   const onlyFiles = $derived(!ready && intoFiles)
 
-  /** Gives the rest of the series what each book lacks. How many changed. */
-  async function fillSeries(c: MdCandidate): Promise<number> {
+  /** Issues have people, dates and stories of their own, so each is asked for. */
+  const byIssue = $derived(picked?.issues != null)
+
+  /**
+   * Gives the rest of the series what each book lacks: how many changed, and
+   * why it stopped early, if it did. Running it again goes on from there.
+   */
+  async function fillSeries(c: MdCandidate): Promise<{ changed: number; stopped: string | null }> {
     let changed = 0
-    for (const id of others) {
+    for (const [i, id] of others.entries()) {
+      filling = i + 1
       const other = (await api.getBook(id)).metadata
-      const missing = proposedChanges(other, c, work).filter((ch) => ch.suggested && shared.includes(ch.field))
+      let its = work
+      if (byIssue) {
+        if (other.authors.length && other.published && other.publisher) continue
+        try {
+          its = await api.mdDetails(c.source, c.key, issueNumber(other))
+        } catch (err) {
+          return { changed, stopped: errorMessage(err) }
+        }
+      }
+      const missing = proposedChanges(other, c, its).filter((ch) => ch.suggested && shared.includes(ch.field))
       if (!missing.length) continue
       await api.updateMetadata(id, applyChanges(other, missing, new Set(missing.map((ch) => ch.field))))
       changed++
     }
-    return changed
+    return { changed, stopped: null }
   }
 
   async function apply() {
@@ -179,7 +213,9 @@
       message: [
         count ? tr('Its {list} will come from {source}. The book file itself is not changed, and Biblion keeps these details after a rescan.', { list, source: sourceLabel(picked.source) }) : '',
         wholeSeries
-          ? trn(others.length, 'The other book of “{series}” gets what it lacks of this: author, year, description and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.', { series: m.series ?? '' })
+          ? byIssue
+            ? trn(others.length, 'The other book of “{series}” gets what it lacks: its own authors, date, publisher and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks: its own authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.', { series: m.series ?? '' })
+            : trn(others.length, 'The other book of “{series}” gets what it lacks of this: author, year, description and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.', { series: m.series ?? '' })
           : '',
       ]
         .filter(Boolean)
@@ -193,15 +229,16 @@
       const fields = changes.filter((c) => chosen.has(c.field))
       if (fields.length) await api.updateMetadata(book.id, applyChanges(m, changes, chosen))
       if (useCover && picked.cover) await api.mdApplyCover(book.id, picked.cover)
-      const filled = wholeSeries ? await fillSeries(picked) : 0
+      const filled = wholeSeries ? await fillSeries(picked) : { changed: 0, stopped: null }
       library.changed()
       if (intoFiles) void embedding.start([book.id, ...(wholeSeries ? others : [])])
-      if (wholeSeries) ondone(trn(filled + (count ? 1 : 0), 'Updated {n} book from {source}', 'Updated {n} books from {source}', { source: sourceLabel(picked.source) }))
+      if (wholeSeries) ondone([trn(filled.changed + (count ? 1 : 0), 'Updated {n} book from {source}', 'Updated {n} books from {source}', { source: sourceLabel(picked.source) }), filled.stopped].filter(Boolean).join('. '))
       else ondone(trn(count, 'Updated {n} detail from {source}', 'Updated {n} details from {source}', { source: sourceLabel(picked.source) }))
     } catch (err) {
       saveError = errorMessage(err)
     } finally {
       saving = false
+      filling = null
     }
   }
 
@@ -230,7 +267,7 @@
   onMount(() => {
     firstField?.focus()
     firstField?.select()
-    search()
+    onlineComics.load().then(() => search())
     if (m.series)
       api
         .listBooks({ series: m.series, sort: 'series', offset: 0, limit: 500 })
@@ -241,6 +278,8 @@
   const meta = (c: MdCandidate) =>
     [
       c.year,
+      c.issues ? trn(c.issues, '{n} issue', '{n} issues') : null,
+      c.issues != null && c.languages[0] ? languageName(c.languages[0]) : null,
       c.volumes ? trn(c.volumes, '{n} volume', '{n} volumes') : null,
       c.editions > 1 ? trn(c.editions, '{n} edition', '{n} editions') : null,
       c.pages ? trn(c.pages, '{n} page', '{n} pages') : null,
@@ -265,7 +304,7 @@
       <div class="badge"><Icon name="globe" size={20} /></div>
       <div>
         <h2 id="lookup-title">{tr('Find details online')}</h2>
-        <p>{tr('From Open Library and AniList, all at once. Only what you type below is sent.')}</p>
+        <p>{comic && onlineComics.enabled ? tr('From Open Library, AniList and Grand Comics Database, all at once. Only what you type below is sent.') : tr('From Open Library and AniList, all at once. Only what you type below is sent.')}</p>
       </div>
       <button class="ghost close" onclick={onclose} aria-label={tr('Close')}><Icon name="close" size={18} /></button>
     </header>
@@ -290,6 +329,12 @@
     </form>
 
     <div class="body">
+      {#if !picked && comic && !onlineComics.enabled}
+        <div class="offer">
+          <p>{tr('For American and European comics, Biblion can also ask the Grand Comics Database (comics.org). Only the title is sent.')}</p>
+          <button onclick={allowComics} disabled={searching}>{tr('Turn on and search')}</button>
+        </div>
+      {/if}
       {#if picked}
         {@const c = picked}
         <div class="compare" in:rise={{ y: 8, duration: 220 }}>
@@ -341,8 +386,8 @@
                       {#each ch.added ?? [] as t (t)}<span class="chip new">+ {t}</span>{/each}
                     </span>
                   {:else}
-                    {#if ch.current}<span class="was" class:struck={on}>{ch.field === 'description' ? plainText(ch.current) : ch.current}</span>{/if}
-                    <span class="next" class:long={ch.field === 'description'} class:replaces={!!ch.current}>{ch.next}</span>
+                    {#if ch.current}<span class="was" class:struck={on}>{ch.field === 'description' ? plainText(ch.current) : ch.field === 'published' ? formatPublished(ch.current) : ch.current}</span>{/if}
+                    <span class="next" class:long={ch.field === 'description'} class:replaces={!!ch.current}>{ch.field === 'published' ? formatPublished(ch.next) : ch.next}</span>
                   {/if}
                 </span>
               </label>
@@ -354,7 +399,10 @@
             {#if workState === 'loading'}
               <div class="field loading"><span class="shimmer"></span></div>
             {:else if workState === 'failed'}
-              <p class="hint">{tr('The description and subjects could not be loaded.')}</p>
+              <p class="hint">{workError ?? tr('The description and subjects could not be loaded.')}</p>
+            {/if}
+            {#if c.issues != null && others.length + 1 > c.issues}
+              <p class="hint">{trn(c.issues, 'This series has {n} issue, fewer than yours. Check that it is the same edition.', 'This series has {n} issues, fewer than yours. Check that it is the same edition.')}</p>
             {/if}
           </div>
         </div>
@@ -405,6 +453,7 @@
                 </span>
                 <strong>{c.title}</strong>
                 {#if c.alt_titles[0]}<span class="alt">{c.alt_titles[0]}</span>{/if}
+                {#if c.issues != null && c.publishers[0]}<span class="by">{c.publishers[0]}</span>{/if}
                 {#if c.authors.length}<span class="by">{c.authors.slice(0, 2).join(', ')}</span>{/if}
                 <span class="meta">{meta(c)}</span>
                 {#if c.subjects.length}
@@ -440,7 +489,7 @@
         {#if saveError}<p class="error">{saveError}</p>{/if}
         <span class="selected">{count ? trn(count, '{n} change selected', '{n} changes selected') : onlyFiles ? tr('The details it has now go into the file') : tr('Nothing selected')}</span>
         <button onclick={onclose}>{tr('Cancel')}</button>
-        <button class="primary" disabled={!(ready || onlyFiles) || saving} onclick={apply}>{saving ? tr('Updating…') : onlyFiles ? tr('Write into the file…') : tr('Update book…')}</button>
+        <button class="primary" disabled={!(ready || onlyFiles) || saving} onclick={apply}>{saving ? (filling ? tr('Updating {n} of {total}…', { n: filling, total: others.length }) : tr('Updating…')) : onlyFiles ? tr('Write into the file…') : tr('Update book…')}</button>
       </footer>
     {/if}
   </div>
@@ -719,6 +768,28 @@
 
   .anilist {
     --src: #02a9ff;
+  }
+
+  .gcd {
+    --src: #e0564a;
+  }
+
+  .offer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--accent-soft);
+  }
+
+  .offer p {
+    flex: 1;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
   }
 
   .dot {

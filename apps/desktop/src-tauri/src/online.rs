@@ -1,5 +1,6 @@
 //! Book details from online sources, searched all at once: Open Library for
-//! books, AniList for manga, manhwa, manhua and light novels. Used only when
+//! books, AniList for manga, manhwa, manhua and light novels, and the Grand
+//! Comics Database for comics, which has a permission of its own. Used only when
 //! the user turns it on and asks for one book; what each source answers is
 //! turned into the same `Candidate`, so the UI shows one list.
 
@@ -9,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{anilist, openlibrary};
+use crate::{anilist, gcd, openlibrary};
 
 /// Sources identify clients; no personal details are sent.
 const USER_AGENT: &str = "Biblion/0.1 (local library manager)";
@@ -19,7 +20,7 @@ pub const MAX_COVER_BYTES: u64 = 12 * 1024 * 1024;
 /// One match from any source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Candidate {
-    /// "openlibrary" or "anilist".
+    /// "openlibrary", "anilist" or "gcd".
     pub source: String,
     /// The source's own id ("/works/OL45804W", "105398").
     pub key: String,
@@ -40,6 +41,8 @@ pub struct Candidate {
     pub pages: Option<u32>,
     pub editions: u32,
     pub volumes: Option<u32>,
+    /// For a series of comics, whose issues are asked for one by one.
+    pub issues: Option<u32>,
     pub subjects: Vec<String>,
     /// When the search already brings it (AniList); else see `details`.
     pub description: Option<String>,
@@ -52,6 +55,10 @@ pub struct Candidate {
 pub struct Details {
     pub description: Option<String>,
     pub subjects: Vec<String>,
+    /// For one issue of a comic: its own story, people and date.
+    pub subtitle: Option<String>,
+    pub authors: Vec<String>,
+    pub published: Option<String>,
 }
 
 /// One source's answer: its matches, or why it had none.
@@ -81,6 +88,7 @@ impl std::fmt::Display for NetError {
         match self {
             NetError::Offline(s, e) => write!(f, "Could not reach {s}: {e}"),
             NetError::Http(s, 404) => write!(f, "{s} has nothing for this book"),
+            NetError::Http(s @ gcd::NAME, 429) => write!(f, "{s} answers only 30 searches an hour. Try again later."),
             NetError::Http(s, 429) => write!(f, "{s} asks to slow down. Try again in a minute."),
             NetError::Http(s, code) => write!(f, "{s} answered with an error ({code})"),
             NetError::Invalid(s, e) => write!(f, "{s} sent something unexpected: {e}"),
@@ -126,8 +134,12 @@ impl Http {
     }
 
     pub fn get(&self, url: &str, query: &[(&str, &str)], limit: u64) -> Result<Vec<u8>, NetError> {
+        self.ask(url, query, "*/*", limit)
+    }
+
+    fn ask(&self, url: &str, query: &[(&str, &str)], accept: &str, limit: u64) -> Result<Vec<u8>, NetError> {
         self.pace();
-        let mut req = self.agent.get(url);
+        let mut req = self.agent.get(url).header("Accept", accept);
         for (k, v) in query {
             req = req.query(*k, *v);
         }
@@ -136,7 +148,7 @@ impl Http {
     }
 
     pub fn get_json(&self, url: &str, query: &[(&str, &str)]) -> Result<Value, NetError> {
-        let bytes = self.get(url, query, MAX_JSON_BYTES)?;
+        let bytes = self.ask(url, query, "application/json", MAX_JSON_BYTES)?;
         serde_json::from_slice(&bytes).map_err(|e| NetError::Invalid(self.name, e.to_string()))
     }
 
@@ -175,17 +187,18 @@ impl Http {
 pub struct Sources {
     pub openlibrary: openlibrary::Client,
     pub anilist: anilist::Client,
+    pub gcd: gcd::Client,
 }
 
 impl Default for Sources {
     fn default() -> Self {
-        Self { openlibrary: openlibrary::Client::new(), anilist: anilist::Client::new() }
+        Self { openlibrary: openlibrary::Client::new(), anilist: anilist::Client::new(), gcd: gcd::Client::new() }
     }
 }
 
 impl Sources {
     /// Asks every source at once. A source that fails does not hide the others.
-    pub fn search(&self, title: &str, author: &str, isbn: &str) -> Vec<SourceResults> {
+    pub fn search(&self, title: &str, author: &str, isbn: &str, comics: bool) -> Vec<SourceResults> {
         let wrap = |source: &str, label: &str, r: Result<Vec<Candidate>, NetError>| match r {
             Ok(candidates) => SourceResults { source: source.into(), label: label.into(), candidates, error: None },
             Err(e) => SourceResults { source: source.into(), label: label.into(), candidates: Vec::new(), error: Some(e.to_string()) },
@@ -193,19 +206,26 @@ impl Sources {
         std::thread::scope(|s| {
             let ol = s.spawn(|| self.openlibrary.search(title, author, isbn));
             let al = s.spawn(|| self.anilist.search(title, author));
+            let gcd = comics.then(|| s.spawn(|| self.gcd.search(title)));
             let join = |h: std::thread::ScopedJoinHandle<'_, Result<Vec<Candidate>, NetError>>, name: &'static str| {
                 h.join().unwrap_or_else(|_| Err(NetError::Invalid(name, "the search stopped".into())))
             };
-            vec![wrap("openlibrary", "Open Library", join(ol, "Open Library")), wrap("anilist", "AniList", join(al, "AniList"))]
+            let mut all = vec![wrap("openlibrary", "Open Library", join(ol, "Open Library")), wrap("anilist", "AniList", join(al, "AniList"))];
+            if let Some(h) = gcd {
+                all.push(wrap("gcd", gcd::NAME, join(h, gcd::NAME)));
+            }
+            all
         })
     }
 
     /// The description and subjects, when the search did not bring them.
-    pub fn details(&self, source: &str, key: &str) -> Result<Details, NetError> {
+    /// `number` says which issue of a comic series.
+    pub fn details(&self, source: &str, key: &str, number: Option<&str>) -> Result<Details, NetError> {
         match source {
             "openlibrary" => self.openlibrary.work(key),
             // AniList answers everything in the search.
             "anilist" => Ok(Details::default()),
+            "gcd" => self.gcd.issue(key, number),
             other => Err(NetError::Invalid("Biblion", format!("unknown source {other}"))),
         }
     }

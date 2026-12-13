@@ -176,6 +176,7 @@
   "Comic settings": "Ajustes del cómic",
   "Comic settings (A)": "Ajustes del cómic (A)",
   "Comics and manga": "Cómics y manga",
+  "Comics from Grand Comics Database": "Cómics de Grand Comics Database",
   "Compact sidebar": "Barra lateral compacta",
   "Comparing files…": "Comparando archivos…",
   "Compiled by": "Recopilación de",
@@ -322,6 +323,8 @@
   "Font": "Letra",
   "font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction audiobooks speed yearly goal": "letra fuente tamaño interlineado márgenes justificar guiones tema día sepia noche consola vista previa cómics manga tira dirección audiolibros velocidad meta anual",
   "Footnote": "Nota al pie",
+  "For American and European comics, Biblion can also ask the Grand Comics Database (comics.org). Only the title is sent.": "Para cómics americanos y europeos, Biblion también puede preguntar a Grand Comics Database (comics.org). Solo se envía el título.",
+  "For comics, the search above also asks comics.org for the authors, date and publisher of each issue. Only the title is sent. Its data is licensed CC BY-SA 4.0.": "Con los cómics, la búsqueda anterior también pregunta a comics.org por los autores, la fecha y la editorial de cada número. Solo se envía el título. Sus datos tienen licencia CC BY-SA 4.0.",
   "Forest": "Bosque",
   "Forget": "Olvidar",
   "Forget all": "Olvidar todos",
@@ -346,6 +349,7 @@
   "From a file": "Desde un archivo",
   "From an automatic backup": "Desde una copia automática",
   "From Open Library and AniList, all at once. Only what you type below is sent.": "De Open Library y AniList a la vez. Solo se envía lo que escribas aquí.",
+  "From Open Library, AniList and Grand Comics Database, all at once. Only what you type below is sent.": "De Open Library, AniList y Grand Comics Database a la vez. Solo se envía lo que escribas aquí.",
   "Full rescan": "Reescanear todo",
   "Full screen": "Pantalla completa",
   "Gale": "Vendaval",
@@ -861,6 +865,10 @@
     "one": "El otro libro de «{series}» recibe lo que le falte de esto: autor, año, descripción y temas. Su título y su portada no cambian.",
     "other": "Los otros {n} libros de «{series}» reciben lo que le falte a cada uno de esto: autor, año, descripción y temas. Sus títulos y portadas no cambian."
   },
+  "The other {n} books of “{series}” get what each one lacks: its own authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.": {
+    "one": "El otro libro de «{series}» recibe lo que le falte: sus autores, fecha, editorial y temas. Conserva su título y su portada.",
+    "other": "Los otros {n} libros de «{series}» reciben lo que le falte a cada uno: sus autores, fecha, editorial y temas. Conservan su título y su portada.\n\nGrand Comics Database responde 30 consultas por hora y cada libro gasta una, así que una serie larga se completa en varias veces: repítelo más tarde y continúa donde quedó."
+  },
   "The previous text of the note will be replaced.": "Se reemplazará el texto anterior de la nota.",
   "The same file more than once, byte for byte.": "El mismo archivo más de una vez, byte a byte.",
   "The scan failed: {error}": "El escaneo falló: {error}",
@@ -895,6 +903,10 @@
   "This page": "Esta página",
   "This PDF could not be opened.": "No se pudo abrir este PDF.",
   "This PDF has no table of contents.": "Este PDF no tiene índice.",
+  "This series has {n} issues, fewer than yours. Check that it is the same edition.": {
+    "one": "Esta serie tiene {n} número, menos que la tuya. Comprueba que sea la misma edición.",
+    "other": "Esta serie tiene {n} números, menos que la tuya. Comprueba que sea la misma edición."
+  },
   "Time": "Tiempo",
   "Time per month": "Tiempo por mes",
   "Time read in {year}": "Tiempo leído en {year}",
@@ -939,6 +951,7 @@
     "one": "{n} detalle actualizado desde {source}",
     "other": "{n} detalles actualizados desde {source}"
   },
+  "Updating {n} of {total}…": "Actualizando {n} de {total}…",
   "Updating…": "Actualizando…",
   "Use the bookmark button at the top to mark a page.": "Usa el botón de marcador de arriba para marcar una página.",
   "Use this cover": "Usar esta portada",
@@ -1146,6 +1159,10 @@
     "one": "{n} subrayado o nota",
     "other": "{n} subrayados y notas"
   },
+  "{n} issues": {
+    "one": "{n} número",
+    "other": "{n} números"
+  },
   "{n} items": {
     "one": "{n} elemento",
     "other": "{n} elementos"
@@ -1206,6 +1223,7 @@
   "{position}% of the book": "{position} % del libro",
   "{rights} Its rights are checked for the United States; elsewhere, check your country’s law.": "{rights} Sus derechos están comprobados para Estados Unidos; en otro lugar, consulta la ley de tu país.",
   "{site} answered with an error ({code})": "{site} respondió con un error ({code})",
+  "{site} answers only 30 searches an hour. Try again later.": "{site} solo responde 30 consultas por hora. Inténtalo más tarde.",
   "{site} asks to slow down. Try again in a minute.": "{site} pide ir más despacio. Inténtalo de nuevo en un minuto.",
   "{site} has nothing for this book": "{site} no tiene nada de este libro",
   "{site} sent something unexpected: {reason}": "{site} envió algo inesperado: {reason}",
