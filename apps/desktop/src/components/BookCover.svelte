@@ -8,12 +8,14 @@
     title: string
     author?: string
     coverKey: string | null
+    /** A picture that is not in the library, instead of `coverKey`. */
+    src?: string | null
     lazy?: boolean
     /** Tiny covers: the placeholder shows no text (it would not fit). */
     bare?: boolean
   }
 
-  let { title, author, coverKey, lazy = true, bare = false }: Props = $props()
+  let { title, author, coverKey, src = null, lazy = true, bare = false }: Props = $props()
 
   // Remember which key loaded or failed, so a new cover starts fresh without
   // resetting state in an effect (which could run after the load event).
@@ -31,7 +33,9 @@
 </script>
 
 <div class="cover" style:--hue={placeholderHue(title)}>
-  {#if coverKey && !broken}
+  {#if src}
+    <img {src} alt="" draggable="false" class="loaded" />
+  {:else if coverKey && !broken}
     <img
       src={thumbUrl(coverKey)}
       alt=""

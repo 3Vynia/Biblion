@@ -4,7 +4,7 @@
   // the user searches; covers are only fetched for the book being looked at.
   import { tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
-  import { onDestroy, onMount } from 'svelte'
+  import { onMount } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -28,31 +28,39 @@
   let picked = $state<FreeBook | null>(null)
   let details = $state<FreeDetails | null>(null)
   let detailsError = $state<string | null>(null)
-  let cover = $state<string | null>(null)
   let turnError = $state<string | null>(null)
   let field = $state<HTMLInputElement>()
 
+  const cover = $derived(picked && free.cover(free.source, picked.id))
   const download = $derived(picked ? free.download(free.source, picked.id) : undefined)
   const ownedId = $derived(download?.bookId ?? details?.owned ?? null)
   const fraction = $derived(download?.total ? Math.min(1, download.done / download.total) : 0)
 
-  function dropCover() {
-    if (cover) URL.revokeObjectURL(cover)
-    cover = null
+  /** Only the books on screen (or about to be) ask for their cover. */
+  function coverInSight(node: HTMLElement, id: string) {
+    const source = free.source
+    const observer = new IntersectionObserver(
+      ([e]) => (e.isIntersecting ? free.wantCover(source, id) : free.skipCover(source, id)),
+      { rootMargin: '120px' },
+    )
+    observer.observe(node)
+    return {
+      destroy() {
+        observer.disconnect()
+        free.skipCover(source, id)
+      },
+    }
   }
 
   async function pick(b: FreeBook) {
     const source = free.source
     const still = () => picked?.id === b.id && free.source === source
-    dropCover()
     picked = b
     details = detailsError = null
     try {
       const d = await api.freeDetails(source, b.id)
       if (!still()) return
       details = d
-      const bytes = await api.freeCover(source, b.id).catch(() => null)
-      if (bytes && still()) cover = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
     } catch (e) {
       if (still()) detailsError = errorMessage(e)
     }
@@ -60,7 +68,6 @@
 
   function unpick() {
     picked = null
-    dropCover()
   }
 
   async function turnOn(source: FreeSource) {
@@ -81,7 +88,6 @@
   }
 
   onMount(() => void free.load())
-  onDestroy(dropCover)
 </script>
 
 <div class="screen">
@@ -147,7 +153,7 @@
             {#each free.items as b, i (b.id)}
               {@const d = free.download(free.source, b.id)}
               <button class="book" class:on={picked?.id === b.id} onclick={() => pick(b)} in:rise={{ y: 12, delay: (i % 25) * 22 }}>
-                <span class="cover"><BookCover title={b.title} author={b.authors[0]} coverKey={null} /></span>
+                <span class="cover" use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} /></span>
                 <strong>{b.title}</strong>
                 <span class="by">{b.authors.slice(0, 2).join(', ')}</span>
                 {#if d?.state === 'done'}

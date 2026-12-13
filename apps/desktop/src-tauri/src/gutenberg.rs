@@ -1,7 +1,7 @@
 //! Project Gutenberg, through its OPDS catalogue: the site's pages are for
 //! people only, OPDS is what it offers to reading apps. Its terms want no more
 //! requests than a person with a browser would make: one page per search, the
-//! next only when asked, and covers one book at a time.
+//! next only when asked, and the covers of the books on screen, once each.
 
 use std::time::Duration;
 
@@ -18,13 +18,18 @@ const PAGE: u32 = 25;
 
 pub struct Client {
     pub http: Http,
+    /// Apart, so that covers never make a search or a download wait.
+    covers: Http,
 }
 
 impl Client {
     pub fn new() -> Self {
         // The pause its own instructions ask for is 2 s between downloads;
         // these are single requests made by a person.
-        Self { http: Http::named(USER_AGENT, NAME, Duration::from_secs(1)) }
+        Self {
+            http: Http::named(USER_AGENT, NAME, Duration::from_secs(1)),
+            covers: Http::named(USER_AGENT, NAME, Duration::from_millis(200)),
+        }
     }
 
     pub fn search(&self, words: &[String], lang: &str, page: u32) -> Result<FreePage, NetError> {
@@ -47,7 +52,7 @@ impl Client {
 
     pub fn cover(&self, id: &str) -> Result<Vec<u8>, NetError> {
         check(id)?;
-        self.http.get(&format!("{SITE}/cache/epub/{id}/pg{id}.cover.medium.jpg"), &[], MAX_COVER_BYTES)
+        self.covers.get(&format!("{SITE}/cache/epub/{id}/pg{id}.cover.medium.jpg"), &[], MAX_COVER_BYTES)
     }
 
     fn feed(&self, url: &str, query: &[(&str, &str)]) -> Result<String, NetError> {
@@ -74,6 +79,10 @@ fn text(n: Node, name: &'static str) -> Option<String> {
     (!t.is_empty()).then_some(t)
 }
 
+fn is_count(t: &str) -> bool {
+    t.strip_suffix(" downloads").or(t.strip_suffix(" download")).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit() || b == b','))
+}
+
 fn parse_search(xml: &str) -> Result<FreePage, NetError> {
     let doc = parse(xml)?;
     let root = doc.root_element();
@@ -83,7 +92,8 @@ fn parse_search(xml: &str) -> Result<FreePage, NetError> {
             let id = text(e, "id")?;
             let id = id.rsplit('/').next()?.strip_suffix(".opds")?;
             check(id).ok()?;
-            let authors = text(e, "content").into_iter().collect();
+            // Books without an author say how often they are downloaded there.
+            let authors = text(e, "content").filter(|t| !is_count(t)).into_iter().collect();
             let title = text(e, "title")?;
             // Books in other languages say so at the end: "Marianela (Spanish)".
             let title = title.strip_suffix(')').and_then(|t| t.rsplit_once(" (")).filter(|(_, l)| is_language(l)).map_or(title.as_str(), |(t, _)| t);
@@ -162,11 +172,13 @@ mod tests {
             r#"{HEAD}<link rel="next" href="/ebooks/search.opds/?start_index=26"/>
             <entry><id>https://www.gutenberg.org/ebooks/authors/search.opds/?query=x</id><title>Authors</title></entry>
             <entry><id>https://www.gutenberg.org/ebooks/84.opds</id><title>Frankenstein;
-              or, The modern Prometheus (Spanish)</title><content type="text">Mary Wollstonecraft Shelley</content></entry></feed>"#
+              or, The modern Prometheus (Spanish)</title><content type="text">Mary Wollstonecraft Shelley</content></entry>
+            <entry><id>https://www.gutenberg.org/ebooks/16119.opds</id><title>Doctrina Christiana</title><content type="text">597 downloads</content></entry></feed>"#
         ))
         .unwrap();
         assert!(page.more);
-        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items.len(), 2);
+        assert!(page.items[1].authors.is_empty());
         assert_eq!((page.items[0].id.as_str(), page.items[0].title.as_str()), ("84", "Frankenstein; or, The modern Prometheus"));
         assert!(parse_search("<html><br></html>").is_err());
     }

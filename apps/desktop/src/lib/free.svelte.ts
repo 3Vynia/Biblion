@@ -43,6 +43,10 @@ export interface Download {
   bookId?: BookId | null
 }
 
+/** Covers kept in memory, and asked for at the same time. */
+const MAX_COVERS = 400
+const COVERS_AT_ONCE = 2
+
 const keyOf = (source: FreeSource, id: string) => `${source}:${id}`
 
 class FreeBooks {
@@ -61,6 +65,11 @@ class FreeBooks {
   downloads = $state<Record<string, Download>>({})
   /** Called when a book arrives, whatever screen is open. */
   onFinished: ((title: string) => void) | null = null
+
+  /** Object URLs of the covers seen so far; null for books without one. */
+  covers = $state<Record<string, string | null>>({})
+  #wanted = new Map<string, { source: FreeSource; id: string }>()
+  #loading = 0
 
   #page = 0
   #generation = 0
@@ -117,6 +126,45 @@ class FreeBooks {
     } finally {
       if (gen === this.#generation) this.searching = false
     }
+  }
+
+  cover(source: FreeSource, id: string): string | null {
+    return this.covers[keyOf(source, id)] ?? null
+  }
+
+  /** Asks for a cover once, when its book comes into sight. */
+  wantCover(source: FreeSource, id: string) {
+    const key = keyOf(source, id)
+    if (key in this.covers || this.#wanted.has(key)) return
+    this.#wanted.set(key, { source, id })
+    void this.#loadCovers()
+  }
+
+  /** The book left the screen: its cover is not asked for if it was waiting. */
+  skipCover(source: FreeSource, id: string) {
+    this.#wanted.delete(keyOf(source, id))
+  }
+
+  async #loadCovers() {
+    if (this.#loading >= COVERS_AT_ONCE) return
+    this.#loading++
+    for (let next; (next = this.#wanted.entries().next().value); ) {
+      const [key, { source, id }] = next
+      this.#wanted.delete(key)
+      if (key in this.covers) continue
+      this.covers[key] = null // asked: never twice, even if it fails
+      const bytes = await api.freeCover(source, id).catch(() => null)
+      if (bytes?.byteLength) this.covers[key] = URL.createObjectURL(new Blob([bytes]))
+      const keys = Object.keys(this.covers)
+      if (keys.length > MAX_COVERS) this.#forget(keys[0])
+    }
+    this.#loading--
+  }
+
+  #forget(key: string) {
+    const url = this.covers[key]
+    if (url) URL.revokeObjectURL(url)
+    delete this.covers[key]
   }
 
   download(source: FreeSource, id: string): Download | undefined {

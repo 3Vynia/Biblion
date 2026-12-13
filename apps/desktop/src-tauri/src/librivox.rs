@@ -17,11 +17,13 @@ const PAGE: u32 = 25;
 
 pub struct Client {
     pub http: Http,
+    /// Apart, so that covers never make a search or a download wait.
+    covers: Http,
 }
 
 impl Client {
     pub fn new() -> Self {
-        Self { http: Http::new(NAME, Duration::from_millis(500)) }
+        Self { http: Http::new(NAME, Duration::from_millis(500)), covers: Http::new(NAME, Duration::from_millis(200)) }
     }
 
     pub fn search(&self, words: &[String], lang: &str, page: u32) -> Result<FreePage, NetError> {
@@ -39,7 +41,7 @@ impl Client {
 
     pub fn cover(&self, id: &str) -> Result<Vec<u8>, NetError> {
         check(id)?;
-        self.http.get(&format!("{SITE}/services/img/{id}"), &[], MAX_COVER_BYTES)
+        self.covers.get(&format!("{SITE}/services/img/{id}"), &[], MAX_COVER_BYTES)
     }
 }
 

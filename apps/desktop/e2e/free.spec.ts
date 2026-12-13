@@ -31,13 +31,15 @@ test('search, download and read a free book', async ({ page }) => {
   await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
   await page.getByRole('button', { name: 'Most popular' }).click()
   await expect(page.locator('.book')).toHaveCount(25)
+  // Covers come for the books in sight, not for the whole list.
+  await expect(page.locator('.book img').first()).toBeVisible()
+  expect(await calls(page, 'free_cover')).toBeLessThan(25)
   await page.getByRole('button', { name: 'Show more' }).click()
   await expect(page.locator('.book')).toHaveCount(30)
 
   await page.getByPlaceholder('Title or author').fill('frankenstein')
   await page.keyboard.press('Enter')
   await expect(page.locator('.book')).toHaveCount(5)
-  expect(await calls(page, 'free_cover')).toBe(0)
   await page.locator('.book').first().click()
   const about = page.getByRole('complementary', { name: 'About this book' })
   await expect(about).toContainText('Public domain in the USA.')
