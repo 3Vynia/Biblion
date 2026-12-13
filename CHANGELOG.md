@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+### Fixed
+
+- The disc and the cassette of an audiobook slow down and stop where they are, and start again from there, instead of jumping back and shrinking.
+
 ## 0.2.1 (13 December 2026)
 
 ### New

@@ -180,3 +180,46 @@ test('an audiobook is a CD that turns while it plays, a cassette or a plain cove
   const title = (await player.getByRole('heading', { level: 1 }).boundingBox())!
   expect(cover.y + cover.height).toBeLessThanOrEqual(title.y)
 })
+
+test('the disc slows down and stops where it is, without jumps', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await expect(player.locator('.audio-art.playing')).toBeVisible()
+  await page.waitForTimeout(1500)
+  const size = await player.locator('.audio-art').boundingBox()
+  const turns = await player.locator('.face').evaluate(async (face) => {
+    const angle = () => {
+      const m = new DOMMatrix(getComputedStyle(face).transform)
+      return (Math.atan2(m.b, m.a) * 180) / Math.PI
+    }
+    const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    const out: { t: number; moved: number }[] = []
+    const start = performance.now()
+    let last = { t: 0, a: angle() }
+    let pressed = 0
+    while (performance.now() - start < 4300) {
+      const t = await new Promise<number>((r) => requestAnimationFrame(() => r(performance.now() - start)))
+      if ((pressed === 0 && t > 300) || (pressed === 1 && t > 2300) || (pressed === 2 && t > 2600) || (pressed === 3 && t > 2900)) {
+        pressed++
+        press()
+      }
+      const a = angle()
+      out.push({ t, moved: ((((a - last.a) % 360) + 540) % 360) - 180 - (60 * (t - last.t)) / 1000 })
+      last = { t, a }
+    }
+    return out
+  })
+  // Never faster than at full speed, and never back.
+  expect(Math.max(...turns.map((x) => x.moved))).toBeLessThan(1.5)
+  expect(size).toEqual(await player.locator('.audio-art').boundingBox())
+  const during = (from: number, to: number) => turns.filter((x) => x.t > from && x.t < to)
+  const speed = (from: number, to: number) => {
+    const list = during(from, to)
+    return 60 + (list.reduce((sum, x) => sum + x.moved, 0) / (list.at(-1)!.t - list[0].t)) * 1000
+  }
+  expect(Math.abs(speed(0, 250) - 60)).toBeLessThan(12)
+  expect(speed(400, 900)).toBeGreaterThan(20)
+  expect(Math.abs(speed(1800, 2250))).toBeLessThan(3)
+  expect(speed(3900, 4300)).toBeGreaterThan(48)
+  for (const x of turns) expect(x.moved).toBeGreaterThan(-12)
+})

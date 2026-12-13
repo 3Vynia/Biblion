@@ -3,6 +3,7 @@
   // disc turns while it plays and the light on it stays still; the ring around
   // the centre fills up as the book is heard.
   import type { AudioArtProps } from '../lib/audioArt'
+  import { spin } from '../lib/spin'
 
   let { title, author, art = null, progress = 0, playing = false }: AudioArtProps = $props()
 
@@ -42,7 +43,7 @@
   </svg>
 
   <div class="disc">
-    <div class="face" class:foil={!picture}>
+    <div class="face" class:foil={!picture} use:spin={{ playing, seconds: 6 }}>
       {#if picture}
         <img src={picture} alt="" draggable="false" onerror={() => (broken = picture)} />
       {:else}
@@ -123,16 +124,6 @@
   .face {
     border-radius: 50%;
     overflow: hidden;
-  }
-
-  .playing .face {
-    animation: turn 6s linear infinite;
-  }
-
-  @keyframes turn {
-    to {
-      transform: rotate(360deg);
-    }
   }
 
   img {

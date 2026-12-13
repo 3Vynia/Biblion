@@ -468,12 +468,6 @@
     height: 92%;
     max-width: 100%;
     aspect-ratio: var(--audio-ratio);
-    transition: transform 700ms var(--ease);
-    transform: scale(0.96);
-  }
-
-  .playing .object {
-    transform: none;
   }
 
   /* A light behind the cover that breathes while the book is being told. */
@@ -486,11 +480,13 @@
     background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
     opacity: 0.15;
     transition: opacity 900ms ease;
+    /* Held, not taken away, so that it does not jump when the book is paused. */
+    animation: breathe 5s ease-in-out infinite paused;
   }
 
   .playing .halo {
     opacity: 0.7;
-    animation: breathe 5s ease-in-out infinite;
+    animation-play-state: running;
   }
 
   @keyframes breathe {
@@ -799,7 +795,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .playing .halo,
+    .halo,
     .playing .bars i {
       animation: none;
     }

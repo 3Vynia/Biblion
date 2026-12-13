@@ -4,6 +4,7 @@
   // the reels turn while it plays.
   import type { AudioArtProps } from '../lib/audioArt'
   import { placeholderHue } from '../lib/format'
+  import { spin } from '../lib/spin'
 
   let { title, author, art = null, progress = 0, playing = false }: AudioArtProps = $props()
 
@@ -72,7 +73,7 @@
 
     {#each [LEFT, RIGHT] as x (x)}
       <circle class="socket" cx={x} cy={AXIS} r="16" />
-      <g class="hub" style:transform-origin="{x}px {AXIS}px">
+      <g class="hub" style:transform-origin="{x}px {AXIS}px" use:spin={{ playing, seconds: -4 }}>
         <circle class="ring" cx={x} cy={AXIS} r="11" />
         {#each [0, 60, 120, 180, 240, 300] as turn (turn)}
           <rect class="tooth" x={x - 1.6} y={AXIS - 10.5} width="3.2" height="5.5" rx="0.8" transform="rotate({turn} {x} {AXIS})" />
@@ -176,16 +177,6 @@
 
   .tooth {
     fill: #f2eee5;
-  }
-
-  .playing .hub {
-    animation: turn 4s linear infinite;
-  }
-
-  @keyframes turn {
-    to {
-      transform: rotate(-360deg);
-    }
   }
 
   .foot {
