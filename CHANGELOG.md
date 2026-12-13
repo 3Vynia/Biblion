@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 (13 December 2026)
+
+### New
+
+- **Reader settings for each kind of book.** PDF files, comics and scanned books (DjVu) now have their own, apart from those of text: theme, brightness, fit, width of the strip and space between pages. You will find them in the reader and in *Settings → Reading*.
+
+### Fixed
+
+- Pages of comics and DjVu books did not load: every page said that it could not be read. The files were never damaged.
+- Long PDF files and comics took gigabytes of memory, until the system closed Biblion. Now only what is near the screen is drawn, at the same quality, and memory is given back as you read.
+
 ## 0.2.0 (13 December 2026)
 
 This version is about comics, dictionaries and languages: comics get real details, words are explained in their own language, and Biblion now speaks Spanish.
