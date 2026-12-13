@@ -4,6 +4,7 @@
   import { tr } from '../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import BookCover from '../components/BookCover.svelte'
+  import Cassette from '../components/Cassette.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
@@ -205,7 +206,10 @@
       <section class="deck" class:open={panel !== null}>
         <div class="art">
           <div class="halo" aria-hidden="true"></div>
-          <div class="sleeve"><BookCover title={player.title} author={book.metadata.authors[0]} coverKey={book.cover_key} lazy={false} /></div>
+          {#if book.cover_key}<div class="sleeve"><BookCover title={player.title} coverKey={book.cover_key} lazy={false} /></div>{/if}
+          <div class="tape" class:alone={!book.cover_key}>
+            <Cassette title={player.title} author={book.metadata.authors[0]} progress={t ? player.position / t.seconds : 0} playing={player.playing} />
+          </div>
         </div>
 
         <div class="now">
@@ -471,6 +475,19 @@
 
   .playing .sleeve {
     transform: none;
+  }
+
+  /* The cassette, half out of its cover. */
+  .tape {
+    position: absolute;
+    bottom: -2%;
+    height: 56%;
+    aspect-ratio: 200 / 128;
+  }
+
+  .tape.alone {
+    bottom: 5%;
+    height: 90%;
   }
 
   /* A light behind the cover that breathes while the book is being told. */

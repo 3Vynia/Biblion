@@ -6,6 +6,7 @@
   import type { PageCache } from '../lib/pageCache'
   import type { BookSummary } from '../lib/types'
   import { CAPTION, GAP, gridMetrics, visibleRows } from '../lib/gridLayout'
+  import { isAudio } from '../lib/format'
   import BookCover from './BookCover.svelte'
   import { COVER_WIDTH, ui } from '../lib/uiSettings.svelte'
 
@@ -169,7 +170,7 @@
               </span>
             {/if}
             <div class="cover" style:height="{metrics.coverHeight}px">
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} />
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
               {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>

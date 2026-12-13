@@ -24,6 +24,9 @@ test('an audiobook plays to the end, across its files', async ({ page }) => {
   await expect(player.getByRole('heading', { name: 'The Bucket' })).toBeVisible()
   await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 10_000 })
   await expect(player).toContainText('100% of the book')
+  // The cassette is drawn, and its reels have stopped.
+  await expect(player.locator('.cassette')).toBeVisible()
+  await expect(player.locator('.cassette.playing')).toHaveCount(0)
   expect((await calls(page, 'set_progress')).at(-1)).toMatchObject({ percent: 1, finished: true })
   // Listening counts as reading time.
   expect((await calls(page, 'log_reading')).length).toBeGreaterThan(0)
@@ -137,4 +140,16 @@ test('without audiobooks, their section says where to add them', async ({ page }
   await page.getByRole('button', { name: /^Audiobooks/ }).click()
   await page.getByRole('button', { name: 'Open Settings' }).click()
   await expect(page.getByRole('button', { name: 'Add audiobook folder…' })).toBeVisible()
+})
+
+test('an audiobook is a cassette whose reels turn while it plays', async ({ page }) => {
+  await page.goto('/dev/mock.html?audio')
+  const player = await listen(page)
+  await expect(player.locator('.cassette.playing')).toBeVisible()
+  await expect(player.locator('.cassette .title')).toHaveText('Tales by Ear')
+  await page.keyboard.press('Space')
+  await expect(player.locator('.cassette.playing')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'Audiobook player' }).locator('.cassette')).toBeVisible()
+  await expect(page.locator('.cell .cassette')).toHaveCount(1)
 })

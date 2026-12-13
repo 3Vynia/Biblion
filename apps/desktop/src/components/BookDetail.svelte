@@ -219,7 +219,7 @@
     </div>
 
     <div class="cover">
-      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} />
+      <BookCover {title} author={m.authors[0]} coverKey={book.cover_key} lazy={false} tape={isAudio(book.format)} progress={book.progress?.percent} />
     </div>
 
     <h2>{title}</h2>

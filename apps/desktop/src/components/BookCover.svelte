@@ -1,6 +1,7 @@
 <script lang="ts">
   // A book cover: the cached thumbnail, or a generated placeholder with the
   // title when there is none (or it fails to load). Fills its container.
+  import Cassette from './Cassette.svelte'
   import { thumbUrl } from '../lib/api'
   import { placeholderHue } from '../lib/format'
 
@@ -13,9 +14,13 @@
     lazy?: boolean
     /** Tiny covers: the placeholder shows no text (it would not fit). */
     bare?: boolean
+    /** Audiobooks: a cassette in front of the cover. */
+    tape?: boolean
+    /** How much of the tape has been heard, 0 to 1. */
+    progress?: number | null
   }
 
-  let { title, author, coverKey, src = null, lazy = true, bare = false }: Props = $props()
+  let { title, author, coverKey, src = null, lazy = true, bare = false, tape = false, progress = 0 }: Props = $props()
 
   // Remember which key loaded or failed, so a new cover starts fresh without
   // resetting state in an effect (which could run after the load event).
@@ -49,12 +54,13 @@
     />
   {:else}
     <div class="placeholder">
-      {#if !bare}
+      {#if !bare && !tape}
         <span class="title">{title}</span>
         {#if author}<span class="author">{author}</span>{/if}
       {/if}
     </div>
   {/if}
+  {#if tape}<div class="tape"><Cassette {title} {author} progress={progress ?? 0} /></div>{/if}
 </div>
 
 <style>
@@ -95,6 +101,13 @@
     color: hsl(var(--hue) 30% 92%);
     font-family: var(--serif);
     box-shadow: inset 6px 0 10px -6px rgb(0 0 0 / 0.5);
+  }
+
+  .tape {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 30% 5% 7%;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.6) 60%);
   }
 
   .title {

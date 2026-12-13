@@ -95,7 +95,7 @@
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
       <div class="hero-cover">
-        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} />
+        <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} tape={isAudio(hero.format)} progress={hero.progress} />
       </div>
       <div class="hero-text">
         <span class="label">{isAudio(hero.format) ? tr('Continue listening') : tr('Continue reading')}</span>
@@ -119,7 +119,7 @@
         {#each reading.slice(1, 7) as book, i (book.id)}
           <button class="card" in:rise={{ delay: 120 + i * 50, y: 14 }} onclick={() => onopen(book)}>
             <div class="mini-cover">
-              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} />
+              <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
             </div>
             <div class="card-text">
               <span class="title">{book.title}</span>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // A titled, horizontally scrolling row of covers with arrow buttons.
   import { tr } from '../lib/i18n.svelte'
+  import { isAudio } from '../lib/format'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { rise } from '../lib/motion'
@@ -57,7 +58,7 @@
         title={book.title}
       >
         <div class="cover">
-          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} />
+          <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} tape={isAudio(book.format)} progress={book.progress} />
           {#if book.progress}
             <div class="progress"><div style:width="{book.progress * 100}%"></div></div>
           {/if}
