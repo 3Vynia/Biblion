@@ -22,6 +22,8 @@ import type {
   EmbedReport,
   Format,
   FreeBook,
+  DownloadItem,
+  DownloadKind,
   FreeDetails,
   FreeSource,
   LibraryStats,
@@ -93,12 +95,17 @@ export const api = {
   freeDetails: (source: FreeSource, id: string) => invoke<FreeDetails>('free_details', { source, id }),
   freeCover: (source: FreeSource, id: string) => invoke<ArrayBuffer>('free_cover', { source, id }),
   /** Downloads into the library; the book's id, or null until the next scan. */
-  freeDownload(source: FreeSource, id: string, onProgress: (done: number) => void): Promise<BookId | null> {
-    const channel = new Channel<number>()
-    channel.onmessage = onProgress
-    return invoke<BookId | null>('free_download', { source, id, onProgress: channel })
+  /** Calls back with the whole list now and at every change. */
+  watchDownloads(onChange: (items: DownloadItem[]) => void): Promise<void> {
+    const channel = new Channel<DownloadItem[]>()
+    channel.onmessage = onChange
+    return invoke<void>('watch_downloads', { onChange: channel })
   },
-  freeCancel: (source: FreeSource, id: string) => invoke<void>('free_cancel', { source, id }),
+  addDownload: (kind: DownloadKind, id: string, title: string, total: number) => invoke<void>('add_download', { kind, id, title, total }),
+  pauseDownload: (kind: DownloadKind, id: string) => invoke<void>('pause_download', { kind, id }),
+  resumeDownload: (kind: DownloadKind, id: string) => invoke<void>('resume_download', { kind, id }),
+  removeDownload: (kind: DownloadKind, id: string) => invoke<void>('remove_download', { kind, id }),
+  clearDownloads: () => invoke<void>('clear_downloads'),
   getOnlineComics: () => invoke<boolean>('get_online_comics'),
   setOnlineComics: (on: boolean) => invoke<void>('set_online_comics', { on }),
   mdSearch: (title: string, author: string, isbn: string, comic: boolean) => invoke<SourceResults[]>('md_search', { title, author, isbn, comic }),
@@ -146,24 +153,12 @@ export const api = {
   setOnlineVoices: (on: boolean) => invoke<void>('set_online_voices', { on }),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
   dictionaryOffers: () => invoke<DictionaryOffers>('dictionary_offers'),
-  downloadDictionary(id: string, onProgress: (done: number) => void): Promise<DictionaryInfo[]> {
-    const channel = new Channel<number>()
-    channel.onmessage = onProgress
-    return invoke<DictionaryInfo[]>('download_dictionary', { id, onProgress: channel })
-  },
   voiceStatus: () => invoke<VoiceStatus>('voice_status'),
-  downloadVoice(onProgress: (done: number) => void): Promise<VoiceStatus> {
-    const channel = new Channel<number>()
-    channel.onmessage = onProgress
-    return invoke<VoiceStatus>('download_voice', { onProgress: channel })
-  },
-  cancelVoiceDownload: () => invoke<void>('cancel_voice_download'),
   removeVoice: () => invoke<VoiceStatus>('remove_voice'),
   /** One sentence as sound: 16-bit samples, one channel, 44.1 kHz. */
   voiceSay: (say: VoiceSay) => invoke<ArrayBuffer>('voice_say', { say }),
   voiceCancel: () => invoke<void>('voice_cancel'),
   voiceStop: () => invoke<void>('voice_stop'),
-  cancelDictionary: () => invoke<void>('cancel_dictionary'),
   removeDictionary: (id: string) => invoke<DictionaryInfo[]>('remove_dictionary', { id }),
 
   analyzeBook: (id: BookId) => invoke<BookStats>('analyze_book', { id }),

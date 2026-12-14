@@ -10,6 +10,8 @@
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
   import { formatBytes, formatDuration, languageName, plainText } from '../lib/format'
+  import DownloadProgress from '../components/DownloadProgress.svelte'
+  import { downloads } from '../lib/downloads.svelte'
   import { free, SOURCES } from '../lib/free.svelte'
   import { rise } from '../lib/motion'
   import { nav } from '../lib/nav.svelte'
@@ -35,9 +37,8 @@
   /** LibriVox has audiobooks, shown the way chosen in Settings. */
   const drawn = $derived(asObject(free.source === 'librivox'))
   const cover = $derived(picked && free.cover(free.source, picked.id))
-  const download = $derived(picked ? free.download(free.source, picked.id) : undefined)
-  const ownedId = $derived(download?.bookId ?? details?.owned ?? null)
-  const fraction = $derived(download?.total ? Math.min(1, download.done / download.total) : 0)
+  const download = $derived(picked ? downloads.find(free.source, picked.id) : undefined)
+  const ownedId = $derived(download?.book ?? details?.owned ?? null)
 
   /** Only the books on screen (or about to be) ask for their cover. */
   function coverInSight(node: HTMLElement, id: string) {
@@ -154,7 +155,7 @@
         {:else}
           <div class="grid" class:audio={drawn} class:dim={free.searching}>
             {#each free.items as b, i (b.id)}
-              {@const d = free.download(free.source, b.id)}
+              {@const d = downloads.find(free.source, b.id)}
               <button class="book" class:on={picked?.id === b.id} onclick={() => pick(b)} in:rise={{ y: 12, delay: (i % 25) * 22 }}>
                 <span class="cover" class:audio-holder={drawn} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} audio={drawn} /></span>
                 <strong>{b.title}</strong>
@@ -162,7 +163,7 @@
                 {#if d?.state === 'done'}
                   <span class="meta good"><Icon name="check" size={12} /> {tr('In your library')}</span>
                 {:else if d && d.state !== 'failed'}
-                  <span class="meta">{tr('Downloading…')}</span>
+                  <span class="meta">{d.state === 'paused' ? tr('Paused') : tr('Downloading…')}</span>
                 {:else if b.duration}
                   <span class="meta">{formatDuration(b.duration * 1000)}</span>
                 {/if}
@@ -209,23 +210,14 @@
                 </button>
               {:else if download?.state === 'done'}
                 <p class="hint">{tr('Downloaded. It will show up in your library after the next scan.')}</p>
-              {:else if download && download.state !== 'failed'}
-                <div class="progress" role="progressbar" aria-label={tr('Download')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(fraction * 100)}>
-                  <span style:width="{fraction * 100}%"></span>
-                </div>
-                <div class="progress-row">
-                  <span>{download.total ? tr('{done} of {total}', { done: formatBytes(download.done), total: formatBytes(download.total) }) : formatBytes(download.done)}</span>
-                  <button class="ghost" disabled={download.state === 'stopping'} onclick={() => picked && free.stop(free.source, picked.id)}>
-                    {download.state === 'stopping' ? tr('Stopping…') : tr('Cancel')}
-                  </button>
-                </div>
+              {:else if download}
+                <DownloadProgress item={download} />
               {:else if !details.parts}
                 <p class="hint">{tr('There is no version of this one that Biblion can open.')}</p>
               {:else if !details.path}
                 <p class="hint">{info.one === 'audiobook' ? tr('Choose a folder for your audiobooks first, under Library in Settings.') : tr('Choose a folder for your books first, under Library in Settings.')}</p>
                 <button class="wide" onclick={() => nav.go({ name: 'settings', panel: 'library' })}>{tr('Open Settings')}</button>
               {:else}
-                {#if download?.error}<p class="error">{download.error}</p>{/if}
                 <button class="primary wide" onclick={() => details && free.start(free.source, details)}>
                   <Icon name="save" size={16} /> {tr('Add to library')}
                 </button>
@@ -560,30 +552,6 @@
   .where {
     overflow-wrap: anywhere;
     font-size: 12px;
-  }
-
-  .progress {
-    height: 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-
-  .progress span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    transition: width 200ms linear;
-  }
-
-  .progress-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 4px 0 12px;
-    font-size: 12px;
-    color: var(--muted);
   }
 
   .description {

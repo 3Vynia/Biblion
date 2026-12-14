@@ -6,6 +6,7 @@ import type {
   Book,
   BookQuery,
   BookSummary,
+  DownloadItem,
   DuplicateGroup,
   DuplicateKind,
   Format,
@@ -348,7 +349,6 @@ let dictionaries: { id: string; name: string; word_count: number; about: string 
   { id: 'freedict-cat-spa-2025.11.23.stardict/cat-spa.ifo', name: 'Català-español', word_count: 27177, about: null },
 ]
 let onlineDictionaries = false
-let dictionaryStop = false
 const DICTIONARY_OFFERS = (
   [
     ['eng-spa', 68800, 3163560, '2026.12.07', 'CC BY-SA'],
@@ -387,19 +387,6 @@ let onlineMetadata = false
 let onlineComics = false
 let freeSources: string[] = []
 const freeOwned = new Map<string, number>()
-let freeStop = false
-
-async function freeDownload(key: string, progress: { onmessage: (n: number) => void }) {
-  freeStop = false
-  for (let i = 1; i <= 10; i++) {
-    await new Promise((r) => setTimeout(r, 60))
-    if (freeStop) throw { code: 'cancelled', message: 'Download cancelled' }
-    progress.onmessage(i * 400_000)
-  }
-  freeOwned.set(key, rows[0].id)
-  return rows[0].id
-}
-
 function freeBooks(source: string, text: string, page: number) {
   const all = Array.from({ length: 30 }, (_, i) => ({
     id: String(100 + i),
@@ -607,39 +594,42 @@ declare global {
   interface Window {
     __calls: { cmd: string; args: Record<string, unknown> }[]
     __nextPath?: string
+    __offline?: boolean
   }
 }
 window.__calls = []
 
-async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], progress: { onmessage: (n: number) => void }) {
-  dictionaryStop = false
-  for (let i = 1; i <= 5; i++) {
-    await new Promise((r) => setTimeout(r, 150))
-    if (dictionaryStop) throw { code: 'cancelled', message: 'Cancelled' }
-    progress.onmessage((offer.size * i) / 5)
-  }
-  dictionaries = dictionaries
-    .filter((d) => !d.id.startsWith(offer.folder))
-    .concat({ id: `${offer.folder}${offer.edition}/${offer.id}.ifo`, name: `${offer.source} ${offer.id}`, word_count: offer.words, about: null })
-  return dictionaries
-}
-
 // Voices: `?voices` has them downloaded already.
 const VOICE_SIZE = 145_310_775
 let voiceDone = typeof location !== 'undefined' && new URLSearchParams(location.search).has('voices') ? VOICE_SIZE : 0
-let voiceStop = false
 let onlineVoices = false
 const voiceStatus = () => ({ installed: voiceDone === VOICE_SIZE, size: VOICE_SIZE, done: voiceDone })
-async function downloadVoice(progress: { onmessage: (n: number) => void }) {
-  voiceStop = false
-  while (voiceDone < VOICE_SIZE) {
-    await new Promise((r) => setTimeout(r, 150))
-    if (voiceStop) throw { code: 'cancelled', message: 'Cancelled' }
-    voiceDone = Math.min(VOICE_SIZE, voiceDone + VOICE_SIZE / 5)
-    progress.onmessage(voiceDone)
-  }
-  return voiceStatus()
+// The list of downloads: one step every 150 ms, one at a time. The network
+// is "cut" while `window.__offline` is true.
+let downloadList: DownloadItem[] = []
+let showDownloads: (l: DownloadItem[]) => void = () => {}
+const tellDownloads = () => showDownloads(structuredClone(downloadList))
+const findDownload = (a: Record<string, unknown>) => downloadList.find((d) => d.kind === a.kind && d.id === a.id)
+setInterval(() => {
+  const d = downloadList.find((x) => x.state === 'running') ?? downloadList.find((x) => x.state === 'queued' || (x.state === 'waiting' && !window.__offline))
+  if (!d) return
+  d.state = window.__offline ? 'waiting' : 'running'
+  d.error = window.__offline ? 'Could not reach LibriVox: timeout' : null
+  if (!window.__offline) d.done = Math.min(d.total, d.done + d.total / 6)
+  if (d.done >= d.total) finishDownload(d)
+  tellDownloads()
+}, 150)
+function finishDownload(d: DownloadItem) {
+  d.state = 'done'
+  if (d.kind === 'voice') voiceDone = VOICE_SIZE
+  else if (d.kind === 'dictionary') {
+    const offer = DICTIONARY_OFFERS.find((o) => o.id === d.id)!
+    dictionaries = dictionaries
+      .filter((x) => !x.id.startsWith(offer.folder))
+      .concat({ id: `${offer.folder}${offer.edition}/${offer.id}.ifo`, name: `${offer.source} ${offer.id}`, word_count: offer.words, about: null })
+  } else freeOwned.set(d.kind + d.id, (d.book = rows[0].id))
 }
+
 /** A soft tone, short enough for the tests: 12 ms for each letter. */
 async function sayMock(say: { text: string; voice: number }) {
   await new Promise((r) => setTimeout(r, 30))
@@ -858,8 +848,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return freeSources
     case 'free_search':
     case 'free_details':
-    case 'free_cover':
-    case 'free_download': {
+    case 'free_cover': {
       const source = args.source as string
       if (!freeSources.includes(source)) throw { code: 'disabled', message: 'This source is turned off in Settings' }
       if (cmd === 'free_search') return freeBooks(source, args.text as string, args.page as number)
@@ -879,11 +868,7 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
           path: source === 'librivox' && !audioRoots.length ? null : `/home/ana/Books/${found.title}`,
           owned: freeOwned.get(source + id) ?? null,
         }
-      return freeDownload(source + id, args.onProgress as { onmessage: (n: number) => void })
     }
-    case 'free_cancel':
-      freeStop = true
-      return null
     case 'md_search':
     case 'md_details':
     case 'md_cover':
@@ -971,13 +956,36 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'set_online_dictionaries':
       onlineDictionaries = args.on as boolean
       return null
-    case 'dictionary_offers':
-    case 'download_dictionary': {
+    case 'dictionary_offers': {
       if (!onlineDictionaries) throw { code: 'disabled', message: 'Downloading dictionaries is turned off in Settings' }
-      if (cmd === 'dictionary_offers') return { offers: DICTIONARY_OFFERS, failed: null }
-      const offer = DICTIONARY_OFFERS.find((o) => o.id === args.id)!
-      return downloadDictionary(offer, args.onProgress as { onmessage: (n: number) => void })
+      return { offers: DICTIONARY_OFFERS, failed: null }
     }
+    case 'watch_downloads':
+      showDownloads = (args.onChange as { onmessage: (l: DownloadItem[]) => void }).onmessage
+      tellDownloads()
+      return null
+    case 'add_download': {
+      const was = findDownload(args)
+      if (was) was.state = 'queued'
+      else downloadList.push({ kind: args.kind as DownloadItem['kind'], id: args.id as string, title: args.title as string, total: args.total as number, done: 0, state: 'queued', error: null, book: null })
+      tellDownloads()
+      return null
+    }
+    case 'pause_download':
+    case 'resume_download': {
+      const d = findDownload(args)
+      if (d && d.state !== 'done') d.state = cmd === 'pause_download' ? 'paused' : 'queued'
+      tellDownloads()
+      return null
+    }
+    case 'remove_download':
+      downloadList = downloadList.filter((d) => d !== findDownload(args))
+      tellDownloads()
+      return null
+    case 'clear_downloads':
+      downloadList = downloadList.filter((d) => d.state !== 'done')
+      tellDownloads()
+      return null
     case 'get_online_voices':
       return onlineVoices
     case 'set_online_voices':
@@ -985,11 +993,6 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return null
     case 'voice_status':
       return voiceStatus()
-    case 'download_voice':
-      return downloadVoice(args.onProgress as { onmessage: (n: number) => void })
-    case 'cancel_voice_download':
-      voiceStop = true
-      return null
     case 'remove_voice':
       voiceDone = 0
       return voiceStatus()
@@ -997,9 +1000,6 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return sayMock(args.say as { text: string; voice: number })
     case 'voice_cancel':
     case 'voice_stop':
-      return null
-    case 'cancel_dictionary':
-      dictionaryStop = true
       return null
     case 'remove_dictionary':
       dictionaries = dictionaries.filter((d) => d.id !== args.id)

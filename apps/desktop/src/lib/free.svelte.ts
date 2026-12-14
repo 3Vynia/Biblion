@@ -3,9 +3,9 @@
 // screen so leaving it loses nothing and stops nothing.
 
 import { msg } from './i18n.svelte'
-import { api, errorMessage, isCancelled } from './api'
-import { library } from './library.svelte'
-import type { BookId, FreeBook, FreeSource } from './types'
+import { api, errorMessage } from './api'
+import { downloads } from './downloads.svelte'
+import type { FreeBook, FreeSource } from './types'
 
 export interface SourceInfo {
   id: FreeSource
@@ -33,16 +33,6 @@ export const SOURCES: SourceInfo[] = [
   },
 ]
 
-export interface Download {
-  title: string
-  /** Bytes so far, and in all (0 when unknown). */
-  done: number
-  total: number
-  state: 'running' | 'stopping' | 'done' | 'failed'
-  error?: string
-  bookId?: BookId | null
-}
-
 /** Covers kept in memory, and asked for at the same time. */
 const MAX_COVERS = 400
 const COVERS_AT_ONCE = 2
@@ -61,10 +51,6 @@ class FreeBooks {
   error = $state<string | null>(null)
   /** What the list is for: null before the first search. */
   shown = $state<{ text: string } | null>(null)
-
-  downloads = $state<Record<string, Download>>({})
-  /** Called when a book arrives, whatever screen is open. */
-  onFinished: ((title: string) => void) | null = null
 
   /** Object URLs of the covers seen so far; null for books without one. */
   covers = $state<Record<string, string | null>>({})
@@ -167,35 +153,8 @@ class FreeBooks {
     delete this.covers[key]
   }
 
-  download(source: FreeSource, id: string): Download | undefined {
-    return this.downloads[keyOf(source, id)]
-  }
-
-  async start(source: FreeSource, book: { id: string; title: string; size: number }) {
-    const key = keyOf(source, book.id)
-    const now = this.downloads[key]?.state
-    if (now === 'running' || now === 'stopping') return
-    this.downloads[key] = { title: book.title, done: 0, total: book.size, state: 'running' }
-    const d = this.downloads[key]
-    try {
-      d.bookId = await api.freeDownload(source, book.id, (done) => (d.done = done))
-      d.state = 'done'
-      library.changed()
-      this.onFinished?.(book.title)
-    } catch (e) {
-      if (isCancelled(e)) delete this.downloads[key]
-      else {
-        d.state = 'failed'
-        d.error = errorMessage(e)
-      }
-    }
-  }
-
-  async stop(source: FreeSource, id: string) {
-    const d = this.download(source, id)
-    if (d?.state !== 'running') return
-    d.state = 'stopping'
-    await api.freeCancel(source, id)
+  start(source: FreeSource, book: { id: string; title: string; size: number }) {
+    return downloads.add(source, book.id, book.title, book.size)
   }
 }
 

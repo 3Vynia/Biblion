@@ -454,3 +454,20 @@ export interface VoiceSay {
   steps: number
   speed: number
 }
+
+export type DownloadKind = FreeSource | 'dictionary' | 'voice'
+
+/** One of the list of downloads. */
+export interface DownloadItem {
+  kind: DownloadKind
+  id: string
+  title: string
+  done: number
+  /** 0 when unknown. */
+  total: number
+  /** `waiting`: the connection failed, and it tries again on its own. */
+  state: 'queued' | 'running' | 'waiting' | 'paused' | 'failed' | 'done'
+  error: string | null
+  /** The book that came of it. */
+  book: BookId | null
+}

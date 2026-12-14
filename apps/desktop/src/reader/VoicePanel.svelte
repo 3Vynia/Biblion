@@ -4,7 +4,9 @@
   import { onDestroy, onMount } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { formatNumber, msg, tr } from '../lib/i18n.svelte'
+  import DownloadProgress from '../components/DownloadProgress.svelte'
   import Icon from '../components/Icon.svelte'
+  import { downloads } from '../lib/downloads.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { BUILT_IN_SCENES, sceneName } from '../lib/ambience/settings'
   import { confirm } from '../lib/dialog.svelte'
@@ -31,6 +33,7 @@
 
   const v = $derived(ui.value.voice)
   const status = $derived(voices.status)
+  const download = $derived(downloads.items.find((d) => d.kind === 'voice' && d.state !== 'done'))
   const languages = $derived(VOICE_LANGUAGES.map((code) => ({ code, name: languageName(code) })).sort((a, b) => a.name.localeCompare(b.name)))
 
   function set(patch: Partial<VoiceSettings>) {
@@ -75,21 +78,15 @@
       {tr('They are Supertonic 3, by Supertone: an artificial voice, free to use as long as it is not used to deceive, harm or pass for someone.')}
       <button class="link" onclick={() => openUrl(LICENCE)}>{tr('Read the licence')}</button>
     </p>
-    {#if voices.downloading}
-      <div class="bar" role="progressbar" aria-label={tr('Downloading…')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((status.done / status.size) * 100)}>
-        <div style:width="{(status.done / status.size) * 100}%"></div>
-      </div>
-      <div class="row">
-        <span class="muted count">{tr('{done} of {total}', { done: formatBytes(status.done), total: formatBytes(status.size) })}</span>
-        <button disabled={voices.stopping} onclick={() => voices.stopDownload()}><Icon name="pause" size={14} filled /> {tr('Pause')}</button>
-      </div>
+    {#if download}
+      <DownloadProgress item={download} />
     {:else if !voices.enabled}
       <button class="primary" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
       <p class="muted">{tr('You can turn them off again in Settings → Privacy & online.')}</p>
     {:else}
       <button class="primary" onclick={() => voices.download()}>
         <Icon name="save" size={16} />
-        {status.done ? tr('Go on downloading ({size} left)', { size: formatBytes(status.size - status.done) }) : tr('Download the voices')}
+        {tr('Download the voices')}
       </button>
     {/if}
     {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
@@ -297,19 +294,6 @@
     color: inherit;
   }
 
-  .bar {
-    height: 6px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--r-fg) 12%, transparent);
-  }
-
-  .bar div {
-    height: 100%;
-    background: var(--r-link);
-    transition: width 200ms linear;
-  }
-
   .row {
     display: flex;
     align-items: center;
@@ -319,10 +303,6 @@
 
   .foot {
     margin-top: 18px;
-  }
-
-  .count {
-    font-variant-numeric: tabular-nums;
   }
 
   select {

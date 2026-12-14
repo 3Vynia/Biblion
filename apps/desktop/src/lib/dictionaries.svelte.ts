@@ -2,7 +2,8 @@
 // only when the user wants to see it, and nothing is asked until it is turned
 // on (off by default).
 
-import { api, errorMessage, isCancelled } from './api'
+import { api, errorMessage } from './api'
+import { downloads } from './downloads.svelte'
 import type { DictionaryInfo, DictionaryOffer } from './types'
 
 /** "eng" → "en" when there is a short code, to compare with the app's. */
@@ -28,8 +29,6 @@ class Dictionaries {
   offers = $state<DictionaryOffer[]>([])
   loading = $state(false)
   error = $state<string | null>(null)
-  /** The one being downloaded: one at a time. */
-  download = $state<{ id: string; done: number; total: number; stopping: boolean } | null>(null)
   from = $state('')
   to = $state('')
 
@@ -44,7 +43,6 @@ class Dictionaries {
     if (!on) {
       this.offers = []
       this.error = null
-      if (this.download) this.stop()
     }
   }
 
@@ -64,24 +62,11 @@ class Dictionaries {
     }
   }
 
-  async get(offer: DictionaryOffer) {
-    if (this.download) return
+  get(offer: DictionaryOffer, title: string) {
     this.error = null
-    this.download = { id: offer.id, done: 0, total: offer.size, stopping: false }
-    try {
-      this.installed = await api.downloadDictionary(offer.id, (done) => this.download && (this.download.done = done))
-    } catch (e) {
-      if (!isCancelled(e)) this.error = errorMessage(e)
-    } finally {
-      this.download = null
-    }
-  }
-
-  stop() {
-    if (!this.download) return
-    this.download.stopping = true
-    api.cancelDictionary().catch(() => {})
+    return downloads.add('dictionary', offer.id, title, offer.size)
   }
 }
 
 export const dictionaries = new Dictionaries()
+downloads.onDone((d) => d.kind === 'dictionary' && dictionaries.load())

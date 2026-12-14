@@ -48,7 +48,9 @@ test('search, download and read a free book', async ({ page }) => {
 
   // A cancelled download can be started again.
   await about.getByRole('button', { name: 'Add to library' }).click()
+  await expect(about.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '0')
   await about.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel the download' }).click()
   await about.getByRole('button', { name: 'Add to library' }).click()
 
   // It goes on while looking elsewhere, and says when it is done.

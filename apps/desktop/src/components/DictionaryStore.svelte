@@ -6,6 +6,8 @@
   import { dictionaries as store, offerState } from '../lib/dictionaries.svelte'
   import { formatBytes, languageName } from '../lib/format'
   import type { DictionaryOffer } from '../lib/types'
+  import { downloads } from '../lib/downloads.svelte'
+  import DownloadProgress from './DownloadProgress.svelte'
   import Icon from './Icon.svelte'
 
   // Some old languages and dialects have no name here: their source's will do.
@@ -52,13 +54,13 @@
     }
   }
 
-  async function update(o: DictionaryOffer & { fromName: string; toName: string }) {
+  async function update(o: DictionaryOffer & { fromName: string; toName: string }, name: string) {
     const ok = await confirm({
       title: tr('Update {from} → {to}?', { from: o.fromName, to: o.toName }),
       message: tr('The new edition ({edition}) is downloaded and takes the place of the one you have.', { edition: o.edition }),
       confirmLabel: tr('Update'),
     })
-    if (ok) store.get(o)
+    if (ok) void store.get(o, name)
   }
 
   const TERMS: Record<string, { url: string; title: string }> = {
@@ -107,10 +109,11 @@
   </div>
   <ul>
     {#each shown.slice(0, limit) as o (o.id)}
-      {@const active = store.download?.id === o.id ? store.download : null}
+      {@const active = downloads.items.find((d) => d.kind === 'dictionary' && d.id === o.id && d.state !== 'done')}
+      {@const name = o.from === o.to ? o.fromName : `${o.fromName} → ${o.toName}`}
       <li>
         <div class="what">
-          <strong>{o.from === o.to ? o.fromName : `${o.fromName} → ${o.toName}`}</strong>
+          <strong>{name}</strong>
           <span class="facts">
             <span>{o.source}</span>
             <span>{trn(o.words, '{n} word', '{n} words')}</span>
@@ -120,19 +123,17 @@
             {/if}
           </span>
           {#if active}
-            <div class="bar" role="progressbar" aria-label={tr('Downloading…')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((active.done / active.total) * 100)}>
-              <div style:width="{Math.min(100, (active.done / active.total) * 100)}%"></div>
-            </div>
+            <DownloadProgress item={active} />
           {/if}
         </div>
         {#if active}
-          <button class="ghost" disabled={active.stopping} onclick={() => store.stop()}>{tr('Cancel')}</button>
+          <!-- Its buttons go with the progress. -->
         {:else if o.state === 'installed'}
           <span class="done"><Icon name="check" size={15} strokeWidth={2.5} /> {tr('Installed')}</span>
         {:else if o.state === 'older'}
-          <button disabled={!!store.download} onclick={() => update(o)}>{tr('Update')}</button>
+          <button onclick={() => update(o, name)}>{tr('Update')}</button>
         {:else}
-          <button disabled={!!store.download} aria-label={tr('Download {from} → {to}', { from: o.fromName, to: o.toName })} onclick={() => store.get(o)}>{tr('Download')}</button>
+          <button aria-label={tr('Download {from} → {to}', { from: o.fromName, to: o.toName })} onclick={() => store.get(o, name)}>{tr('Download')}</button>
         {/if}
       </li>
     {:else}
@@ -296,20 +297,6 @@
   .link:hover:not(:disabled) {
     background: none;
     color: var(--accent);
-  }
-
-  .bar {
-    height: 5px;
-    margin-top: 8px;
-    border-radius: 3px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-
-  .bar div {
-    height: 100%;
-    background: var(--accent);
-    transition: width 200ms linear;
   }
 
   .done {

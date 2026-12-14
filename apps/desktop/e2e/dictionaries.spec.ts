@@ -32,7 +32,9 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
   // A cancelled download leaves nothing, and can be started again.
   const get = panel.getByRole('button', { name: 'Download German → English' })
   await get.click()
+  await expect(panel.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '0')
   await panel.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel the download' }).click()
   await expect(get).toBeEnabled()
   await get.click()
   await expect(panel.getByText('Installed', { exact: true })).toBeVisible()

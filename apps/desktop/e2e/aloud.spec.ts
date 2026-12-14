@@ -34,7 +34,8 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await panel.getByRole('button', { name: 'Download the voices' }).click()
   await page.waitForTimeout(400)
   await panel.getByRole('button', { name: 'Pause' }).click()
-  await panel.getByRole('button', { name: /^Go on downloading/ }).click()
+  await expect(panel).toContainText('Paused')
+  await panel.getByRole('button', { name: 'Go on' }).click()
   await expect(panel.getByRole('radiogroup', { name: 'Voice' })).toBeVisible()
 
   // Choosing a voice lets one hear it.

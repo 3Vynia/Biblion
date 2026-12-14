@@ -2,6 +2,7 @@
 // short sample of each one.
 
 import { api, errorMessage, isCancelled } from '../api'
+import { downloads } from '../downloads.svelte'
 import { i18n, tr } from '../i18n.svelte'
 import type { VoiceStatus } from '../types'
 import { ui } from '../uiSettings.svelte'
@@ -13,8 +14,6 @@ class Voices {
   status = $state<VoiceStatus | null>(null)
   /** Downloading them is allowed, in Privacy & online. */
   enabled = $state(false)
-  downloading = $state(false)
-  stopping = $state(false)
   error = $state<string | null>(null)
   /** A sample is being made or played. */
   sampling = $state(false)
@@ -24,7 +23,7 @@ class Voices {
   async load(): Promise<VoiceStatus | null> {
     api.getOnlineVoices().then((on) => (this.enabled = on)).catch(() => {})
     try {
-      if (!this.downloading) this.status = await api.voiceStatus()
+      this.status = await api.voiceStatus()
     } catch (e) {
       this.error = errorMessage(e)
     }
@@ -34,28 +33,11 @@ class Voices {
   async set(on: boolean) {
     await api.setOnlineVoices(on)
     this.enabled = on
-    if (!on && this.downloading) this.stopping = true
   }
 
-  async download() {
-    if (this.downloading) return
+  download() {
     this.error = null
-    this.stopping = false
-    this.downloading = true
-    try {
-      this.status = await api.downloadVoice((done) => this.status && (this.status = { ...this.status, done }))
-    } catch (e) {
-      if (!isCancelled(e)) this.error = errorMessage(e)
-    } finally {
-      this.downloading = false
-    }
-    await this.load()
-  }
-
-  /** What came is kept, and the download goes on from there. */
-  stopDownload() {
-    this.stopping = true
-    api.cancelVoiceDownload().catch(() => {})
+    return downloads.add('voice', 'supertonic-3', tr('Voices to read aloud'), this.status?.size ?? 0)
   }
 
   async remove() {
@@ -101,3 +83,4 @@ class Voices {
 }
 
 export const voices = new Voices()
+downloads.onDone((d) => d.kind === 'voice' && void voices.load())

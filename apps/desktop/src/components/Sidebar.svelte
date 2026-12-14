@@ -15,6 +15,8 @@
   } from '../lib/nav.svelte'
   import { library } from '../lib/library.svelte'
   import { formatCount } from '../lib/format'
+  import { downloads } from '../lib/downloads.svelte'
+  import ProgressRing from './ProgressRing.svelte'
   import { scan } from '../lib/scan.svelte'
   import { ui } from '../lib/uiSettings.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
@@ -180,6 +182,22 @@
           <button class="pause" onclick={() => ambience.pause()} aria-label={tr('Pause ambience')} title={tr('Pause')}><Icon name="pause" size={14} filled /></button>
         {/if}
       </div>
+    {/if}
+    {#if downloads.items.length || active === 'downloads'}
+      <button
+        class="item"
+        class:active={active === 'downloads'}
+        aria-current={active === 'downloads' ? 'page' : undefined}
+        aria-label={collapsed ? tr('Downloads') : undefined}
+        title={collapsed ? tr('Downloads') : undefined}
+        onclick={() => nav.jump({ name: 'downloads' })}
+      >
+        {#if downloads.moving.length}<ProgressRing value={downloads.fraction} size={18} stroke={2.5} label={false} />{:else}<Icon name="save" size={18} />{/if}
+        {#if !collapsed}
+          <span class="label">{tr('Downloads')}</span>
+          {#if downloads.moving.length}<span class="count">{Math.floor(downloads.fraction * 100)}%</span>{/if}
+        {/if}
+      </button>
     {/if}
     {#if scan.running}
       <button class="item scanning" onclick={() => nav.jump({ name: 'settings', panel: 'library' })} title={scanLabel}>

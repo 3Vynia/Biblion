@@ -26,8 +26,9 @@
   import SettingsView from './views/SettingsView.svelte'
   import SubjectsView from './views/SubjectsView.svelte'
   import NotesView from './views/NotesView.svelte'
+  import DownloadsView from './views/DownloadsView.svelte'
   import FreeBooksView from './views/FreeBooksView.svelte'
-  import { free } from './lib/free.svelte'
+  import { downloads } from './lib/downloads.svelte'
   import EmbedStatus from './components/EmbedStatus.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
@@ -112,7 +113,13 @@
     clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => (notice = null), 5000)
   }
-  free.onFinished = (title) => say(tr('“{title}” is in your library', { title }))
+  downloads.start()
+  downloads.onDone((d) => {
+    if (d.kind === 'gutenberg' || d.kind === 'librivox') {
+      library.changed()
+      say(tr('“{title}” is in your library', { title: d.title }))
+    } else say(tr('“{title}” is ready', { title: d.title }))
+  })
   function announce() {
     flushTimer = undefined
     if (pendingAdded === 0) return
@@ -333,6 +340,8 @@
               <HealthView />
             {:else if route.name === 'free'}
               <FreeBooksView onopen={openBookId} />
+            {:else if route.name === 'downloads'}
+              <DownloadsView onopen={openBookId} />
             {:else if route.name === 'settings'}
               <SettingsView {roots} onrootschange={(r) => (roots = r)} />
             {/if}

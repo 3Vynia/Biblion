@@ -30,6 +30,7 @@ export type Route =
   | { name: 'formats' }
   | { name: 'health' }
   | { name: 'free' }
+  | { name: 'downloads' }
   | { name: 'settings'; panel?: SettingsPanelId }
 
 /** The panels of Settings, in the order of its index. */
@@ -55,6 +56,7 @@ export type Section =
   | 'formats'
   | 'health'
   | 'free'
+  | 'downloads'
   | 'settings'
 
 export function sectionOf(route: Route): Section {
