@@ -46,6 +46,8 @@ import type {
   Metadata,
   MdDetails,
   SourceResults,
+  VoiceSay,
+  VoiceStatus,
 } from './types'
 
 export const api = {
@@ -147,6 +149,18 @@ export const api = {
     channel.onmessage = onProgress
     return invoke<DictionaryInfo[]>('download_dictionary', { id, onProgress: channel })
   },
+  voiceStatus: () => invoke<VoiceStatus>('voice_status'),
+  downloadVoice(onProgress: (done: number) => void): Promise<VoiceStatus> {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<VoiceStatus>('download_voice', { onProgress: channel })
+  },
+  cancelVoiceDownload: () => invoke<void>('cancel_voice_download'),
+  removeVoice: () => invoke<VoiceStatus>('remove_voice'),
+  /** One sentence as sound: 16-bit samples, one channel, 44.1 kHz. */
+  voiceSay: (say: VoiceSay) => invoke<ArrayBuffer>('voice_say', { say }),
+  voiceCancel: () => invoke<void>('voice_cancel'),
+  voiceStop: () => invoke<void>('voice_stop'),
   cancelDictionary: () => invoke<void>('cancel_dictionary'),
   removeDictionary: (id: string) => invoke<DictionaryInfo[]>('remove_dictionary', { id }),
 
@@ -217,6 +231,12 @@ const BACKEND = [
   msg('{site} answered with an error ({code})'),
   msg('{site} sent something unexpected: {reason}'),
   msg('Another dictionary is being downloaded'),
+  msg('The voices are already being downloaded'),
+  msg('The voices are not downloaded yet'),
+  msg('Cannot save the voices: {reason}'),
+  msg('Cannot remove the voices: {reason}'),
+  msg('the voice files are damaged: {reason}'),
+  msg('the voice failed: {reason}'),
   msg('Other files are being written'),
   msg('corrupt or invalid file ({format}): {reason}'),
   msg('I/O error at {path}: {reason}'),

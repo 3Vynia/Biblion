@@ -437,3 +437,20 @@ export interface SourceResults {
   candidates: MdCandidate[]
   error: string | null
 }
+
+/** The files of the voices that read aloud. */
+export interface VoiceStatus {
+  installed: boolean
+  /** Bytes of the whole download, and how many are here already. */
+  size: number
+  done: number
+}
+
+export interface VoiceSay {
+  text: string
+  lang: string
+  /** 0 to 9. */
+  voice: number
+  steps: number
+  speed: number
+}

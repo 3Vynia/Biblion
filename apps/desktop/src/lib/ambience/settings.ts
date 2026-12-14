@@ -122,6 +122,7 @@ export const BUILT_IN_SCENES: Scene[] = [
   { id: 'cabin', name: msg('Cabin by the fire'), soundscape: scape('relax', 0.45, 0.3, 0.35), layers: { fire: { volume: 0.65, tone: 0.5 }, wind: { volume: 0.25, tone: 0.3 } } },
   { id: 'seaside', name: msg('Seaside'), soundscape: scape('relax', 0.5, 0.4, 0.65), layers: { waves: { volume: 0.6, tone: 0.4 } } },
   { id: 'deep-focus', name: msg('Deep focus'), soundscape: scape('focus', 0.6, 0.5, 0.5), layers: { brown: { volume: 0.3, tone: 0.5 } } },
+  { id: 'abandoned', name: msg('Abandoned place'), soundscape: scape('sleep', 0.7, 0.15, 0.05), layers: { wind: { volume: 0.3, tone: 0.15 }, brown: { volume: 0.25, tone: 0.2 } } },
   { id: 'night-reading', name: msg('Night reading'), soundscape: scape('sleep', 0.6, 0.25, 0.25), layers: { night: { volume: 0.3, tone: 0.4 } } },
 ]
 
