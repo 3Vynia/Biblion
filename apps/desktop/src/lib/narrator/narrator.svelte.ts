@@ -4,10 +4,12 @@
 import { api, errorMessage, isCancelled } from '../api'
 import { ambience } from '../ambience/store.svelte'
 import { player } from '../listen/player.svelte'
+import type { VoiceStatus } from '../types'
 import { readingLog } from '../readingLog'
 import { ui } from '../uiSettings.svelte'
-import { STYLES, type VoiceSettings } from './settings'
-import { samples, VoiceOutput } from './sound'
+import { speakerFor } from './catalog'
+import { STYLES, voiceOf, type VoiceSettings } from './settings'
+import { samples, VoiceOutput, type Sound } from './sound'
 import { piecesOf, quickStart, type ChapterText, type Sentence } from './text'
 
 /** What a reader does for the narrator. */
@@ -52,10 +54,13 @@ class Narrator {
   error = $state<string | null>(null)
   reading = $state.raw<Reading | null>(null)
 
+  /** The voices that are here; kept by their store. */
+  installed: VoiceStatus[] = []
+
   #chapter: ChapterText | null = null
   #pieces: Piece[] = []
   #at = 0
-  #sound = new Map<string, Promise<Float32Array<ArrayBuffer>>>()
+  #sound = new Map<string, Promise<Sound>>()
   /** What the backend is making now, if anything. */
   #making: string | null = null
   #output: VoiceOutput | null = null
@@ -217,21 +222,25 @@ class Narrator {
   #say(piece: Piece) {
     const s = this.#settings
     const steps = s.quality === 'auto' ? (this.#slow || piece.quick ? STEPS.fast : STEPS.high) : STEPS[s.quality]
-    return { text: piece.text, lang: this.reading?.lang ?? 'en', voice: s.voices[s.style], steps, speed: Math.round(s.speed * STYLES[s.style].speed * 100) / 100 }
+    const lang = this.reading?.lang ?? 'en'
+    const speaker = speakerFor(lang, s.engine, this.installed)
+    const engine = speaker?.engine.id ?? s.engine
+    return { pack: speaker?.pack ?? '', rate: speaker?.engine.rate ?? 0, text: piece.text, ...voiceOf(s, engine, lang), steps, speed: Math.round(s.speed * STYLES[s.style].speed * 100) / 100 }
   }
 
   #key(piece: Piece): string {
     return JSON.stringify(Object.values(this.#say(piece)))
   }
 
-  #speech(piece: Piece): Promise<Float32Array<ArrayBuffer>> {
+  #speech(piece: Piece): Promise<Sound> {
     const key = this.#key(piece)
     let sound = this.#sound.get(key)
     // Used again: it goes to the end, and the oldest are forgotten.
     if (sound) this.#sound.delete(key)
     else {
       this.#making = key
-      sound = api.voiceSay(this.#say(piece)).then(samples)
+      const { pack, rate, ...say } = this.#say(piece)
+      sound = api.voiceSay(pack, say).then((pcm) => samples(pcm, rate))
       sound
         .catch(() => this.#sound.get(key) === sound && this.#sound.delete(key))
         .finally(() => this.#making === key && (this.#making = null))
@@ -263,7 +272,7 @@ class Narrator {
     readingLog.activity()
     const asked = performance.now()
     const late = setTimeout(() => run === this.#run && (this.waiting = true), 120)
-    let sound: Float32Array<ArrayBuffer>
+    let sound: Sound
     try {
       sound = await this.#speech(piece).catch((e) => {
         // Dropped by a jump that came before this one.

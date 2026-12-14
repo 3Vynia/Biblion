@@ -2,38 +2,39 @@
   // Reading aloud: the download of the voices, and how they sound. Shown in
   // the reader and in Settings.
   import { onDestroy, onMount } from 'svelte'
-  import { openUrl } from '@tauri-apps/plugin-opener'
-  import { formatNumber, msg, tr } from '../lib/i18n.svelte'
-  import DownloadProgress from '../components/DownloadProgress.svelte'
+  import { formatNumber, i18n, msg, tr } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
-  import { downloads } from '../lib/downloads.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { BUILT_IN_SCENES, sceneName } from '../lib/ambience/settings'
-  import { confirm } from '../lib/dialog.svelte'
-  import { formatBytes, languageName } from '../lib/format'
+  import { languageName } from '../lib/format'
+  import { speakerFor, voiceSet, voicesOf } from '../lib/narrator/catalog'
   import { narrator } from '../lib/narrator/narrator.svelte'
-  import { STYLES, VOICE_COUNT, VOICE_LANGUAGES, VOICE_PAUSE, VOICE_SPEED, isWoman, type VoiceSettings, type VoiceStyle } from '../lib/narrator/settings'
+  import { STYLES, VOICE_LANGUAGES, VOICE_PAUSE, VOICE_SPEED, voiceLanguage, type VoiceSettings, type VoiceStyle } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
   import { rangeFill } from '../lib/rangeFill'
   import type { Book } from '../lib/types'
   import { ui } from '../lib/uiSettings.svelte'
+  import VoiceModels from './VoiceModels.svelte'
   import Segmented from './Segmented.svelte'
 
   interface Props {
     /** The open book, to choose its language. */
     book?: Book
     bookLanguage?: string | null
+    /** What it is read in. */
+    lang?: string
     onstart?: () => void
   }
 
-  let { book, bookLanguage, onstart }: Props = $props()
+  let { book, bookLanguage, lang, onstart }: Props = $props()
 
-  const LICENCE = 'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE'
   const SCENE = BUILT_IN_SCENES.find((s) => s.id === 'abandoned')!
 
   const v = $derived(ui.value.voice)
-  const status = $derived(voices.status)
-  const download = $derived(downloads.items.find((d) => d.kind === 'voice' && d.state !== 'done'))
+  /** What the book is read in; here, the language of the app. */
+  const spoken = $derived(lang ?? voiceLanguage(i18n.locale) ?? 'en')
+  const speaker = $derived(speakerFor(spoken, v.engine, voices.packs ?? []))
+  const voiceGroup = $derived(voiceSet(speaker?.engine.id ?? v.engine, spoken))
   const languages = $derived(VOICE_LANGUAGES.map((code) => ({ code, name: languageName(code) })).sort((a, b) => a.name.localeCompare(b.name)))
 
   function set(patch: Partial<VoiceSettings>) {
@@ -41,9 +42,9 @@
     if (narrator.active) narrator.changed()
   }
 
-  function pick(voice: number) {
-    set({ voices: { ...v.voices, [v.style]: voice } })
-    if (!narrator.active) void voices.sample()
+  function pick(voice: string) {
+    set({ voices: { ...v.voices, [voiceGroup]: { ...v.voices[voiceGroup], [v.style]: voice } } })
+    if (!narrator.active) void voices.sample(spoken)
   }
 
   function setLanguage(code: string) {
@@ -52,50 +53,43 @@
     ui.update({ voice: { ...v, languages: code ? { ...others, [book.id]: code } : others } })
   }
 
-  async function remove() {
-    const ok = await confirm({
-      title: tr('Remove the voices?'),
-      message: tr('They free {size} on this computer. To listen again, they have to be downloaded again.', { size: formatBytes(status?.size ?? 0) }),
-      confirmLabel: tr('Remove voices'),
-      danger: true,
-    })
-    if (!ok) return
-    narrator.stop()
-    await voices.remove()
-  }
-
   onMount(() => void voices.load())
   onDestroy(() => voices.stopSample())
 </script>
 
-{#if !status}
+{#if !voices.packs}
   {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
-{:else if !status.installed}
-  <div class="download">
-    <p>{tr('Biblion can read your books aloud with natural voices in 31 languages. The voice is made on this computer: what you read is never sent anywhere.')}</p>
-    <p class="muted">{tr('The voices are downloaded once ({size}) from Hugging Face, and then work offline.', { size: formatBytes(status.size) })}</p>
-    <p class="muted">
-      {tr('They are Supertonic 3, by Supertone: an artificial voice, free to use as long as it is not used to deceive, harm or pass for someone.')}
-      <button class="link" onclick={() => openUrl(LICENCE)}>{tr('Read the licence')}</button>
-    </p>
-    {#if download}
-      <DownloadProgress item={download} />
-    {:else if !voices.enabled}
-      <button class="primary" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
-      <p class="muted">{tr('You can turn them off again in Settings → Privacy & online.')}</p>
-    {:else}
-      <button class="primary" onclick={() => voices.download()}>
-        <Icon name="save" size={16} />
-        {tr('Download the voices')}
-      </button>
-    {/if}
-    {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
-  </div>
 {:else}
-  {#if onstart && !narrator.active}
+  {#if !voices.some}
+    <p class="intro">{tr('Biblion can read your books aloud with natural voices. They are made on this computer: what you read is never sent anywhere.')}</p>
+  {/if}
+  {#if !voices.enabled && !voices.some}
+    <div class="group">
+      <button class="primary" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
+      <p class="muted">{tr('The voices are downloaded once from Hugging Face, and then work offline. You can turn downloads off again in Settings → Privacy & online.')}</p>
+    </div>
+  {/if}
+  {#if voices.some && onstart && !speaker}
+    <p class="warn" role="status">{tr('None of your voices speaks {language}. These do:', { language: languageName(lang ?? 'en') })}</p>
+  {/if}
+
+  {#if onstart && !narrator.active && speaker}
     <button class="primary" onclick={onstart}><Icon name="play" size={15} filled /> {tr('Read from this page')}</button>
   {/if}
 
+  {#if book && voices.some && speaker}
+    <details>
+      <summary>{tr('Voice model')} <strong>{speaker.engine.name}</strong></summary>
+      <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
+    </details>
+  {:else}
+    <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
+  {/if}
+  {#if voices.some && !voices.enabled}
+    <p class="muted off">{tr('To get more voices, turn on “Download voices” in Settings → Privacy & online.')}</p>
+  {/if}
+
+  {#if speaker}
   <div class="group">
     <Segmented
       label={tr('Style')}
@@ -111,22 +105,28 @@
 
   <div class="group">
     <span class="label">{tr('Voice')}</span>
-    <div class="voices" role="radiogroup" aria-label={tr('Voice')}>
-      {#each { length: VOICE_COUNT }, i}
-        {@const on = v.voices[v.style] === i}
-        <button class:on role="radio" aria-checked={on} aria-label={isWoman(i) ? tr('Voice {n}, a woman', { n: i + 1 }) : tr('Voice {n}, a man', { n: i + 1 })} onclick={() => pick(i)}>
-          {i + 1}<small>{isWoman(i) ? tr('Woman') : tr('Man')}</small>
+    <div class="voices" class:numbers={speaker.engine.id === 'supertonic'} role="radiogroup" aria-label={tr('Voice')}>
+      {#each voicesOf(voiceGroup) as x (x.id)}
+        {@const on = v.voices[voiceGroup][v.style] === x.id}
+        <button class:on role="radio" aria-checked={on} aria-label={x.woman ? tr('Voice {name}, a woman', { name: x.name }) : tr('Voice {name}, a man', { name: x.name })} onclick={() => pick(x.id)}>
+          {x.name}<small>{x.woman ? tr('Woman') : tr('Man')}</small>
         </button>
       {/each}
     </div>
     {#if !narrator.active}
-      <button onclick={() => (voices.sampling ? voices.stopSample() : voices.sample())}>
+      <button onclick={() => (voices.sampling ? voices.stopSample() : voices.sample(spoken))}>
         <Icon name={voices.sampling ? 'pause' : 'play'} size={14} filled />
         {voices.sampling ? tr('Stop') : tr('Hear this voice')}
       </button>
     {/if}
     {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
   </div>
+
+  {#if speaker.engine.id === 'kokoro' && spoken === 'es'}
+    <div class="group">
+      <Segmented label={tr('Accent')} value={v.accent} options={[['america', msg('Latin America')], ['spain', msg('Spain')]]} onpick={(accent) => set({ accent })} />
+    </div>
+  {/if}
 
   <div class="group">
     <label class="label" for="voice-speed">{tr('Speed')} <output>{formatNumber(v.speed)}×</output></label>
@@ -144,6 +144,7 @@
     />
   </div>
 
+  {#if speaker.engine.quality}
   <div class="group">
     <Segmented
       label={tr('Sound quality')}
@@ -153,6 +154,7 @@
     />
     <p class="muted">{tr('Automatic is high, unless this computer cannot keep up.')}</p>
   </div>
+  {/if}
 
   {#if book}
     <div class="group">
@@ -168,12 +170,6 @@
     <input type="checkbox" role="switch" checked={v.duck} onchange={(e) => set({ duck: e.currentTarget.checked })} />
     {tr('Lower the ambience while the voice speaks')}
   </label>
-
-  {#if !book}
-    <div class="row foot">
-      <span class="muted">{tr('Voices: Supertonic 3, by Supertone.')} <button class="link" onclick={() => openUrl(LICENCE)}>{tr('Licence')}</button></span>
-      <button onclick={remove}>{tr('Remove voices…')}</button>
-    </div>
   {/if}
 {/if}
 
@@ -183,18 +179,11 @@
     line-height: 1.5;
   }
 
-  .download,
   .group {
     display: flex;
     flex-direction: column;
     gap: 9px;
     margin-bottom: 18px;
-  }
-
-  .download {
-    gap: 12px;
-    margin: 0;
-    max-width: 68ch;
   }
 
   .label {
@@ -220,7 +209,7 @@
     color: var(--danger);
   }
 
-  button:not(.link) {
+  button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -233,7 +222,7 @@
     font-size: 13px;
   }
 
-  button:not(.link):hover:not(:disabled) {
+  button:hover:not(:disabled) {
     border-color: var(--r-link);
   }
 
@@ -254,20 +243,45 @@
     margin-top: 12px;
   }
 
-  .link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--r-link);
-    font-size: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
   .voices {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 6px;
+  }
+
+  .voices.numbers {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .voices:not(.numbers) button {
+    font-size: 14px;
+  }
+
+  .intro,
+  .warn,
+  .off {
+    max-width: 68ch;
+    margin-bottom: 14px;
+  }
+
+  .warn {
+    color: var(--r-link);
+  }
+
+  details {
+    margin: 14px 0;
+  }
+
+  summary {
+    padding: 4px 0 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  summary strong {
+    margin-left: 4px;
+    color: var(--r-link);
+    font-weight: 600;
   }
 
   .voices button {
@@ -292,17 +306,6 @@
 
   .voices .on small {
     color: inherit;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .foot {
-    margin-top: 18px;
   }
 
   select {

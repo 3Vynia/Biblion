@@ -1,7 +1,7 @@
 import { expect, test, type Frame, type Page } from '@playwright/test'
 import { openPanel } from './settings'
 
-type Call = { cmd: string; args: { say?: { text: string; lang: string; voice: number; speed: number; steps: number } } }
+type Call = { cmd: string; args: { say?: { text: string; lang: string; voice: string; speed: number; steps: number } } }
 const said = (page: Page) =>
   page.evaluate(() => (window as unknown as { __calls: Call[] }).__calls.filter((c) => c.cmd === 'voice_say').map((c) => c.args.say!))
 const bar = (page: Page) => page.getByRole('region', { name: 'Reading aloud' })
@@ -28,10 +28,11 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await openPanel(page, 'Read aloud')
   const panel = page.locator('#voice')
   await expect(panel).toContainText('never sent anywhere')
+  await expect(panel.locator('article')).toHaveCount(3)
   // Nothing goes online until it is allowed.
-  await expect(panel.getByRole('button', { name: 'Download the voices' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Download Supertonic 3' })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Turn on downloads' }).click()
-  await panel.getByRole('button', { name: 'Download the voices' }).click()
+  await panel.getByRole('button', { name: 'Download Supertonic 3' }).click()
   await page.waitForTimeout(400)
   await panel.getByRole('button', { name: 'Pause' }).click()
   await expect(panel).toContainText('Paused')
@@ -40,11 +41,27 @@ test('the voices are downloaded when asked, and the download can wait', async ({
 
   // Choosing a voice lets one hear it.
   await panel.getByRole('radio', { name: 'Voice 7, a man' }).click()
-  await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe(6)
+  await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('6')
 
-  await panel.getByRole('button', { name: 'Remove voices…' }).click()
+  // Another model takes its place once it is here, and not before.
+  await expect(panel.getByRole('button', { name: 'Use Kokoro' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Download Kokoro' }).click()
+  await panel.getByRole('button', { name: 'Use Kokoro' }).click()
+  await panel.getByRole('radio', { name: 'Voice Bella, a woman' }).click()
+  await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('af_bella')
+
+  // What was downloaded can be seen and removed in one place.
+  await openPanel(page, 'Privacy & online')
+  const kept = page.locator('#privacy .thing').filter({ hasText: 'Voices,' })
+  await expect(kept).toHaveCount(2)
+  await page.getByRole('button', { name: 'Remove “Kokoro”' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(kept).toHaveCount(1)
+  await openPanel(page, 'Read aloud')
+
+  await panel.getByRole('button', { name: 'Remove “Supertonic 3”' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove voices' }).click()
-  await expect(panel.getByRole('button', { name: 'Download the voices' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Download Supertonic 3' })).toBeVisible()
 
   await openPanel(page, 'Privacy & online')
   const allowed = page.getByRole('switch', { name: 'Download voices' })
@@ -122,7 +139,7 @@ test('it starts where the reader asks, in the language and style chosen', async 
   await bar(page).getByRole('button', { name: 'Voice settings' }).click()
   const panel = page.getByRole('complementary', { name: 'Read aloud' })
   await panel.getByRole('button', { name: 'Mystery' }).click()
-  await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe(6)
+  await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('6')
   await panel.getByLabel('Language of this book').selectOption('fr')
   await expect.poll(async () => (await said(page)).at(-1)?.lang).toBe('fr')
   await expect(bar(page)).toBeVisible()
@@ -145,4 +162,19 @@ test('the page can be left and found again', async ({ page }) => {
   await bar(page).getByRole('button', { name: 'Read from this page' }).click()
   await expect.poll(() => marked(frame())).not.toBe(first)
   await expect(bar(page).locator('.sentence')).toBeVisible()
+})
+
+test('each book is read by a voice that speaks its language', async ({ page }) => {
+  // Only Spanish is here, and the book is in English.
+  await openReader(page, '?voices=pocket-es')
+  await page.keyboard.press('l')
+  const panel = page.getByRole('complementary', { name: 'Read aloud' })
+  await expect(panel).toContainText('None of your voices speaks English')
+  await panel.getByRole('button', { name: 'Turn on downloads' }).or(panel.getByText('To get more voices')).first().waitFor()
+
+  // Kokoro was not chosen, but it can.
+  await openReader(page, '?voices=kokoro,pocket-es')
+  await page.keyboard.press('l')
+  await expect(bar(page)).toBeVisible()
+  await expect.poll(async () => (await said(page))[0]?.voice).toBe('af_heart')
 })

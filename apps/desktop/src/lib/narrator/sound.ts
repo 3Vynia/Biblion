@@ -3,15 +3,19 @@
 
 import { STYLES, type VoiceStyle } from './settings'
 
-const SAMPLE_RATE = 44_100
 /** The voices come rather quiet. */
 const LOUDER = 1.9
 
-export function samples(pcm: ArrayBuffer): Float32Array<ArrayBuffer> {
+export interface Sound {
+  data: Float32Array<ArrayBuffer>
+  rate: number
+}
+
+export function samples(pcm: ArrayBuffer, rate: number): Sound {
   const ints = new Int16Array(pcm, 0, pcm.byteLength >> 1)
   const out = new Float32Array(ints.length)
   for (let i = 0; i < ints.length; i++) out[i] = ints[i] / 32768
-  return out
+  return { data: out, rate }
 }
 
 /** The echo: noise that dies away, darker as it goes. */
@@ -75,9 +79,9 @@ export class VoiceOutput {
   }
 
   /** Plays after `wait` seconds of silence; `ended` is not called if stopped. */
-  play(data: Float32Array<ArrayBuffer>, wait: number, ended: () => void) {
+  play({ data, rate }: Sound, wait: number, ended: () => void) {
     this.stop()
-    const buffer = this.#ctx.createBuffer(1, Math.max(1, data.length), SAMPLE_RATE)
+    const buffer = this.#ctx.createBuffer(1, Math.max(1, data.length), rate)
     buffer.copyToChannel(data, 0)
     const node = this.#ctx.createBufferSource()
     node.buffer = buffer

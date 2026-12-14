@@ -440,6 +440,7 @@ export interface SourceResults {
 
 /** The files of the voices that read aloud. */
 export interface VoiceStatus {
+  id: string
   installed: boolean
   /** Bytes of the whole download, and how many are here already. */
   size: number
@@ -449,8 +450,7 @@ export interface VoiceStatus {
 export interface VoiceSay {
   text: string
   lang: string
-  /** 0 to 9. */
-  voice: number
+  voice: string
   steps: number
   speed: number
 }

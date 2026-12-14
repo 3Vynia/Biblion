@@ -16,8 +16,10 @@
   import { markupToText } from '../lib/dictionary'
   import AudioArt from '../components/AudioArt.svelte'
   import { AUDIO_RATIO, type AudioLook } from '../lib/audioArt'
+  import Downloaded from '../components/Downloaded.svelte'
   import DictionaryStore from '../components/DictionaryStore.svelte'
   import VoicePanel from '../reader/VoicePanel.svelte'
+  import { engineOf } from '../lib/narrator/catalog'
   import { STYLES } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
   import type { AutoBackup, DictionaryInfo } from '../lib/types'
@@ -381,7 +383,7 @@
       .filter(Boolean)
       .join(' · '),
     reading: `${tr(THEMES[r.theme].label)} · ${tr('{font} font', { font: tr(FONTS[r.font].label) })} · ${tr('{percent}% text', { percent: r.fontSize })}`,
-    voice: voices.status?.installed ? tr('Voice {n} · {style}', { n: ui.value.voice.voices[ui.value.voice.style] + 1, style: tr(STYLES[ui.value.voice.style].label) }) : tr('Voices not downloaded'),
+    voice: voices.some ? tr('{voice} · {style}', { voice: engineOf(ui.value.voice.engine).name, style: tr(STYLES[ui.value.voice.style].label) }) : tr('Voices not downloaded'),
     dictionaries: `${tr('{n} offline', { n: dictionaries.installed.length })} · ${ui.value.onlineWords ? tr('online lookups on') : tr('online lookups off')}`,
     ambience: ambience.playing ? tr('Playing · {name}', { name: ambience.active ? sceneName(ambience.active) : tr('your mix') }) : tr('Not playing'),
     backup: autoBackup
@@ -887,7 +889,7 @@
 
       <h3>{tr('Voices')}</h3>
       <div class="card">
-        <Switch label={tr('Download voices')} description={tr('Gets the voices that read aloud from Hugging Face, only when you ask. They work offline after that, and what you read is never sent.')} checked={voices.enabled} onchange={(v) => voices.set(v).catch(() => {})} />
+        <Switch label={tr('Download voices')} description={tr('Gets the voices that read aloud from Hugging Face and GitHub, only when you ask. They work offline after that, and what you read is never sent.')} checked={voices.enabled} onchange={(v) => voices.set(v).catch(() => {})} />
       </div>
 
       <h3>{tr('Book details')}</h3>
@@ -919,6 +921,9 @@
           />
         {/each}
       </div>
+
+      <h3>{tr('On this computer')}</h3>
+      <div class="card"><Downloaded onstore={(id) => show(id)} /></div>
     </section>
 
     <!-- Keyboard -->

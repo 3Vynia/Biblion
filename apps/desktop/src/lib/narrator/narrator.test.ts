@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_VOICE, normalizeVoice, voiceLanguage } from './settings'
+import { speakerFor } from './catalog'
+import { DEFAULT_VOICE, normalizeVoice, voiceLanguage, voiceOf } from './settings'
 import { piecesOf, quickStart, sentencesOf } from './text'
 
 const cut = (text: string, places: [number, number][]) => places.map(([a, b]) => text.slice(a, b))
@@ -48,13 +49,26 @@ describe('pieces', () => {
 describe('voice settings', () => {
   it('survive anything stored', () => {
     expect(normalizeVoice(null)).toEqual(DEFAULT_VOICE)
-    expect(normalizeVoice({ style: 'x', voices: { natural: 99, mystery: 9 }, speed: 9, pause: -1, quality: 'best', languages: { 1: 'es', 2: 'tlh' } })).toEqual({
+    expect(normalizeVoice({ engine: 'x', style: 'x', voices: { pocket: { natural: 'nobody', mystery: 'alba' } }, speed: 9, pause: -1, quality: 'best', languages: { 1: 'es', 2: 'tlh' } })).toEqual({
       ...DEFAULT_VOICE,
-      voices: { natural: 0, mystery: 9 },
+      voices: { ...DEFAULT_VOICE.voices, pocket: { natural: 'lola', mystery: 'alba' } },
       speed: 1.8,
       pause: 0,
       languages: { 1: 'es' },
     })
+  })
+
+  it('keep the voices chosen before there were more models', () => {
+    expect(normalizeVoice({ voices: { natural: 3, mystery: 99 } }).voices.supertonic).toEqual({ natural: '3', mystery: '6' })
+  })
+
+  it('find who speaks a language', () => {
+    const have = (...ids: string[]) => ids.map((id) => ({ id, installed: true, size: 1, done: 1 }))
+    expect(speakerFor('es', 'pocket', have('kokoro', 'pocket-es'))?.pack).toBe('pocket-es')
+    expect(speakerFor('en', 'pocket', have('kokoro', 'pocket-es'))?.pack).toBe('kokoro')
+    expect(speakerFor('fr', 'pocket', have('kokoro', 'pocket-es'))).toBeNull()
+    expect(voiceOf(DEFAULT_VOICE, 'kokoro', 'es')).toEqual({ voice: 'ef_dora', lang: 'es-419' })
+    expect(voiceOf(DEFAULT_VOICE, 'kokoro', 'en')).toEqual({ voice: 'af_heart', lang: 'en' })
   })
 
   it('understand the language of a book', () => {

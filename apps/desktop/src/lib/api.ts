@@ -153,10 +153,10 @@ export const api = {
   setOnlineVoices: (on: boolean) => invoke<void>('set_online_voices', { on }),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
   dictionaryOffers: () => invoke<DictionaryOffers>('dictionary_offers'),
-  voiceStatus: () => invoke<VoiceStatus>('voice_status'),
-  removeVoice: () => invoke<VoiceStatus>('remove_voice'),
+  voiceStatus: () => invoke<VoiceStatus[]>('voice_status'),
+  removeVoice: (id: string) => invoke<VoiceStatus[]>('remove_voice', { id }),
   /** One sentence as sound: 16-bit samples, one channel, 44.1 kHz. */
-  voiceSay: (say: VoiceSay) => invoke<ArrayBuffer>('voice_say', { say }),
+  voiceSay: (pack: string, say: VoiceSay) => invoke<ArrayBuffer>('voice_say', { pack, say }),
   voiceCancel: () => invoke<void>('voice_cancel'),
   voiceStop: () => invoke<void>('voice_stop'),
   removeDictionary: (id: string) => invoke<DictionaryInfo[]>('remove_dictionary', { id }),

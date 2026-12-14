@@ -28,6 +28,7 @@
   import NarratorBar from './NarratorBar.svelte'
   import VoicePanel from './VoicePanel.svelte'
   import { narrator, type Reading } from '../lib/narrator/narrator.svelte'
+  import { speakerFor } from '../lib/narrator/catalog'
   import { voiceLanguage } from '../lib/narrator/settings'
   import { ChapterText } from '../lib/narrator/text'
   import { voices } from '../lib/narrator/voices.svelte'
@@ -415,7 +416,7 @@
 
   async function listen(from?: Range) {
     clearSelection()
-    if (!(await voices.load())?.installed) {
+    if (!speakerFor(spoken, ui.value.voice.engine, await voices.load())) {
       panel = 'voice'
       barsVisible = true
       return
@@ -755,7 +756,7 @@
           <AmbiencePanel compact />
         {:else if panel === 'voice'}
           <h3>{tr('Read aloud')}</h3>
-          <VoicePanel {book} {bookLanguage} onstart={() => listen()} />
+          <VoicePanel {book} {bookLanguage} lang={spoken} onstart={() => listen()} />
         {:else if panel === 'search'}
           <h3>{tr('Search')}</h3>
           <SearchPanel {view} ongo={(cfi) => view.goTo(cfi)} />

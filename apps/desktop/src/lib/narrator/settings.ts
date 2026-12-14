@@ -1,14 +1,18 @@
 // How books are read aloud: the voices and what can be chosen of them.
 
 import { msg } from '../i18n.svelte'
+import { ENGINES, VOICE_SETS, voiceSet, voicesOf, type EngineId } from './catalog'
 
 export type VoiceStyle = 'natural' | 'mystery'
 export type VoiceQuality = 'auto' | 'fast' | 'high'
 
 export interface VoiceSettings {
+  engine: EngineId
   style: VoiceStyle
-  /** The voice of each style, 0 to 9. */
-  voices: Record<VoiceStyle, number>
+  /** The voice of each style, in each set of voices (see the catalog). */
+  voices: Record<string, Record<VoiceStyle, string>>
+  /** How Kokoro says the Spanish “c” and “z”. */
+  accent: 'spain' | 'america'
   speed: number
   quality: VoiceQuality
   /** Seconds of silence between paragraphs. */
@@ -20,8 +24,15 @@ export interface VoiceSettings {
 }
 
 export const DEFAULT_VOICE: VoiceSettings = {
+  engine: 'supertonic',
   style: 'natural',
-  voices: { natural: 0, mystery: 6 },
+  voices: {
+    supertonic: { natural: '0', mystery: '6' },
+    'kokoro-es': { natural: 'ef_dora', mystery: 'em_alex' },
+    'kokoro-en': { natural: 'af_heart', mystery: 'am_fenrir' },
+    pocket: { natural: 'lola', mystery: 'charles' },
+  },
+  accent: 'america',
   speed: 1,
   quality: 'auto',
   pause: 0.6,
@@ -29,20 +40,13 @@ export const DEFAULT_VOICE: VoiceSettings = {
   languages: {},
 }
 
-/** The first five are women's voices and the rest men's. */
-export const VOICE_COUNT = 10
-export const isWoman = (voice: number) => voice < 5
-
 export const VOICE_SPEED = { min: 0.7, max: 1.8, step: 0.05 }
 export const VOICE_PAUSE = { min: 0, max: 2, step: 0.1 }
 /** Books whose language is remembered; the oldest is forgotten first. */
 const MAX_LANGUAGES = 300
 
-/** Same list as `LANGUAGES` in crates/biblion-voice. */
-export const VOICE_LANGUAGES = [
-  'ar', 'bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it',
-  'ja', 'ko', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi',
-]
+/** The ones some model speaks. */
+export const VOICE_LANGUAGES: string[] = [...new Set(ENGINES.flatMap((e) => e.packs.flatMap((p) => p.langs)))].sort()
 
 /**
  * What a style does to the voice. The pitch goes down by playing the sound
@@ -70,15 +74,26 @@ export function normalizeVoice(raw: unknown): VoiceSettings {
   const number = (v: unknown, { min, max }: { min: number; max: number }, or: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(max, Math.max(min, v)) * 100) / 100 : or
   const voices = (r.voices && typeof r.voices === 'object' ? r.voices : {}) as Record<string, unknown>
-  const voice = (v: unknown, or: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < VOICE_COUNT ? (v as number) : or)
+  const voice = (set: string, style: VoiceStyle) => {
+    // Before there were more models, only the numbers of the first one.
+    const v = set === 'supertonic' && typeof voices[style] === 'number' ? String(voices[style]) : (voices[set] as Record<string, unknown> | undefined)?.[style]
+    return voicesOf(set).find((x) => x.id === v)?.id ?? d.voices[set][style]
+  }
   const languages = r.languages && typeof r.languages === 'object' ? Object.entries(r.languages as Record<string, unknown>) : []
   return {
+    engine: ENGINES.find((e) => e.id === r.engine)?.id ?? d.engine,
     style: r.style === 'mystery' ? 'mystery' : 'natural',
-    voices: { natural: voice(voices.natural, d.voices.natural), mystery: voice(voices.mystery, d.voices.mystery) },
+    voices: Object.fromEntries(VOICE_SETS.map((set) => [set, { natural: voice(set, 'natural'), mystery: voice(set, 'mystery') }])),
+    accent: r.accent === 'spain' || r.accent === 'america' ? r.accent : d.accent,
     speed: number(r.speed, VOICE_SPEED, d.speed),
     quality: r.quality === 'fast' || r.quality === 'high' ? r.quality : 'auto',
     pause: number(r.pause, VOICE_PAUSE, d.pause),
     duck: typeof r.duck === 'boolean' ? r.duck : d.duck,
     languages: Object.fromEntries(languages.filter((e): e is [string, string] => VOICE_LANGUAGES.includes(e[1] as string)).slice(-MAX_LANGUAGES)),
   }
+}
+
+/** What to ask for, besides the words. */
+export function voiceOf(s: VoiceSettings, engine: EngineId, lang: string) {
+  return { voice: s.voices[voiceSet(engine, lang)][s.style], lang: engine === 'kokoro' && lang === 'es' && s.accent === 'america' ? 'es-419' : lang }
 }

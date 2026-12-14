@@ -600,10 +600,10 @@ declare global {
 window.__calls = []
 
 // Voices: `?voices` has them downloaded already.
-const VOICE_SIZE = 145_310_775
-let voiceDone = typeof location !== 'undefined' && new URLSearchParams(location.search).has('voices') ? VOICE_SIZE : 0
+const VOICE_PACKS: Record<string, number> = { 'supertonic-3': 145_310_775, kokoro: 104_727_982, 'pocket-es': 387_154_789, 'pocket-en': 387_153_249, 'pocket-de': 387_153_728, 'pocket-it': 387_153_972, 'pocket-pt': 387_154_895 }
+const voicePacks = new Set<string>((typeof location !== 'undefined' && new URLSearchParams(location.search).get('voices')?.split(',').map((v) => v || 'supertonic-3')) || [])
 let onlineVoices = false
-const voiceStatus = () => ({ installed: voiceDone === VOICE_SIZE, size: VOICE_SIZE, done: voiceDone })
+const voiceStatus = () => Object.entries(VOICE_PACKS).map(([id, size]) => ({ id, size, installed: voicePacks.has(id), done: voicePacks.has(id) ? size : 0 }))
 // The list of downloads: one step every 150 ms, one at a time. The network
 // is "cut" while `window.__offline` is true.
 let downloadList: DownloadItem[] = []
@@ -621,7 +621,7 @@ setInterval(() => {
 }, 150)
 function finishDownload(d: DownloadItem) {
   d.state = 'done'
-  if (d.kind === 'voice') voiceDone = VOICE_SIZE
+  if (d.kind === 'voice') voicePacks.add(d.id)
   else if (d.kind === 'dictionary') {
     const offer = DICTIONARY_OFFERS.find((o) => o.id === d.id)!
     dictionaries = dictionaries
@@ -631,10 +631,11 @@ function finishDownload(d: DownloadItem) {
 }
 
 /** A soft tone, short enough for the tests: 12 ms for each letter. */
-async function sayMock(say: { text: string; voice: number }) {
+async function sayMock(pack: string, say: { text: string; voice: string }) {
+  const rate = pack === 'supertonic-3' ? 44_100 : 24_000
   await new Promise((r) => setTimeout(r, 30))
-  const sound = new Int16Array(Math.round(say.text.length * 0.012 * 44_100))
-  for (let i = 0; i < sound.length; i++) sound[i] = Math.sin((i / 44_100) * (330 - say.voice * 20) * 2 * Math.PI) * 3000
+  const sound = new Int16Array(Math.round(say.text.length * 0.012 * rate))
+  for (let i = 0; i < sound.length; i++) sound[i] = Math.sin((i / rate) * (330 - say.voice.charCodeAt(0)) * 2 * Math.PI) * 3000
   return sound.buffer
 }
 
@@ -994,10 +995,10 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'voice_status':
       return voiceStatus()
     case 'remove_voice':
-      voiceDone = 0
+      voicePacks.delete(args.id as string)
       return voiceStatus()
     case 'voice_say':
-      return sayMock(args.say as { text: string; voice: number })
+      return sayMock(args.pack as string, args.say as { text: string; voice: string })
     case 'voice_cancel':
     case 'voice_stop':
       return null
