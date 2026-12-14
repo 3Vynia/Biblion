@@ -166,6 +166,11 @@ export const api = {
   getAmbienceSettings: () => invoke<unknown>('get_ambience_settings'),
   getWatchFolders: () => invoke<boolean>('get_watch_folders'),
   getMusic: () => invoke<MusicLibrary>('get_music'),
+  /** Some seconds of a track, for `songs.ts`. */
+  musicPiece: (track: number, from: number, seconds: number) => invoke<ArrayBuffer>('music_piece', { track, from, seconds }),
+  musicClose: () => invoke<void>('music_close'),
+  /** The notes of an instrument of the ambience. */
+  instrument: (name: string) => invoke<ArrayBuffer>('instrument', { name }),
   /** Sets (or with null forgets) the music folder; returns its tracks. */
   setMusicFolder: (path: string | null) => invoke<MusicLibrary>('set_music_folder', { path }),
   exportBackup: (path: string) => invoke<BackupSummary>('export_backup', { path }),

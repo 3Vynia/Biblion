@@ -7,12 +7,14 @@
 
   interface Props {
     size?: number
+    /** Three colours; those of the mood without it. */
+    colors?: [string, string, string]
   }
 
-  let { size = 160 }: Props = $props()
+  let { size = 160, colors: own }: Props = $props()
 
   let canvas: HTMLCanvasElement
-  const colors = $derived(palette(ambience.value.soundscape.mode, new Date().getHours()))
+  const colors = $derived(own ?? palette(ambience.value.soundscape.mode, new Date().getHours()))
 
   onMount(() => {
     const ctx = canvas.getContext('2d')!
@@ -23,11 +25,19 @@
     let frame = 0
     let smooth = 0
     let raf = 0
+    let last = 0
     const still = reducedMotion()
-    const draw = () => {
+    const draw = (now = 0) => {
+      // Thirty times a second is enough for a light this soft, and none when
+      // nothing moves.
+      if (now - last < 32 && last) {
+        raf = requestAnimationFrame(draw)
+        return
+      }
+      last = now
       const level = ambience.playing ? ambience.level() : 0
-      smooth += (level - smooth) * 0.08
-      const t = still ? 0 : frame++ / 60
+      smooth += (level - smooth) * 0.15
+      const t = still ? 0 : frame++ / 30
       const r = size / 2
       ctx.clearRect(0, 0, size, size)
       ctx.globalCompositeOperation = 'lighter'
@@ -51,10 +61,22 @@
         ctx.fill()
       }
       ctx.globalCompositeOperation = 'source-over'
-      raf = requestAnimationFrame(draw)
+      raf = ambience.playing || smooth > 0.01 ? requestAnimationFrame(draw) : 0
+    }
+    wake = () => {
+      if (!raf) draw()
     }
     draw()
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      wake = null
+      cancelAnimationFrame(raf)
+    }
+  })
+
+  let wake: (() => void) | null = null
+  $effect(() => {
+    void [ambience.playing, colors]
+    wake?.()
   })
 </script>
 

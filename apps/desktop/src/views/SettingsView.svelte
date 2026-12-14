@@ -797,7 +797,7 @@
         {tr('A soundscape made live for reading: it never repeats, follows the time of day and answers your page turns. Mix in rain, a fireplace or the sea, add your own music, and let it fade out with the sleep timer.')}
       </p>
       <div class="card ambience-card">
-        <AmbiencePanel tabs />
+        <AmbiencePanel />
       </div>
     </section>
 

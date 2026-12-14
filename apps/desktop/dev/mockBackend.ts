@@ -489,6 +489,30 @@ async function mockCover(id: number): Promise<ArrayBuffer> {
 }
 let autoBackup = true
 let musicFolder: string | null = null
+
+const sounds = (head: number[], n: number, f: (i: number) => number) => {
+  const out = new ArrayBuffer(12 + n * 2)
+  new Uint32Array(out, 0, 3).set(head)
+  const samples = new Int16Array(out, 12)
+  for (let i = 0; i < n; i++) samples[i] = f(i) * 32000
+  return out
+}
+/** Songs of twenty seconds: one tone each. */
+function pieceMock(track: number, from: number, seconds: number) {
+  const [rate, lasts] = [8000, 20]
+  const n = Math.max(0, Math.min(seconds, lasts - from)) * rate
+  return sounds([rate, lasts * 1000, Number(from + seconds >= lasts)], n * 2, (i) => 0.2 * Math.sin(((i >> 1) / rate) * (220 + track * 40) * 2 * Math.PI))
+}
+/** Plucked tones instead of the recordings, or the recordings if they are there. */
+async function instrumentMock(name: string) {
+  const { INSTRUMENTS } = await import('../src/lib/ambience/band')
+  const { notes, slot } = INSTRUMENTS[name as keyof typeof INSTRUMENTS]
+  const rate = 8000
+  return sounds([rate, 1, 0], notes.length * slot * rate, (i) => {
+    const t = (i % (slot * rate)) / rate
+    return 0.6 * Math.exp(-t * 1.5) * Math.sin(t * 440 * 2 ** ((notes[Math.floor(i / (slot * rate))] - 69) / 12) * 2 * Math.PI)
+  })
+}
 let audioRoots: string[] = []
 const MOCK_TRACKS = ['Morning light', 'Slow river', 'Reading by the window', 'Night garden'].map((title, index) => ({
   index,
@@ -1038,6 +1062,12 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return '/data/backups'
     case 'get_music':
       return { folder: musicFolder, tracks: musicFolder ? MOCK_TRACKS : [] }
+    case 'music_close':
+      return null
+    case 'music_piece':
+      return pieceMock(args.track as number, args.from as number, args.seconds as number)
+    case 'instrument':
+      return instrumentMock(args.name as string)
     case 'set_music_folder':
       musicFolder = (args.path as string | null) ?? null
       return { folder: musicFolder, tracks: musicFolder ? MOCK_TRACKS : [] }

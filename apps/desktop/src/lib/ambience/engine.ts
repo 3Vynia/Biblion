@@ -1,8 +1,12 @@
-// Web Audio engine for the ambience: a generative soundscape plus optional
-// textures, all synthesised live (no recordings), into one limited output.
+// Web Audio engine for the ambience: the band (or the glow, made of plain
+// waves), the sounds of places, made live, and the user's music, into one
+// limited output.
 
 import { chordNotes, melodyNote, midiToHz, nextChord, scapeParams, type ScapeParams } from './composer'
 import { noiseSamples, rng, type NoiseColor } from './noise'
+import { Band, type LoadInstrument } from './player'
+import { Songs, type LoadPiece, type Song } from './songs'
+import type { Playing } from './band'
 import type { AmbienceSettings, LayerId, LayerState, SoundscapeState } from './settings'
 
 const FADE = 1.2 // seconds for volume changes
@@ -35,13 +39,23 @@ function loop(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode
   return src
 }
 
-/** A soft, wide room: stereo noise with an exponential tail. */
-function impulse(ctx: BaseAudioContext, seconds = 4.5): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * seconds)
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
+/** A wide, warm hall: the high sounds die first. */
+function hall(ctx: BaseAudioContext, seconds = 5): AudioBuffer {
+  const rate = ctx.sampleRate
+  const length = Math.floor(rate * seconds)
+  const buffer = ctx.createBuffer(2, length, rate)
+  const wait = Math.floor(rate * 0.022)
   for (let ch = 0; ch < 2; ch++) {
-    const data = noiseSamples('pink', length, ch + 11)
-    for (let i = 0; i < length; i++) data[i] *= Math.pow(1 - i / length, 3.2) * 0.6
+    const noise = noiseSamples('white', length, ch + 11)
+    const data = new Float32Array(length)
+    let [a, b, low] = [0, 0, 0]
+    for (let i = 0; i < length - wait; i++) {
+      const t = i / rate
+      if (!(i % 64)) low = 1 - Math.exp((-2 * Math.PI * (350 + 6000 * Math.exp(-t * 1.7))) / rate)
+      a += low * (noise[i] - a)
+      b += low * (a - b)
+      data[i + wait] = b * Math.min(1, t / 0.04) * Math.exp((-6.2 * t) / seconds) * Math.min(1, (seconds - t) / 0.3)
+    }
     buffer.copyToChannel(data, ch)
   }
   return buffer
@@ -81,10 +95,10 @@ interface Context {
 function burst(
   c: Context,
   dest: AudioNode,
-  opts: { color?: NoiseColor; type: BiquadFilterType; freq: number; q?: number; gain: number; attack: number; decay: number; pan?: number; sweepTo?: number },
+  opts: { at?: number; color?: NoiseColor; type: BiquadFilterType; freq: number; q?: number; gain: number; attack: number; decay: number; pan?: number; sweepTo?: number },
 ) {
   const { ctx } = c
-  const t = ctx.currentTime + 0.01
+  const t = ctx.currentTime + 0.01 + (opts.at ?? 0)
   const src = ctx.createBufferSource()
   src.buffer = c.noise[opts.color ?? 'white']
   const filter = ctx.createBiquadFilter()
@@ -307,29 +321,71 @@ class Soundscape {
 
 // ───────────────────────────── Textures ─────────────────────────────
 
+/** Brings every sound to a similar loudness (measured). */
+const LOUDER: Partial<Record<LayerId, number>> = { birds: 4, chimes: 2.6, vinyl: 2.6, stream: 2.1, night: 2, wind: 1.6, cat: 1.4, rain: 1.2 }
+
 /** One optional sound layer; `tone` (0 – 1) sets its character. */
 class Texture {
   #c: Context
   #gain: GainNode
+  #louder: number
   #timers = new Timers()
   #sources: AudioScheduledSourceNode[] = []
   #tone: number
   #retone: ((tone: number) => void) | null = null
+  /** Comes and goes slowly, when the sounds are let live. */
+  #sway: GainNode
+  #drift: boolean
+  #send: GainNode | null = null
 
-  constructor(c: Context, id: LayerId, state: LayerState) {
+  constructor(c: Context, id: LayerId, state: LayerState, drift: boolean) {
     this.#c = c
     this.#tone = state.tone
     this.#gain = c.ctx.createGain()
     this.#gain.gain.value = 0.0001
-    this.#gain.connect(c.out)
+    this.#sway = c.ctx.createGain()
+    this.#gain.connect(this.#sway).connect(c.out)
+    this.#drift = drift
+    this.#louder = LOUDER[id] ?? 1
     this.#build(id)
-    this.update(state)
+    this.update(state, drift)
+    this.#timers.every(9, 20, () => {
+      if (this.#drift) this.#sway.gain.setTargetAtTime(between(0.6, 1.12), c.ctx.currentTime, between(3, 7))
+    })
   }
 
-  update(state: LayerState) {
+  /** Also heard in the hall: for what is far away. */
+  #far(level: number) {
+    this.#send = this.#c.ctx.createGain()
+    this.#send.gain.value = level
+    this.#sway.connect(this.#send).connect(this.#c.reverb)
+  }
+
+  update(state: LayerState, drift: boolean) {
+    if (this.#drift && !drift) this.#sway.gain.setTargetAtTime(1, this.#c.ctx.currentTime, 1)
+    this.#drift = drift
     this.#tone = state.tone
     this.#retone?.(state.tone)
-    this.#gain.gain.setTargetAtTime(Math.max(0.0001, state.volume), this.#c.ctx.currentTime, FADE)
+    this.#gain.gain.setTargetAtTime(Math.max(0.0001, state.volume * this.#louder), this.#c.ctx.currentTime, FADE)
+  }
+
+  /** One short clear sound, which may slide to another height. */
+  #ping(o: { at?: number; freq: number; to?: number; gain: number; attack: number; decay: number; pan: number }) {
+    const { ctx } = this.#c
+    const start = ctx.currentTime + 0.01 + (o.at ?? 0)
+    const end = start + o.attack + o.decay
+    const osc = ctx.createOscillator()
+    osc.frequency.setValueAtTime(o.freq, start)
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, end)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0.0001, start)
+    env.gain.exponentialRampToValueAtTime(o.gain, start + o.attack)
+    env.gain.exponentialRampToValueAtTime(0.0001, end)
+    const pan = ctx.createStereoPanner()
+    pan.pan.value = o.pan
+    osc.connect(env).connect(pan).connect(this.#gain)
+    osc.start(start)
+    osc.stop(end + 0.02)
   }
 
   #noise(color: NoiseColor, filters: [BiquadFilterType, number, number?][], level: number): { gain: GainNode; filters: BiquadFilterNode[] } {
@@ -361,6 +417,124 @@ class Texture {
       case 'white':
         this.#noise(id, [['lowpass', id === 'white' ? 9000 : 6000]], id === 'white' ? 0.18 : 0.45)
         break
+      case 'green': {
+        // The middle of the sea: no rumble and no hiss.
+        this.#noise('pink', [['highpass', 180, 0.5], ['lowpass', 1400, 0.5]], 0.8)
+        break
+      }
+      case 'stream': {
+        const bed = this.#noise('pink', [['highpass', 500], ['lowpass', 2600]], 0.22)
+        this.#retone = (tone) => {
+          bed.filters[1].frequency.setTargetAtTime(1800 + tone * 3500, c.ctx.currentTime, 1)
+          bed.gain.gain.setTargetAtTime(0.1 + tone * 0.3, c.ctx.currentTime, 1)
+        }
+        // Bubbles: each one rings higher as it closes.
+        this.#timers.every(0.02, 0.16, () => {
+          if (random() > 0.45 + t() * 0.5) return
+          const freq = between(380, 1500)
+          this.#ping({ freq, to: freq * between(1.15, 1.7), gain: between(0.015, 0.06), attack: 0.004, decay: between(0.03, 0.11), pan: between(-0.8, 0.8) })
+        })
+        break
+      }
+      case 'birds': {
+        this.#far(0.5)
+        // A few birds, each with its own song and its own tree.
+        const birds = Array.from({ length: 5 }, () => ({
+          freq: between(2100, 4600),
+          pan: between(-0.9, 0.9),
+          far: between(0.35, 1),
+          song: Array.from({ length: 2 + Math.floor(random() * 5) }, () => ({ step: between(0.82, 1.3), slide: between(0.75, 1.35), long: between(0.05, 0.16), wait: between(0.02, 0.12) })),
+        }))
+        this.#timers.every(0.8, 4.5, () => {
+          if (random() > 0.35 + t() * 0.6) return
+          const bird = birds[Math.floor(random() * (1 + Math.round(t() * 4)))]
+          let at = 0
+          const times = random() < 0.35 ? 2 : 1
+          for (let k = 0; k < times; k++)
+            for (const n of bird.song) {
+              const freq = Math.min(6500, bird.freq * n.step)
+              this.#ping({ at, freq, to: freq * n.slide, gain: 0.05 * bird.far * between(0.7, 1), attack: n.long * 0.3, decay: n.long * 0.9, pan: bird.pan })
+              at += n.long * 1.2 + n.wait
+            }
+        })
+        break
+      }
+      case 'chimes': {
+        this.#far(0.9)
+        const tubes = [0, 2, 4, 7, 9, 12].map((d) => 740 * 2 ** (d / 12))
+        this.#timers.every(2.5, 9, () => {
+          if (random() > 0.4 + t() * 0.55) return
+          // A breath of wind touches some of them.
+          const hits = 1 + Math.floor(random() * (2 + t() * 5))
+          let at = 0
+          for (let i = 0; i < hits; i++) {
+            const freq = tubes[Math.floor(random() * tubes.length)]
+            const gain = between(0.015, 0.05)
+            const pan = between(-0.6, 0.6)
+            for (const [k, level, long] of [[1, 1, 4.5], [2.76, 0.4, 2.2], [5.4, 0.15, 0.9]]) this.#ping({ at, freq: freq * k, gain: gain * level, attack: 0.002, decay: long * between(0.8, 1.2), pan })
+            at += between(0.07, 0.5)
+          }
+        })
+        break
+      }
+      case 'cat': {
+        // The throat beats some 25 times a second, in and out with each breath.
+        const purr = this.#noise('brown', [['lowpass', 420, 0.6], ['highpass', 45, 0.5]], 0)
+        const beat = c.ctx.createOscillator()
+        beat.type = 'triangle'
+        beat.frequency.value = 25
+        const depth = c.ctx.createGain()
+        depth.gain.value = 0
+        beat.connect(depth).connect(purr.gain.gain)
+        beat.start()
+        this.#sources.push(beat)
+        let into = false
+        const breathe = () => {
+          into = !into
+          const now = c.ctx.currentTime
+          const long = between(1.15, 1.5) * (1.25 - t() * 0.4)
+          const level = (into ? 0.42 : 0.62) * (0.6 + t() * 0.6)
+          beat.frequency.setTargetAtTime(into ? 27 : 23.5, now, 0.08)
+          for (const [param, v] of [[purr.gain.gain, level * 0.55], [depth.gain, level * 0.5]] as const) {
+            param.setTargetAtTime(v, now, 0.16)
+            param.setTargetAtTime(v * 0.12, now + long * 0.8, 0.07)
+          }
+          this.#timers.after(long, breathe)
+        }
+        breathe()
+        break
+      }
+      case 'train': {
+        this.#far(0.12)
+        const roll = this.#noise('brown', [['lowpass', 260], ['highpass', 35]], 0.55)
+        const air = this.#noise('pink', [['bandpass', 900, 0.5]], 0.04)
+        this.#retone = (tone) => {
+          roll.filters[0].frequency.setTargetAtTime(200 + tone * 260, c.ctx.currentTime, 2)
+          air.gain.gain.setTargetAtTime(0.02 + tone * 0.07, c.ctx.currentTime, 2)
+        }
+        // Two axles over each joint of the rails, and the next carriage.
+        const joint = () => {
+          const apart = 0.2 - t() * 0.09
+          for (const [at, level] of [[0, 1], [apart, 0.8], [apart * 3.4, 0.45], [apart * 4.4, 0.35]]) {
+            burst(c, this.#gain, { at, color: 'brown', type: 'bandpass', freq: 130, q: 1.2, gain: 0.5 * level, attack: 0.004, decay: 0.11, pan: -0.1 })
+            burst(c, this.#gain, { at, type: 'bandpass', freq: between(900, 1300), q: 2, gain: 0.05 * level, attack: 0.002, decay: 0.035, pan: 0.1 })
+          }
+          this.#timers.after((1.9 - t() * 0.95) * between(0.985, 1.015), joint)
+        }
+        joint()
+        break
+      }
+      case 'vinyl': {
+        const hiss = this.#noise('pink', [['highpass', 900], ['lowpass', 7000]], 0.025)
+        this.#noise('brown', [['lowpass', 70]], 0.12)
+        this.#retone = (tone) => hiss.gain.gain.setTargetAtTime(0.015 + tone * 0.035, c.ctx.currentTime, 1)
+        this.#timers.every(0.03, 0.4, () => {
+          if (random() > 0.25 + t() * 0.65) return
+          const big = random() < 0.05
+          burst(c, this.#gain, { type: 'bandpass', freq: between(big ? 700 : 2000, big ? 1500 : 6500), q: 1.2, gain: big ? between(0.1, 0.2) : between(0.015, 0.08), attack: 0.0006, decay: big ? 0.02 : between(0.002, 0.007), pan: between(-0.4, 0.4) })
+        })
+        break
+      }
       case 'rain': {
         const bed = this.#noise('pink', [['highpass', 400], ['lowpass', 4000]], 0.35)
         this.#retone = (tone) => {
@@ -474,65 +648,44 @@ class Texture {
     setTimeout(() => {
       this.#sources.forEach((s) => s.stop())
       this.#gain.disconnect()
+      this.#sway.disconnect()
+      this.#send?.disconnect()
     }, 3000)
   }
 }
 
 // ───────────────────────────── Engine ─────────────────────────────
 
-/**
- * The user's music: an <audio> element fed into the mix, so the master
- * volume, the warmth filter, the limiter and the sleep timer apply to it.
- */
-class Music {
-  el = new Audio()
-  #gain: GainNode
-  #c: Context
+/** How much of the hall is heard. */
+const room = (space: number) => 0.12 + space * space * 2.3
 
-  constructor(c: Context, onEnded: () => void, onError: () => void) {
-    this.#c = c
-    this.el.crossOrigin = 'anonymous' // custom scheme: needed to hear it through Web Audio
-    this.el.preload = 'auto'
-    this.el.addEventListener('ended', onEnded)
-    this.el.addEventListener('error', onError)
-    this.#gain = c.ctx.createGain()
-    this.#gain.gain.value = 0.0001
-    c.ctx.createMediaElementSource(this.el).connect(this.#gain).connect(c.out)
-  }
-
-  play(url: string, volume: number) {
-    const now = this.#c.ctx.currentTime
-    if (this.el.src !== url) {
-      this.el.src = url
-      this.#gain.gain.cancelScheduledValues(now)
-      this.#gain.gain.setValueAtTime(0.0001, now) // each track fades in
-    }
-    this.#gain.gain.setTargetAtTime(Math.max(0.0001, volume), now, 0.6)
-    if (this.el.paused) this.el.play().catch(() => {})
-  }
-
-  pause() {
-    this.#gain.gain.setTargetAtTime(0.0001, this.#c.ctx.currentTime, 0.3)
-    setTimeout(() => this.el.pause(), 900)
-  }
-
-  get position(): number {
-    return this.el.duration ? this.el.currentTime / this.el.duration : 0
-  }
+export interface Loaders {
+  instrument: LoadInstrument
+  piece: LoadPiece
 }
 
 export class AmbienceEngine {
-  #music: Music | null = null
+  #songs: Songs | null = null
+  #load: Loaders
+  #room: GainNode | null = null
+  /** The band begins a piece (null: there is no band). */
+  onPiece: ((ensemble: Playing | null) => void) | null = null
+  /** The band ends a piece: true makes it wait for `goOn`. */
+  onPieceEnd: (() => boolean) | null = null
   /** Called when a track ends, or cannot be played (to move on). */
   onTrackEnd: ((failed: boolean) => void) | null = null
 
   #c: Context | null = null
   #master!: GainNode
   #analyser!: AnalyserNode
-  #soundscape: Soundscape | null = null
+  #soundscape: Soundscape | Band | null = null
   #textures = new Map<LayerId, Texture>()
   #settings: AmbienceSettings | null = null
   #levels = new Float32Array(1024)
+
+  constructor(load: Loaders) {
+    this.#load = load
+  }
 
   get running() {
     return !!this.#c && this.#c.ctx.state === 'running'
@@ -558,10 +711,10 @@ export class AmbienceEngine {
     this.#analyser.fftSize = 2048
     this.#master.connect(warm).connect(limiter).connect(this.#analyser).connect(ctx.destination)
     const reverb = ctx.createConvolver()
-    reverb.buffer = impulse(ctx)
-    const reverbOut = ctx.createGain()
-    reverbOut.gain.value = 0.7
-    reverb.connect(reverbOut).connect(this.#master)
+    reverb.buffer = hall(ctx)
+    this.#room = ctx.createGain()
+    this.#room.gain.value = room(this.#settings?.space ?? 0.5)
+    reverb.connect(this.#room).connect(this.#master)
     this.#c = {
       ctx,
       out: this.#master,
@@ -597,9 +750,24 @@ export class AmbienceEngine {
     if (c.ctx.state !== 'running') await c.ctx.resume().catch(() => {})
     this.#master.gain.setTargetAtTime(Math.max(0.0001, s.master * this.#duck), c.ctx.currentTime, FADE)
 
+    this.#room?.gain.setTargetAtTime(room(s.space), c.ctx.currentTime, 0.5)
+
+    const glow = s.soundscape.ensemble === 'glow'
+    if (this.#soundscape && this.#soundscape instanceof Soundscape !== glow) {
+      this.#soundscape.stop()
+      this.#soundscape = null
+    }
     if (s.soundscape.on) {
       if (this.#soundscape) this.#soundscape.update(s.soundscape)
-      else this.#soundscape = new Soundscape(c, s.soundscape)
+      else if (glow) {
+        this.#soundscape = new Soundscape(c, s.soundscape)
+        this.onPiece?.(null)
+      } else {
+        const band = new Band(c, s.soundscape, this.#load.instrument, random)
+        band.onPiece = (e) => this.onPiece?.(e)
+        band.onEnd = () => this.onPieceEnd?.() ?? false
+        this.#soundscape = band
+      }
     } else if (this.#soundscape) {
       this.#soundscape.stop()
       this.#soundscape = null
@@ -607,8 +775,8 @@ export class AmbienceEngine {
 
     for (const [id, layer] of Object.entries(s.layers) as [LayerId, LayerState][]) {
       const current = this.#textures.get(id)
-      if (layer.on && current) current.update(layer)
-      else if (layer.on) this.#textures.set(id, new Texture(c, id, layer))
+      if (layer.on && current) current.update(layer, s.drift)
+      else if (layer.on) this.#textures.set(id, new Texture(c, id, layer, s.drift))
       else if (current) {
         current.stop()
         this.#textures.delete(id)
@@ -616,25 +784,35 @@ export class AmbienceEngine {
     }
   }
 
+  /** Another piece, now. */
+  skipPiece() {
+    if (this.#soundscape instanceof Band) this.#soundscape.skip()
+  }
+
+  /** The band goes on after waiting for a song. */
+  goOn() {
+    if (this.#soundscape instanceof Band) this.#soundscape.resume()
+  }
+
   /** Plays a track of the user's music (null: no music). */
-  async music(url: string | null, volume: number, playing: boolean) {
-    if (!url || !playing) {
-      this.#music?.pause()
+  async music(song: Song | null, volume: number, playing: boolean) {
+    if (!song || !playing) {
+      this.#songs?.pause()
       return
     }
     const c = this.#ensure()
     if (c.ctx.state !== 'running') await c.ctx.resume().catch(() => {})
-    this.#music ??= new Music(
-      c,
-      () => this.onTrackEnd?.(false),
-      () => this.onTrackEnd?.(true),
-    )
-    this.#music.play(url, volume)
+    this.#songs ??= new Songs(c.ctx, c.out, this.#load.piece, { ended: (failed) => this.onTrackEnd?.(failed) })
+    this.#songs.play(song, volume)
   }
 
-  /** How far into the current track, 0 – 1. */
-  musicPosition(): number {
-    return this.#music?.position ?? 0
+  /** Seconds heard of the current track, and those it lasts. */
+  musicTime(): { at: number; lasts: number } {
+    return this.#songs?.time ?? { at: 0, lasts: 0 }
+  }
+
+  musicSeek(part: number, volume: number) {
+    this.#songs?.seek(part, volume)
   }
 
   /** Fades everything out over `seconds` (the sleep timer). */

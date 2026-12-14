@@ -4,6 +4,7 @@
 import { tr } from '../i18n.svelte'
 import { api } from '../api'
 import type { MusicLibrary, Track } from '../types'
+import type { Playing } from './band'
 import { Playlist } from './playlist'
 import { confirm } from '../dialog.svelte'
 import { AmbienceEngine } from './engine'
@@ -15,6 +16,7 @@ import {
   applyScene,
   normalizeAmbience,
   sceneFromMix,
+  surprise,
   type AmbienceSettings,
   type LayerId,
   type LayerState,
@@ -31,7 +33,11 @@ class AmbienceStore {
   playing = $state(false)
   /** When the sleep timer ends (ms since epoch), or null. */
   timerEnds = $state<number | null>(null)
-  #engine = new AmbienceEngine()
+  #engine = new AmbienceEngine({ instrument: api.instrument, piece: api.musicPiece })
+  /** Who plays now (null: no instruments). */
+  band = $state<Playing | null>(null)
+  /** Whose turn it is, when songs and pieces take turns. */
+  turn = $state<'band' | 'song'>('band')
   #saveTimer: ReturnType<typeof setTimeout> | undefined
   #sleepTimer: ReturnType<typeof setTimeout> | undefined
   #loaded: Promise<void> | null = null
@@ -40,19 +46,41 @@ class AmbienceStore {
   track = $state<Track | null>(null)
   #playlist: Playlist | null = null
   #failures = 0
+  #musicOpen = false
 
   constructor() {
+    this.#engine.onPiece = (ensemble) => (this.band = ensemble)
+    this.#engine.onPieceEnd = () => {
+      if (!this.#turns) return false
+      this.turn = 'song'
+      this.#syncMusic()
+      return true
+    }
     this.#engine.onTrackEnd = (failed) => {
       // A track that cannot be played is skipped, unless none can.
       this.#failures = failed ? this.#failures + 1 : 0
       if (failed && this.#failures >= (this.musicLibrary?.tracks.length ?? 0)) {
         console.warn('none of the music tracks can be played')
         this.track = null
+        this.#toBand()
         this.#syncMusic()
         return
       }
+      if (!failed) this.#toBand()
       this.nextTrack()
     }
+  }
+
+  /** Songs and pieces take turns: both are on, and there are songs. */
+  get #turns(): boolean {
+    const { music, soundscape } = this.value
+    return music.on && music.turns && soundscape.on && soundscape.ensemble !== 'glow' && !!this.track
+  }
+
+  #toBand() {
+    if (this.turn === 'band') return
+    this.turn = 'band'
+    this.#engine.goOn()
   }
 
   get scenes(): Scene[] {
@@ -103,6 +131,7 @@ class AmbienceStore {
 
   pause() {
     this.playing = false
+    this.turn = 'band'
     this.#clearTimer()
     this.#engine.apply($state.snapshot(this.value), false)
     this.#syncMusic()
@@ -179,13 +208,32 @@ class AmbienceStore {
   }
 
   #syncMusic() {
-    const on = this.value.music.on && this.playing && !!this.track
-    const url = on && this.track ? this.track.url : null
-    this.#engine.music(url, this.value.music.volume, on)
+    if (!this.#turns) this.#toBand()
+    const on = this.value.music.on && this.playing && !!this.track && (!this.#turns || this.turn === 'song')
+    const song = on && this.track ? { index: this.track.index, url: this.track.url } : null
+    this.#engine.music(song, this.value.music.volume, on)
+    // The files are closed once there is nothing more to hear.
+    if (this.#musicOpen && !(this.value.music.on && this.playing)) api.musicClose().catch(() => {})
+    this.#musicOpen = this.value.music.on && this.playing
   }
 
-  musicPosition(): number {
-    return this.#engine.musicPosition()
+  musicTime(): { at: number; lasts: number } {
+    return this.#engine.musicTime()
+  }
+
+  seekMusic(part: number) {
+    this.#engine.musicSeek(part, this.value.music.volume)
+  }
+
+  /** Another piece now, instead of this one. */
+  skipPiece() {
+    this.#engine.skipPiece()
+  }
+
+  /** A mix no one has made. */
+  surprise() {
+    this.#commit(surprise($state.snapshot(this.value) as AmbienceSettings, Math.random))
+    if (!this.playing) this.play()
   }
 
   /** Lowers the ambience while a voice reads aloud. */
@@ -207,7 +255,7 @@ class AmbienceStore {
     if (patch.on && !this.playing) this.play()
   }
 
-  setOptions(patch: Partial<Pick<AmbienceSettings, 'autoStart' | 'pageTurn' | 'pageTurnVolume'>>) {
+  setOptions(patch: Partial<Pick<AmbienceSettings, 'autoStart' | 'pageTurn' | 'pageTurnVolume' | 'space' | 'drift'>>) {
     this.#commit({ ...this.value, ...patch })
   }
 

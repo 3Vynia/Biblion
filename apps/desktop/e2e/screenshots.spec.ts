@@ -66,7 +66,6 @@ test('ambience', async ({ page }) => {
   await page.getByRole('button', { name: 'Ambience', exact: true }).click()
   await page.waitForTimeout(1200)
   await page.getByRole('button', { name: 'Ambience', exact: true }).click()
-  await page.locator('#ambience').getByRole('tab', { name: 'Sounds & scenes' }).click()
   await page.locator('#ambience').getByRole('button', { name: 'Rainy library' }).click()
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${OUT}/ambience.png` })

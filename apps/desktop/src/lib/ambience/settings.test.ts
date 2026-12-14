@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_SCENES, DEFAULT_AMBIENCE, activeScene, anyLayerOn, applyScene, normalizeAmbience, sceneFromMix } from './settings'
+import { BUILT_IN_SCENES, DEFAULT_AMBIENCE, activeScene, anyLayerOn, applyScene, normalizeAmbience, sceneFromMix, surprise } from './settings'
+import { rng } from './noise'
 
 describe('ambience settings', () => {
   it('normalises missing and broken values', () => {
@@ -45,6 +46,19 @@ describe('ambience settings', () => {
     expect(activeScene(tweaked, [saved])?.id).toBe('x')
     const moodChanged = { ...tweaked, soundscape: { ...tweaked.soundscape, mode: 'sleep' as const } }
     expect(activeScene(moodChanged, [saved])).toBeUndefined()
+  })
+
+  it('makes surprises that sound', () => {
+    const random = rng(5)
+    let s = DEFAULT_AMBIENCE
+    for (let i = 0; i < 50; i++) {
+      const next = surprise(s, random)
+      expect(next.soundscape.on).toBe(true)
+      expect(next.soundscape.ensemble).not.toBe(s.soundscape.ensemble)
+      expect(Object.values(next.layers).filter((l) => l.on).length).toBeGreaterThan(0)
+      expect(normalizeAmbience(next)).toEqual(next)
+      s = next
+    }
   })
 
   it('starts silent', () => {
