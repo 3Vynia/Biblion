@@ -83,6 +83,9 @@ aloud by volunteers), search, and add what you like to your library with one
 click. Their rights are checked for the United States; elsewhere, check your
 country's law.
 
+Downloads can be paused, and go on from where they were if the connection is
+cut or Biblion is closed.
+
 ### Book details, when you ask
 
 Comics are named from their files ("Superman 012.cbr" is issue 12 of

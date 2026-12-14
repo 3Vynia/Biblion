@@ -7,9 +7,12 @@
 - **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. There are ten voices that speak 31 languages. They are made on your computer, so your books are never sent anywhere, and they are only downloaded when you ask.
 - Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.
 - Select some text and choose *Listen* to start there. The ambience gets quieter while the voice speaks.
+- **Downloads.** Free books, audiobooks, dictionaries and voices now share one screen, where you can pause them, go on or cancel. If the connection is cut, they go on by themselves; if Biblion is closed, they go on when you open it. Nothing starts again from zero, unless the site does not allow it.
+- *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on.
 
 ### Fixed
 
+- Big downloads no longer fail after half an hour on slow connections.
 - The disc and the cassette of an audiobook slow down and stop where they are, and start again from there, instead of jumping back and shrinking.
 
 ## 0.2.1 (13 December 2026)
