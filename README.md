@@ -106,9 +106,19 @@ and you choose whether the original stays).
 
 ### A reading ambience
 
-A soundscape made live while you read: it never repeats, follows the time of
-day and answers your page turns. Mix in rain, a fireplace or the sea, save your
-own scenes, add your own music folder, and let it fade out with a sleep timer.
+Music written live while you read, played with recorded guitar, piano, harp and
+cello: no piece is heard twice, and it answers your page turns. Choose a scene,
+or mix in rain, birds, a night train or a purring cat and save it as yours. Add
+your own music folder, which can take turns with the instruments, and let it
+all fade out with a sleep timer. The instruments come inside Biblion: nothing
+is downloaded.
+
+The recordings are in the public domain (CC0):
+[VCSL](https://github.com/sgossner/VCSL) (piano and harp), Karoryfer
+([cello](https://github.com/sfzinstruments/karoryfer-bigcat.cello) and
+[electric guitar](https://github.com/sfzinstruments/karoryfer.emilyguitar)) and
+[FreePats](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) (Spanish
+guitar).
 
 ![The ambience settings with the Rainy library scene playing](docs/screenshots/ambience.png)
 

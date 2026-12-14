@@ -9,6 +9,10 @@
 - Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.
 - Select some text and choose *Listen* to start there. The ambience gets quieter while the voice speaks.
 - **Downloads.** Free books, audiobooks, dictionaries and voices now share one screen, where you can pause them, go on or cancel. If the connection is cut, they go on by themselves; if Biblion is closed, they go on when you open it. Nothing starts again from zero, unless the site does not allow it.
+- **A new ambience.** Recorded guitar, piano, harp, cello and a soft electric guitar now play pieces that Biblion writes as it goes, each with its own key, chords and tune. Choose who plays, how lively and how big the room is, or ask for another piece.
+- The ambience has a new panel: scenes with their own light, sounds as tiles that fill with their volume, and *Surprise me*, which makes a mix at random.
+- New sounds: birds, stream, wind chimes, purring cat, night train, old record and green noise. They come and go a little, as outside. New scenes: *Forest path*, *Night train*, *Sofa and cat* and *Quiet temple*.
+- Your own music is now read by Biblion itself, so MP3, M4A, FLAC, OGG and WAV play without installing anything. Songs mix into each other, you can move along them, and they can take turns with the instruments.
 - *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on, and a list of everything that was downloaded, to remove what you do not want.
 
 ### Fixed
