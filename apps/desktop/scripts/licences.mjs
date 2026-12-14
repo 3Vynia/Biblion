@@ -139,6 +139,10 @@ add('foliate-js', read(path.join(foliate, 'BIBLION.md')).match(/Commit: (\w{7})/
 add('zip.js (in foliate-js)', '', 'BSD-3-Clause', 'https://github.com/gildas-lormeau/zip.js', [path.join(foliate, 'vendor/LICENSE-zip.js')])
 add('fflate (in foliate-js)', '', 'MIT', 'https://github.com/101arrowz/fflate', [path.join(foliate, 'vendor/LICENSE-fflate')])
 
+// Linked into the voice; its crate only has the licence of the bindings.
+const onnx = path.join(root, 'crates/biblion-voice/licences')
+add('ONNX Runtime', '1.31', 'MIT', 'https://github.com/microsoft/onnxruntime', [path.join(onnx, 'onnxruntime-LICENSE'), path.join(onnx, 'onnxruntime-ThirdPartyNotices.txt')])
+
 packages.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'en') || a.version.localeCompare(b.version, 'en'))
 const out = path.join(here, 'src/licences.json')
 fs.writeFileSync(out, JSON.stringify({ packages, texts }, null, 1) + '\n')

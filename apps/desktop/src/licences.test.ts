@@ -15,10 +15,10 @@ describe('licences', () => {
   })
 
   it('is up to date with the dependencies (run pnpm licences)', () => {
-    for (const name of [...Object.keys(dependencies), 'svelte', 'foliate-js', 'unrar_sys']) expect(has(name), name).toBe(true)
+    for (const name of [...Object.keys(dependencies), 'svelte', 'foliate-js', 'unrar_sys', 'ONNX Runtime', 'ort']) expect(has(name), name).toBe(true)
     for (const p of data.packages.filter((p) => lock.includes(`name = "${p.name}"\n`)))
       expect(lock, `${p.name} ${p.version}`).toContain(`name = "${p.name}"\nversion = "${p.version}"`)
     const direct = manifest.split('[dependencies]')[1].split('[dev-dependencies]')[0]
-    for (const [, name] of direct.matchAll(/^([\w-]+)(?:\.workspace)?\s*=/gm)) if (name !== 'biblion-core') expect(has(name), name).toBe(true)
+    for (const [, name] of direct.matchAll(/^([\w-]+)(?:\.workspace)?\s*=/gm)) if (!name.startsWith('biblion-')) expect(has(name), name).toBe(true)
   })
 })
