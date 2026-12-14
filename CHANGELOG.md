@@ -2,6 +2,12 @@
 
 ## Next
 
+### New
+
+- **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. There are ten voices that speak 31 languages. They are made on your computer, so your books are never sent anywhere, and they are only downloaded when you ask.
+- Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.
+- Select some text and choose *Listen* to start there. The ambience gets quieter while the voice speaks.
+
 ### Fixed
 
 - The disc and the cassette of an audiobook slow down and stop where they are, and start again from there, instead of jumping back and shrinking.

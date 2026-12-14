@@ -68,6 +68,14 @@ See them as CDs, cassettes or classic covers.
 
 ![Listening to Frankenstein, shown as a CD](docs/screenshots/audiobook.png)
 
+### Read aloud
+
+Press the headphones in any book made of text and a natural voice reads it to
+you, marks each sentence and turns the pages. Ten voices speak 31 languages,
+and you choose the pace, the pauses and the style, such as a deep and slow one
+for tales of mystery. The voice is made on your computer: it works offline, and
+what you read is never sent anywhere.
+
 ### Free books, when you ask
 
 Turn on **Project Gutenberg** (classic books) or **LibriVox** (classics read
@@ -130,6 +138,10 @@ things can reach the internet, and all stay off until you turn them on in
 - downloading dictionaries from FreeDict, and those made from Wiktionary by
   [wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict), kept on
   GitHub and Hugging Face;
+- downloading the voices that read aloud, once and only if you ask, from
+  Hugging Face. They are [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
+  by Supertone, under the OpenRAIL-M licence, which does not allow using them to
+  deceive, harm or pass for someone;
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask;
 - searching and downloading LibriVox audiobooks, kept at archive.org.
