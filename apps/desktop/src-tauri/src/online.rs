@@ -155,10 +155,18 @@ impl Http {
     /// Opens a file to download, to be read as it comes. Big files on slow
     /// connections take a while, so there is far more time than for a search.
     pub fn open(&self, url: &str) -> Result<Box<dyn std::io::Read>, NetError> {
+        Ok(self.open_from(url, 0)?.0)
+    }
+
+    /// The same from a byte on, to finish a file that was left half way. Also
+    /// gives where the answer starts: not every server can skip the beginning.
+    pub fn open_from(&self, url: &str, from: u64) -> Result<(Box<dyn std::io::Read>, u64), NetError> {
         self.pace();
-        let res = self
-            .agent
-            .get(url)
+        let mut req = self.agent.get(url);
+        if from > 0 {
+            req = req.header("Range", format!("bytes={from}-"));
+        }
+        let res = req
             .config()
             .https_only(true)
             .timeout_global(Some(Duration::from_secs(30 * 60)))
@@ -167,7 +175,8 @@ impl Http {
             .build()
             .call()
             .map_err(|e| self.fail(e))?;
-        Ok(Box::new(res.into_body().into_reader()))
+        let start = if res.status() == 206 { from } else { 0 };
+        Ok((Box::new(res.into_body().into_reader()), start))
     }
 
     pub fn post_json(&self, url: &str, body: &Value) -> Result<Value, NetError> {

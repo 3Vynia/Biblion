@@ -28,6 +28,7 @@ use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::freedict;
+use crate::voice;
 use crate::wiktionary;
 use crate::music::{self, MusicLibrary};
 use crate::online::{Details, NetError, SourceResults, Sources};
@@ -57,9 +58,17 @@ pub struct AppState {
     pub dictionary_download: Mutex<Option<Arc<AtomicBool>>>,
     /// Set while details are being written into files; stops it.
     pub embedding: Mutex<Option<Arc<AtomicBool>>>,
+    /// Reads aloud, in a process of its own.
+    pub voice: Arc<biblion_voice::Voice>,
+    /// Set while its files are downloaded; stops it.
+    pub voice_download: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl AppState {
+    fn voice_dir(&self) -> PathBuf {
+        voice::dir(self.settings_path.parent().unwrap_or(&self.settings_path))
+    }
+
     /// The file behind an audio address: `music/<track>` or
     /// `book/<id>/<file>`.
     pub fn media_file(&self, name: &str) -> Option<PathBuf> {
@@ -1160,6 +1169,99 @@ pub fn cancel_dictionary(state: State<'_, AppState>) {
     if let Some(cancel) = &*state.dictionary_download.lock().unwrap() {
         cancel.store(true, Ordering::Relaxed);
     }
+}
+
+// ── Reading aloud ────────────────────────────────────────────────────────
+
+impl From<biblion_voice::VoiceError> for CmdError {
+    fn from(e: biblion_voice::VoiceError) -> Self {
+        let code = if matches!(e, biblion_voice::VoiceError::Cancelled) { "cancelled" } else { "voice" };
+        CmdError::new(code, e.to_string())
+    }
+}
+
+#[tauri::command]
+pub fn voice_status(state: State<'_, AppState>) -> voice::Status {
+    voice::status(&state.voice_dir())
+}
+
+/// Downloads the voices. One that was stopped goes on from where it was.
+#[tauri::command]
+pub async fn download_voice(state: State<'_, AppState>, on_progress: Channel<u64>) -> CmdResult<voice::Status> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = state.voice_download.lock().unwrap();
+        if running.is_some() {
+            return Err(CmdError::new("busy", "The voices are already being downloaded"));
+        }
+        *running = Some(cancel.clone());
+    }
+    let dir = state.voice_dir();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let last = Mutex::new(Instant::now());
+        voice::download(&dir, &cancel, &|done| {
+            let mut last = last.lock().unwrap();
+            if last.elapsed() >= EVENT_INTERVAL {
+                *last = Instant::now();
+                let _ = on_progress.send(done);
+            }
+        })
+        .map(|()| voice::status(&dir))
+        .map_err(|e| match e {
+            FreeError::Io(e) => CmdError::new("io", format!("Cannot save the voices: {e}")),
+            e => e.into(),
+        })
+    })
+    .await
+    .unwrap_or_else(|e| Err(CmdError::new("internal", format!("background task failed: {e}"))));
+    *state.voice_download.lock().unwrap() = None;
+    result
+}
+
+#[tauri::command]
+pub fn cancel_voice_download(state: State<'_, AppState>) {
+    if let Some(cancel) = &*state.voice_download.lock().unwrap() {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+pub fn remove_voice(state: State<'_, AppState>) -> CmdResult<voice::Status> {
+    if state.voice_download.lock().unwrap().is_some() {
+        return Err(CmdError::new("busy", "The voices are already being downloaded"));
+    }
+    state.voice.stop();
+    let dir = state.voice_dir();
+    voice::remove(&dir).map_err(|e| CmdError::new("io", format!("Cannot remove the voices: {e}")))?;
+    Ok(voice::status(&dir))
+}
+
+/// The sound of one sentence: 16-bit samples, one channel.
+#[tauri::command]
+pub async fn voice_say(state: State<'_, AppState>, say: biblion_voice::Say) -> CmdResult<tauri::ipc::Response> {
+    if say.text.chars().count() > biblion_voice::MAX_CHARS || !say.speed.is_finite() {
+        return Err(CmdError::new("invalid_argument", "this is too long to say at once"));
+    }
+    let (voice, dir) = (state.voice.clone(), state.voice_dir());
+    if !voice::status(&dir).installed {
+        return Err(CmdError::new("no_voice", "The voices are not downloaded yet"));
+    }
+    let program = std::env::current_exe().map_err(|e| CmdError::new("voice", e.to_string()))?;
+    let sound = tauri::async_runtime::spawn_blocking(move || voice.say(say, &program, &dir))
+        .await
+        .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))??;
+    Ok(tauri::ipc::Response::new(sound))
+}
+
+#[tauri::command]
+pub fn voice_cancel(state: State<'_, AppState>) {
+    state.voice.cancel();
+}
+
+/// Nothing more to say for now: the memory is given back.
+#[tauri::command]
+pub fn voice_stop(state: State<'_, AppState>) {
+    state.voice.stop();
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────

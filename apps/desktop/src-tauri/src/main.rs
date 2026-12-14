@@ -15,6 +15,7 @@ mod online;
 mod openlibrary;
 mod protocols;
 mod settings;
+mod voice;
 mod watcher;
 mod wiktionary;
 
@@ -59,6 +60,14 @@ fn paint_on_the_processor() {
 }
 
 fn main() {
+    // Started by itself only to speak: no window, and nothing else.
+    let mut args = std::env::args_os().skip(1);
+    if let (Some(first), Some(dir)) = (args.next(), args.next()) {
+        if first == biblion_voice::WORKER {
+            return biblion_voice::serve(dir.as_ref());
+        }
+    }
+
     #[cfg(target_os = "linux")]
     paint_on_the_processor();
 
@@ -125,6 +134,8 @@ fn main() {
                 wiktionary: Default::default(),
                 dictionary_download: Default::default(),
                 embedding: Default::default(),
+                voice: Default::default(),
+                voice_download: Default::default(),
             });
             Ok(())
         })
@@ -197,6 +208,13 @@ fn main() {
             commands::dictionary_offers,
             commands::download_dictionary,
             commands::cancel_dictionary,
+            commands::voice_status,
+            commands::download_voice,
+            commands::cancel_voice_download,
+            commands::remove_voice,
+            commands::voice_say,
+            commands::voice_cancel,
+            commands::voice_stop,
             commands::add_annotation,
             commands::update_annotation,
             commands::delete_annotation,

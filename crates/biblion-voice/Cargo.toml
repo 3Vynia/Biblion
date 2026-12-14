@@ -1,0 +1,16 @@
+[package]
+name = "biblion-voice"
+description = "Reads text aloud with the Supertonic 3 voices, on this computer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls", "api-31"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
