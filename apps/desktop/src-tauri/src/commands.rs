@@ -4,7 +4,7 @@
 //! blocking pool: synchronous commands would run on the main thread and
 //! freeze the window.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -60,8 +60,8 @@ pub struct AppState {
 }
 
 impl AppState {
-    fn voice_dir(&self) -> PathBuf {
-        voice::dir(self.settings_path.parent().unwrap_or(&self.settings_path))
+    fn data_dir(&self) -> &Path {
+        self.settings_path.parent().unwrap_or(&self.settings_path)
     }
 
     /// The file behind an audio address: `music/<track>` or
@@ -1129,8 +1129,8 @@ impl From<biblion_voice::VoiceError> for CmdError {
 }
 
 #[tauri::command]
-pub fn voice_status(state: State<'_, AppState>) -> voice::Status {
-    voice::status(&state.voice_dir())
+pub fn voice_status(state: State<'_, AppState>) -> Vec<voice::Status> {
+    voice::status(state.data_dir())
 }
 
 #[tauri::command]
@@ -1152,24 +1152,30 @@ pub fn set_online_voices(state: State<'_, AppState>, on: bool) -> CmdResult<()> 
 }
 
 #[tauri::command]
-pub fn remove_voice(state: State<'_, AppState>) -> CmdResult<voice::Status> {
-    if state.downloads.pending(Kind::Voice) {
+pub fn remove_voice(state: State<'_, AppState>, id: String) -> CmdResult<Vec<voice::Status>> {
+    let pack = voice_pack(&id)?;
+    if state.downloads.pending(Kind::Voice, &id) {
         return Err(CmdError::new("busy", "The voices are already being downloaded"));
     }
     state.voice.stop();
-    let dir = state.voice_dir();
-    voice::remove(&dir).map_err(|e| CmdError::new("io", format!("Cannot remove the voices: {e}")))?;
-    Ok(voice::status(&dir))
+    pack.remove(state.data_dir()).map_err(|e| CmdError::new("io", format!("Cannot remove the voices: {e}")))?;
+    state.downloads.forget(Kind::Voice, &id);
+    Ok(voice::status(state.data_dir()))
+}
+
+fn voice_pack(id: &str) -> CmdResult<&'static voice::Pack> {
+    voice::pack(id).ok_or_else(|| CmdError::new("no_voice", "The voices are not downloaded yet"))
 }
 
 /// The sound of one sentence: 16-bit samples, one channel.
 #[tauri::command]
-pub async fn voice_say(state: State<'_, AppState>, say: biblion_voice::Say) -> CmdResult<tauri::ipc::Response> {
+pub async fn voice_say(state: State<'_, AppState>, pack: String, say: biblion_voice::Say) -> CmdResult<tauri::ipc::Response> {
     if say.text.chars().count() > biblion_voice::MAX_CHARS || !say.speed.is_finite() {
         return Err(CmdError::new("invalid_argument", "this is too long to say at once"));
     }
-    let (voice, dir) = (state.voice.clone(), state.voice_dir());
-    if !voice::status(&dir).installed {
+    let pack = voice_pack(&pack)?;
+    let (voice, dir) = (state.voice.clone(), pack.dir(state.data_dir()));
+    if !pack.status(state.data_dir()).installed {
         return Err(CmdError::new("no_voice", "The voices are not downloaded yet"));
     }
     let program = std::env::current_exe().map_err(|e| CmdError::new("voice", e.to_string()))?;
@@ -1339,9 +1345,9 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
         Kind::Librivox => download_book(state, Source::Librivox, &item.id, work),
         Kind::Dictionary => download_dictionary(state, &item.id, work).map(|()| None),
         Kind::Voice => {
-            let dir = state.voice_dir();
-            (work.plan)(dir.clone(), voice::status(&dir).size);
-            voice::download(&dir, work.cancel, work.progress)?;
+            let pack = voice::pack(&item.id).ok_or_else(|| Stop::Failed("These voices are not offered any more".into()))?;
+            (work.plan)(pack.dir(state.data_dir()), pack.size());
+            pack.download(state.data_dir(), work.cancel, work.progress)?;
             Ok(None)
         }
     }

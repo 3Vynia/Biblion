@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::io::{BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -14,6 +14,8 @@ use crate::{Say, VoiceError};
 type Answer = Result<Vec<u8>, VoiceError>;
 
 struct Running {
+    /// The folder of the model that speaks.
+    dir: PathBuf,
     child: Child,
     orders: ChildStdin,
     waiting: Arc<Mutex<HashMap<u64, Sender<Answer>>>>,
@@ -27,7 +29,7 @@ impl Drop for Running {
 }
 
 impl Running {
-    fn start(mut command: Command) -> std::io::Result<Running> {
+    fn start(mut command: Command, dir: &Path) -> std::io::Result<Running> {
         let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
         let (orders, answers) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
         let waiting: Arc<Mutex<HashMap<u64, Sender<Answer>>>> = Arc::default();
@@ -46,7 +48,7 @@ impl Running {
             // It ended: whoever was waiting is told (their sender is dropped).
             who.lock().unwrap().clear();
         });
-        Ok(Running { child, orders, waiting })
+        Ok(Running { dir: dir.into(), child, orders, waiting })
     }
 
     fn order(&mut self, order: &Order) -> std::io::Result<()> {
@@ -69,11 +71,11 @@ impl Voice {
         let (send, answer) = channel();
         {
             let mut running = self.running.lock().unwrap();
-            if running.as_mut().is_some_and(|r| !matches!(r.child.try_wait(), Ok(None))) {
+            if running.as_mut().is_some_and(|r| r.dir != dir || !matches!(r.child.try_wait(), Ok(None))) {
                 *running = None;
             }
             if running.is_none() {
-                *running = Some(Running::start(command(program, dir))?);
+                *running = Some(Running::start(command(program, dir), dir)?);
             }
             let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
             let r = running.as_mut().unwrap();

@@ -1,4 +1,5 @@
-//! What the model reads: plain characters between two marks of language.
+//! What the models read. For Supertonic, plain characters between two marks
+//! of language.
 
 use unicode_normalization::UnicodeNormalization;
 
@@ -39,6 +40,30 @@ pub fn clean(text: &str) -> String {
     out
 }
 
+/// For the other two: the same words, with fewer kinds of quotes and dashes.
+pub fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.nfkc() {
+        let c = match c {
+            '«' | '“' | '„' => '“',
+            '»' | '”' => '”',
+            '‘' | '’' | '‚' | '´' | '`' => '\'',
+            '\u{2013}'..='\u{2015}' => '—',
+            '\u{2010}'..='\u{2012}' | '\u{2212}' => '-',
+            '_' | '[' | ']' | '|' | '/' | '#' | '*' | '\\' => ' ',
+            '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{feff}' => continue,
+            c if c.is_whitespace() => ' ',
+            c if c.is_control() => continue,
+            c => c,
+        };
+        if c != ' ' || !matches!(out.chars().next_back(), None | Some(' ')) {
+            out.push(c);
+        }
+    }
+    out.truncate(out.trim_end().len());
+    out
+}
+
 /// The number of each character in the model, without those it does not know.
 pub fn ids(text: &str, lang: &str, index: &[i32]) -> Vec<i64> {
     let id = |c: char| index.get(c as usize).copied().filter(|&i| i >= 0).map(i64::from);
@@ -61,6 +86,11 @@ mod tests {
         assert_eq!(clean("sin final"), "sin final.");
         assert_eq!(clean("pala\u{ad}bra."), "palabra.");
         assert_eq!(clean(" \n "), "");
+    }
+
+    #[test]
+    fn the_other_text() {
+        assert_eq!(plain(" –«Hola»…  pala\u{ad}bra "), "—“Hola”... palabra");
     }
 
     #[test]

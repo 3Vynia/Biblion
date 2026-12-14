@@ -1,15 +1,18 @@
-//! The files of the voices that read aloud: Supertonic 3, made by Supertone
-//! (OpenRAIL-M), in the smaller version of the project sherpa-onnx. They are
-//! asked for once, when the user wants them, and checked before use. A
-//! download that is stopped goes on from where it was.
+//! The files of the voices that read aloud, listed in `voices.json`:
+//! Supertonic 3 by Supertone (OpenRAIL-M), in the smaller version of the
+//! project sherpa-onnx; Kokoro by hexgrad and the pronunciations of Misaki
+//! (Apache 2.0); and Pocket TTS by Kyutai (CC BY 4.0), one for each language.
+//! They are asked for once, when the user wants them, and checked before use.
+//! A download that is stopped goes on from where it was.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::sync::LazyLock;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::downloads::{fetch, len, part, Open, Want};
@@ -17,37 +20,70 @@ use crate::free::FreeError;
 use crate::online::{Http, NetError};
 
 pub const NAME: &str = "Hugging Face";
-const MODEL: &str = "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/";
-const LICENCE: &str = "https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/";
 
+#[derive(Deserialize)]
 struct File {
-    from: &'static str,
-    name: &'static str,
+    url: String,
+    name: String,
     size: u64,
-    sha256: &'static str,
+    sha256: String,
+    /// A model of Pocket TTS, to be made lighter once it is here.
+    #[serde(default)]
+    shrink: bool,
 }
 
-const FILES: [File; 8] = [
-    File { from: LICENCE, name: "LICENSE", size: 15_007, sha256: "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f" },
-    File { from: MODEL, name: "tts.json", size: 8_253, sha256: "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09" },
-    File { from: MODEL, name: "unicode_indexer.bin", size: 262_144, sha256: "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30" },
-    File { from: MODEL, name: "voice.bin", size: 517_168, sha256: "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8" },
-    File { from: MODEL, name: "duration_predictor.int8.onnx", size: 3_700_147, sha256: "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db" },
-    File { from: MODEL, name: "vocoder.int8.onnx", size: 25_991_073, sha256: "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152" },
-    File { from: MODEL, name: "text_encoder.int8.onnx", size: 36_416_150, sha256: "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff" },
-    File { from: MODEL, name: "vector_estimator.int8.onnx", size: 78_400_833, sha256: "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd" },
-];
+/// Voices that are downloaded together.
+#[derive(Deserialize)]
+pub struct Pack {
+    id: String,
+    files: Vec<File>,
+}
+
+static PACKS: LazyLock<Vec<Pack>> = LazyLock::new(|| serde_json::from_str(include_str!("voices.json")).expect("voices.json"));
+
+pub fn pack(id: &str) -> Option<&'static Pack> {
+    PACKS.iter().find(|p| p.id == id)
+}
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Status {
+    pub id: &'static str,
     pub installed: bool,
     /// Bytes of the whole download, and how many are here already.
     pub size: u64,
     pub done: u64,
 }
 
-pub fn dir(data_dir: &Path) -> PathBuf {
-    data_dir.join("voices").join("supertonic-3")
+impl Pack {
+    pub fn dir(&self, data_dir: &Path) -> PathBuf {
+        data_dir.join("voices").join(&self.id)
+    }
+
+    pub fn status(&'static self, data_dir: &Path) -> Status {
+        let dir = self.dir(data_dir);
+        let done = self.files.iter().map(|f| here(&dir, f)).sum();
+        Status { id: &self.id, installed: self.files.iter().all(|f| ready(&dir, f)), size: self.size(), done }
+    }
+
+    pub fn size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+
+    pub fn remove(&self, data_dir: &Path) -> io::Result<()> {
+        match fs::remove_dir_all(self.dir(data_dir)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn download(&self, data_dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
+        let http = Http::new(NAME, Duration::ZERO);
+        download_with(&self.dir(data_dir), &self.files, &|ask| http.open(ask), cancel, progress)
+    }
+}
+
+pub fn status(data_dir: &Path) -> Vec<Status> {
+    PACKS.iter().map(|p| p.status(data_dir)).collect()
 }
 
 /// A file that came whole, before it is checked.
@@ -58,29 +94,12 @@ fn unchecked(dir: &Path, f: &File) -> PathBuf {
 /// Bytes of a file that are here.
 fn here(dir: &Path, f: &File) -> u64 {
     let path = unchecked(dir, f);
-    [len(&dir.join(f.name)), len(&path), len(&part(&path))].into_iter().max().unwrap_or(0).min(f.size)
+    [len(&dir.join(&f.name)), len(&path), len(&part(&path))].into_iter().max().unwrap_or(0).min(f.size)
 }
 
 /// A file only gets its name once it has been checked.
 fn ready(dir: &Path, f: &File) -> bool {
-    len(&dir.join(f.name)) == f.size
-}
-
-pub fn status(dir: &Path) -> Status {
-    let done = FILES.iter().map(|f| here(dir, f)).sum();
-    Status { installed: FILES.iter().all(|f| ready(dir, f)), size: FILES.iter().map(|f| f.size).sum(), done }
-}
-
-pub fn remove(dir: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(dir) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
-pub fn download(dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
-    let http = Http::new(NAME, Duration::ZERO);
-    download_with(dir, &FILES, &|ask| http.open(ask), cancel, progress)
+    len(&dir.join(&f.name)) == f.size
 }
 
 fn download_with(dir: &Path, files: &[File], open: Open, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
@@ -101,15 +120,52 @@ fn get(dir: &Path, f: &File, open: Open, cancel: &AtomicBool, progress: &dyn Fn(
     let path = unchecked(dir, f);
     // Begun by a version that named it in another way.
     let _ = fs::rename(dir.join(format!("{}.part", f.name)), part(&path));
-    let url = format!("{}{}", f.from, f.name);
-    fetch(open, &Want { source: NAME, url: &url, magic: b"", checked: true }, &path, cancel, progress)?;
+    fetch(open, &Want { source: NAME, url: &f.url, magic: b"", checked: true }, &path, cancel, progress)?;
     let mut hash = Sha256::new();
     io::copy(&mut fs::File::open(&path)?, &mut hash)?;
     if len(&path) != f.size || format!("{:x}", hash.finalize()) != f.sha256 {
         let _ = fs::remove_file(&path);
         return Err(NetError::Invalid(NAME, "the file is damaged".into()).into());
     }
-    Ok(fs::rename(path, dir.join(f.name))?)
+    if f.shrink && !shrink(&path)? {
+        let _ = fs::remove_file(&path);
+        return Err(NetError::Invalid(NAME, "the file is damaged".into()).into());
+    }
+    Ok(fs::rename(path, dir.join(&f.name))?)
+}
+
+/// Pocket TTS keeps room for 1000 steps of memory, and copies and looks at all
+/// of it at each one. A sentence never takes more than `biblion_voice::ROOM`:
+/// with that it says exactly the same, faster and with less memory. The size
+/// is written in a few places of the file, the same number of them in all.
+fn shrink(path: &Path) -> io::Result<bool> {
+    const BEFORE: [u8; 5] = [0x0A, 3, 8, 0xE8, 7];
+    const PLACES: usize = 12;
+    let mut file = fs::OpenOptions::new().read(true).write(true).open(path)?;
+    let (mut found, mut at, mut block) = (Vec::new(), 0u64, vec![0; 1 << 20]);
+    let mut kept = 0;
+    loop {
+        let n = file.read(&mut block[kept..])?;
+        if n == 0 {
+            break;
+        }
+        let full = kept + n;
+        found.extend(block[..full].windows(BEFORE.len()).enumerate().filter(|(_, w)| *w == BEFORE).map(|(i, _)| at + i as u64));
+        // The end of this block may be the start of one.
+        let next = full.saturating_sub(BEFORE.len() - 1);
+        block.copy_within(next..full, 0);
+        (at, kept) = (at + next as u64, full - next);
+    }
+    if found.len() != PLACES {
+        return Ok(false);
+    }
+    let room = biblion_voice::ROOM;
+    for place in found {
+        file.seek(SeekFrom::Start(place + 3))?;
+        file.write_all(&[room as u8 & 127 | 128, (room >> 7) as u8])?;
+    }
+    file.sync_all()?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -119,16 +175,47 @@ mod tests {
     use std::cell::RefCell;
     use std::sync::atomic::Ordering;
 
-    const HELLO: File = File { from: "x/", name: "hello", size: 5, sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" };
+    fn hello() -> File {
+        File { url: "x/hello".into(), name: "hello".into(), size: 5, sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824".into(), shrink: false }
+    }
+
+    #[test]
+    fn the_list_is_right() {
+        assert_eq!(PACKS.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["supertonic-3", "kokoro", "pocket-es", "pocket-en", "pocket-de", "pocket-it", "pocket-pt"]);
+        for f in PACKS.iter().flat_map(|p| &p.files) {
+            // Always the same file: never "main".
+            assert!(f.url.starts_with("https://") && !f.url.contains("/main/") && f.sha256.len() == 64 && f.size > 0, "{}", f.url);
+            assert!(!f.name.contains(['/', '\\']) && f.shrink == (f.name == "flow_lm_main.onnx"));
+        }
+    }
+
+    #[test]
+    fn a_model_is_made_lighter() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("model");
+        let mut model = vec![7u8; 3 << 20];
+        // One of them between two blocks.
+        for i in 0..12 {
+            let at = (1 << 20) - 2 + i * 100;
+            model[at..at + 5].copy_from_slice(&[0x0A, 3, 8, 0xE8, 7]);
+        }
+        fs::write(&path, &model).unwrap();
+        assert!(shrink(&path).unwrap());
+        let now = fs::read(&path).unwrap();
+        let changed = model.iter().zip(&now).filter(|(a, b)| a != b).count();
+        assert_eq!((now.len(), changed), (model.len(), 24));
+        assert_eq!(now[(1 << 20) - 2..][..5], [0x0A, 3, 8, 0xE0, 3]);
+        assert!(!shrink(&path).unwrap());
+    }
 
     #[test]
     fn a_stopped_download_goes_on() {
         let (tmp, asked, go) = (tempfile::tempdir().unwrap(), RefCell::default(), AtomicBool::new(false));
-        fs::write(part(&unchecked(tmp.path(), &HELLO)), "he").unwrap();
-        download_with(tmp.path(), &[HELLO], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
+        fs::write(part(&unchecked(tmp.path(), &hello())), "he").unwrap();
+        download_with(tmp.path(), &[hello()], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
         assert_eq!(fs::read(tmp.path().join("hello")).unwrap(), b"hello");
         // What is here is not asked for again.
-        download_with(tmp.path(), &[HELLO], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
+        download_with(tmp.path(), &[hello()], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
         assert_eq!(*asked.borrow(), [2]);
     }
 
@@ -136,27 +223,27 @@ mod tests {
     fn damaged_files_are_not_kept() {
         for body in [&b"hellO"[..], b"hello and more"] {
             let (tmp, asked) = (tempfile::tempdir().unwrap(), RefCell::default());
-            assert!(download_with(tmp.path(), &[HELLO], &server(body, 99, None, &asked), &AtomicBool::new(false), &|_| {}).is_err());
+            assert!(download_with(tmp.path(), &[hello()], &server(body, 99, None, &asked), &AtomicBool::new(false), &|_| {}).is_err());
             assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 0);
         }
     }
 
-    /// The real files: `cargo test live_voice -- --ignored --nocapture`.
+    /// The real files: `VOICE_PACK=kokoro cargo test live_voice -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn live_voice() {
         let tmp = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR").to_owned() + "/../../../target/tmp").unwrap();
+        let pack = pack(&std::env::var("VOICE_PACK").unwrap_or("supertonic-3".into())).unwrap();
         let cancel = AtomicBool::new(false);
         let stop = |n| cancel.store(n > 20_000_000, Ordering::Relaxed);
-        assert!(matches!(download(tmp.path(), &cancel, &stop), Err(FreeError::Cancelled)));
-        let half = status(tmp.path());
+        assert!(matches!(pack.download(tmp.path(), &cancel, &stop), Err(FreeError::Cancelled)));
+        let half = pack.status(tmp.path());
         println!("{half:?}");
         assert!(!half.installed && half.done > 20_000_000);
-        let first = RefCell::new(None);
-        download(tmp.path(), &AtomicBool::new(false), &|n| {
-            first.borrow_mut().get_or_insert(n);
-        })
-        .unwrap();
-        assert!(status(tmp.path()).installed);
+        pack.download(tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap();
+        assert!(pack.status(tmp.path()).installed);
+        if let Ok(keep) = std::env::var("KEEP") {
+            fs::rename(pack.dir(tmp.path()), keep).unwrap();
+        }
     }
 }

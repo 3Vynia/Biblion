@@ -355,8 +355,15 @@ impl Downloads {
     }
 
     /// It is on the list and not finished.
-    pub fn pending(&self, kind: Kind) -> bool {
-        self.list.lock().unwrap().items.iter().any(|i| i.kind == kind && i.state != State::Done)
+    pub fn pending(&self, kind: Kind, id: &str) -> bool {
+        self.list.lock().unwrap().items.iter().any(|i| i.kind == kind && i.id == id && i.state != State::Done)
+    }
+
+    /// What was downloaded is not there any more.
+    pub fn forget(&self, kind: Kind, id: &str) {
+        let mut list = self.list.lock().unwrap();
+        list.items.retain(|i| i.kind != kind || i.id != id || i.state != State::Done);
+        self.changed(&mut list);
     }
 
     fn changed(&self, list: &mut MutexGuard<List>) {
