@@ -48,6 +48,8 @@ pub struct AppState {
     pub media: String,
     /// Tracks of the music folder's last listing.
     pub music: Mutex<Vec<PathBuf>>,
+    /// The songs being played.
+    pub songs: Arc<crate::sound::Songs>,
     pub online: Arc<Sources>,
     pub free: Arc<FreeSources>,
     pub downloads: Arc<Downloads>,
@@ -713,6 +715,37 @@ pub async fn set_music_folder(state: State<'_, AppState>, path: Option<PathBuf>)
         Ok(())
     })?;
     list_music(state.inner(), folder).await
+}
+
+/// Some seconds of a track, as `Songs::piece` gives them.
+#[tauri::command]
+pub async fn music_piece(state: State<'_, AppState>, track: usize, from: f64, seconds: f64) -> CmdResult<tauri::ipc::Response> {
+    let path = state.music.lock().unwrap().get(track).cloned().ok_or_else(|| CmdError::new("not_found", "no such track"))?;
+    if !from.is_finite() || from < 0.0 || !seconds.is_finite() {
+        return Err(CmdError::new("invalid_argument", "no such moment"));
+    }
+    let songs = state.songs.clone();
+    sound(move || songs.piece(&path, from, seconds)).await
+}
+
+/// No more music for now.
+#[tauri::command]
+pub fn music_close(state: State<'_, AppState>) {
+    state.songs.close();
+}
+
+/// The notes of an instrument of the ambience.
+#[tauri::command]
+pub async fn instrument(name: String) -> CmdResult<tauri::ipc::Response> {
+    sound(move || crate::sound::read_instrument(&name)).await
+}
+
+async fn sound(read: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static) -> CmdResult<tauri::ipc::Response> {
+    let bytes = tauri::async_runtime::spawn_blocking(read)
+        .await
+        .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+        .map_err(|e| CmdError::new("sound", e))?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 // ── Backups ──────────────────────────────────────────────────────────────

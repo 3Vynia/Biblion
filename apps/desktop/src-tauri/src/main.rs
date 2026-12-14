@@ -15,6 +15,7 @@ mod librivox;
 mod online;
 mod openlibrary;
 mod protocols;
+mod sound;
 mod settings;
 mod voice;
 mod watcher;
@@ -129,6 +130,7 @@ fn main() {
                 watcher,
                 media,
                 music: Mutex::new(Vec::new()),
+                songs: Default::default(),
                 online: Arc::new(online::Sources::default()),
                 free: Default::default(),
                 downloads: downloads.clone(),
@@ -156,6 +158,9 @@ fn main() {
             commands::get_ambience_settings,
             commands::get_music,
             commands::set_music_folder,
+            commands::music_piece,
+            commands::music_close,
+            commands::instrument,
             commands::get_watch_folders,
             commands::set_watch_folders,
             commands::set_ambience_settings,
