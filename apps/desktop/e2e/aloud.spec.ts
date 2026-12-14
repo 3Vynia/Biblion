@@ -128,6 +128,7 @@ test('the page can be left and found again', async ({ page }) => {
 
   // Or the voice comes to the page.
   const first = await marked(frame())
+  await page.waitForTimeout(600) // the page is still going back
   await page.keyboard.press('ArrowRight')
   await bar(page).getByRole('button', { name: 'Read from this page' }).click()
   await expect.poll(() => marked(frame())).not.toBe(first)

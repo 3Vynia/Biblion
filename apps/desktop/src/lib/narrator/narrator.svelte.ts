@@ -31,6 +31,8 @@ interface Piece {
   to: number
   /** It ends the sentence. */
   end: boolean
+  /** Someone is waiting for it: made the quick way. */
+  quick?: boolean
 }
 
 /** Pieces made ahead of the one playing. */
@@ -196,7 +198,10 @@ class Narrator {
     const { text } = sentence
     let places = piecesOf(text)
     const piece = ([from, to]: [number, number]): Piece => ({ sentence, text: text.slice(from, to), from, to, end: to === text.length })
-    if (quick && !this.#sound.has(this.#key(piece(places[0])))) places = quickStart(text, places)
+    if (quick && !this.#sound.has(this.#key(piece(places[0])))) {
+      places = quickStart(text, places)
+      return places.map((p, i) => ({ ...piece(p), quick: i === 0 }))
+    }
     return places.map(piece)
   }
 
@@ -211,7 +216,7 @@ class Narrator {
 
   #say(piece: Piece) {
     const s = this.#settings
-    const steps = s.quality === 'auto' ? (this.#slow ? STEPS.fast : STEPS.high) : STEPS[s.quality]
+    const steps = s.quality === 'auto' ? (this.#slow || piece.quick ? STEPS.fast : STEPS.high) : STEPS[s.quality]
     return { text: piece.text, lang: this.reading?.lang ?? 'en', voice: s.voices[s.style], steps, speed: Math.round(s.speed * STYLES[s.style].speed * 100) / 100 }
   }
 
