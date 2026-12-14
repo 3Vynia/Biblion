@@ -7,6 +7,7 @@ mod anilist;
 mod gcd;
 mod media;
 mod music;
+mod downloads;
 mod free;
 mod freedict;
 mod gutenberg;
@@ -120,6 +121,7 @@ fn main() {
                 tracing::warn!("audio will not play: {e}");
                 String::new()
             });
+            let downloads = Arc::new(downloads::Downloads::load(data_dir.join("downloads.json")));
             app.manage(AppState {
                 lib,
                 settings: Mutex::new(settings),
@@ -129,14 +131,14 @@ fn main() {
                 music: Mutex::new(Vec::new()),
                 online: Arc::new(online::Sources::default()),
                 free: Default::default(),
-                downloads: Default::default(),
+                downloads: downloads.clone(),
                 freedict: Default::default(),
                 wiktionary: Default::default(),
-                dictionary_download: Default::default(),
                 embedding: Default::default(),
                 voice: Default::default(),
-                voice_download: Default::default(),
             });
+            let handle = app.handle().clone();
+            downloads.start(Arc::new(move |item, work| commands::run_download(&handle.state::<AppState>(), item, work)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -205,14 +207,16 @@ fn main() {
             commands::remove_dictionary,
             commands::get_online_dictionaries,
             commands::set_online_dictionaries,
+            commands::watch_downloads,
+            commands::add_download,
+            commands::pause_download,
+            commands::resume_download,
+            commands::remove_download,
+            commands::clear_downloads,
             commands::get_online_voices,
             commands::set_online_voices,
             commands::dictionary_offers,
-            commands::download_dictionary,
-            commands::cancel_dictionary,
             commands::voice_status,
-            commands::download_voice,
-            commands::cancel_voice_download,
             commands::remove_voice,
             commands::voice_say,
             commands::voice_cancel,
@@ -235,8 +239,6 @@ fn main() {
             commands::free_search,
             commands::free_details,
             commands::free_cover,
-            commands::free_download,
-            commands::free_cancel,
             commands::md_search,
             commands::md_details,
             commands::md_cover,

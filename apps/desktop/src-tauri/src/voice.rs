@@ -4,14 +4,15 @@
 //! download that is stopped goes on from where it was.
 
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::downloads::{fetch, len, part, Open, Want};
 use crate::free::FreeError;
 use crate::online::{Http, NetError};
 
@@ -49,12 +50,15 @@ pub fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("voices").join("supertonic-3")
 }
 
-fn part(dir: &Path, f: &File) -> PathBuf {
-    dir.join(format!("{}.part", f.name))
+/// A file that came whole, before it is checked.
+fn unchecked(dir: &Path, f: &File) -> PathBuf {
+    dir.join(format!("{}.new", f.name))
 }
 
-fn len(path: &Path) -> u64 {
-    fs::metadata(path).map_or(0, |m| m.len())
+/// Bytes of a file that are here.
+fn here(dir: &Path, f: &File) -> u64 {
+    let path = unchecked(dir, f);
+    [len(&dir.join(f.name)), len(&path), len(&part(&path))].into_iter().max().unwrap_or(0).min(f.size)
 }
 
 /// A file only gets its name once it has been checked.
@@ -63,7 +67,7 @@ fn ready(dir: &Path, f: &File) -> bool {
 }
 
 pub fn status(dir: &Path) -> Status {
-    let done = FILES.iter().map(|f| if ready(dir, f) { f.size } else { len(&part(dir, f)).min(f.size) }).sum();
+    let done = FILES.iter().map(|f| here(dir, f)).sum();
     Status { installed: FILES.iter().all(|f| ready(dir, f)), size: FILES.iter().map(|f| f.size).sum(), done }
 }
 
@@ -76,11 +80,8 @@ pub fn remove(dir: &Path) -> io::Result<()> {
 
 pub fn download(dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
     let http = Http::new(NAME, Duration::ZERO);
-    download_with(dir, &FILES, &|url, from| http.open_from(url, from), cancel, progress)
+    download_with(dir, &FILES, &|ask| http.open(ask), cancel, progress)
 }
-
-/// Opens an address from a byte on, and says where the answer really starts.
-type Open<'a> = &'a dyn Fn(&str, u64) -> Result<(Box<dyn Read>, u64), NetError>;
 
 fn download_with(dir: &Path, files: &[File], open: Open, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
     fs::create_dir_all(dir)?;
@@ -95,47 +96,18 @@ fn download_with(dir: &Path, files: &[File], open: Open, cancel: &AtomicBool, pr
     Ok(())
 }
 
+/// The file waits under another name until it has been checked.
 fn get(dir: &Path, f: &File, open: Open, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
-    let path = part(dir, f);
-    let damaged = || FreeError::from(NetError::Invalid(NAME, "the file is damaged".into()));
-    if len(&path) > f.size {
-        fs::remove_file(&path)?;
-    }
-    let mut size = len(&path);
-    if size < f.size {
-        let (mut body, start) = open(&format!("{}{}", f.from, f.name), size)?;
-        let mut out = if start == size && size > 0 { fs::OpenOptions::new().append(true).open(&path)? } else { fs::File::create(&path)? };
-        size = if start == size { size } else { 0 };
-        let mut buf = vec![0; 64 * 1024];
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(FreeError::Cancelled);
-            }
-            let n = match body.read(&mut buf) {
-                Ok(0) => break,
-                Ok(n) => n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(NetError::Offline(NAME, e.to_string()).into()),
-            };
-            size += n as u64;
-            if size > f.size {
-                drop(out);
-                let _ = fs::remove_file(&path);
-                return Err(damaged());
-            }
-            out.write_all(&buf[..n])?;
-            progress(size);
-        }
-        out.sync_all()?;
-        if size < f.size {
-            return Err(NetError::Offline(NAME, "the connection was cut".into()).into());
-        }
-    }
+    let path = unchecked(dir, f);
+    // Begun by a version that named it in another way.
+    let _ = fs::rename(dir.join(format!("{}.part", f.name)), part(&path));
+    let url = format!("{}{}", f.from, f.name);
+    fetch(open, &Want { source: NAME, url: &url, magic: b"", checked: true }, &path, cancel, progress)?;
     let mut hash = Sha256::new();
     io::copy(&mut fs::File::open(&path)?, &mut hash)?;
-    if format!("{:x}", hash.finalize()) != f.sha256 {
+    if len(&path) != f.size || format!("{:x}", hash.finalize()) != f.sha256 {
         let _ = fs::remove_file(&path);
-        return Err(damaged());
+        return Err(NetError::Invalid(NAME, "the file is damaged".into()).into());
     }
     Ok(fs::rename(path, dir.join(f.name))?)
 }
@@ -143,56 +115,30 @@ fn get(dir: &Path, f: &File, open: Open, cancel: &AtomicBool, progress: &dyn Fn(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::downloads::tests::server;
     use std::cell::RefCell;
+    use std::sync::atomic::Ordering;
 
     const HELLO: File = File { from: "x/", name: "hello", size: 5, sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" };
-
-    fn serve<'a>(body: &'static [u8], asked: &'a RefCell<Vec<u64>>) -> impl Fn(&str, u64) -> Result<(Box<dyn Read>, u64), NetError> + 'a {
-        move |url, from| {
-            assert_eq!(url, "x/hello");
-            asked.borrow_mut().push(from);
-            Ok((Box::new(&body[from as usize..]), from))
-        }
-    }
 
     #[test]
     fn a_stopped_download_goes_on() {
         let (tmp, asked, go) = (tempfile::tempdir().unwrap(), RefCell::default(), AtomicBool::new(false));
-        fs::write(tmp.path().join("hello.part"), "he").unwrap();
-        download_with(tmp.path(), &[HELLO], &serve(b"hello", &asked), &go, &|_| {}).unwrap();
+        fs::write(part(&unchecked(tmp.path(), &HELLO)), "he").unwrap();
+        download_with(tmp.path(), &[HELLO], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
         assert_eq!(fs::read(tmp.path().join("hello")).unwrap(), b"hello");
         // What is here is not asked for again.
-        download_with(tmp.path(), &[HELLO], &serve(b"hello", &asked), &go, &|_| {}).unwrap();
+        download_with(tmp.path(), &[HELLO], &server(b"hello", 9, None, &asked), &go, &|_| {}).unwrap();
         assert_eq!(*asked.borrow(), [2]);
-    }
-
-    #[test]
-    fn a_server_may_start_again() {
-        let tmp = tempfile::tempdir().unwrap();
-        fs::write(tmp.path().join("hello.part"), "he").unwrap();
-        let whole: Open = &|_, _| Ok((Box::new(&b"hello"[..]), 0));
-        download_with(tmp.path(), &[HELLO], whole, &AtomicBool::new(false), &|_| {}).unwrap();
-        assert_eq!(fs::read(tmp.path().join("hello")).unwrap(), b"hello");
     }
 
     #[test]
     fn damaged_files_are_not_kept() {
         for body in [&b"hellO"[..], b"hello and more"] {
             let (tmp, asked) = (tempfile::tempdir().unwrap(), RefCell::default());
-            assert!(download_with(tmp.path(), &[HELLO], &serve(body, &asked), &AtomicBool::new(false), &|_| {}).is_err());
+            assert!(download_with(tmp.path(), &[HELLO], &server(body, 99, None, &asked), &AtomicBool::new(false), &|_| {}).is_err());
             assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 0);
         }
-        // A cut connection keeps what came.
-        let (tmp, asked) = (tempfile::tempdir().unwrap(), RefCell::default());
-        assert!(download_with(tmp.path(), &[HELLO], &serve(b"hel", &asked), &AtomicBool::new(false), &|_| {}).is_err());
-        assert_eq!(len(&tmp.path().join("hello.part")), 3);
-    }
-
-    #[test]
-    fn cancelling_keeps_what_came() {
-        let (tmp, asked) = (tempfile::tempdir().unwrap(), RefCell::default());
-        assert!(matches!(download_with(tmp.path(), &[HELLO], &serve(b"hello", &asked), &AtomicBool::new(true), &|_| {}), Err(FreeError::Cancelled)));
-        assert!(!tmp.path().join("hello").exists());
     }
 
     /// The real files: `cargo test live_voice -- --ignored --nocapture`.

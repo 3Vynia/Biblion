@@ -3,18 +3,16 @@
 //! for what they search, open or download. Nothing here logs in anywhere.
 
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 use biblion_core::BookId;
 use serde::{Deserialize, Serialize};
 
+use crate::downloads::{fetch, len, Open, Want};
 use crate::online::NetError;
 use crate::{gutenberg, librivox};
-
-/// No single file of a book comes near this.
-const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -151,7 +149,7 @@ impl FreeSources {
         }
     }
 
-    /// Downloads a book to `target`. It is gathered under a hidden name, which
+    /// Downloads a book to `target`. It is gathered in a hidden folder, which
     /// the library ignores, and appears whole or not at all.
     pub fn download(&self, source: Source, book: &FreeDetails, target: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
         let http = match source {
@@ -160,89 +158,43 @@ impl FreeSources {
         };
         // Best effort: a book without its cover is still a book.
         let cover = || self.cover(source, &book.id).ok();
-        store(source, book, target, cancel, progress, &|url| http.open(url), &cover)
+        store(source, book, target, cancel, progress, &|ask| http.open(ask), &cover)
     }
 }
 
-type Body = Box<dyn Read>;
-
-fn store(
-    source: Source,
-    book: &FreeDetails,
-    target: &Path,
-    cancel: &AtomicBool,
-    progress: &dyn Fn(u64),
-    open: &dyn Fn(&str) -> Result<Body, NetError>,
-    cover: &dyn Fn() -> Option<Vec<u8>>,
-) -> Result<(), FreeError> {
-    let name = target.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = target.with_file_name(format!(".{name}.part"));
-    let clean = || {
-        let _ = if tmp.is_dir() { fs::remove_dir_all(&tmp) } else { fs::remove_file(&tmp) };
-    };
-    clean();
-    let run = || -> Result<(), FreeError> {
-        if let Some(dir) = target.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let mut done = 0;
-        if source == Source::Gutenberg {
-            let part = book.files.first().ok_or(NetError::Http(gutenberg::NAME, 404))?;
-            fetch(open(&part.url)?, &tmp, b"PK", gutenberg::NAME, cancel, &mut done, progress)?;
-        } else {
-            fs::create_dir(&tmp)?;
-            for (i, part) in book.files.iter().enumerate() {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err(FreeError::Cancelled);
-                }
-                let file = tmp.join(format!("{:03} {}", i + 1, file_name(&part.name)));
-                fetch(open(&part.url)?, &file, b"", librivox::NAME, cancel, &mut done, progress)?;
-            }
-            if let Some(bytes) = cover() {
-                fs::write(tmp.join("cover.jpg"), bytes)?;
-            }
-        }
-        if target.exists() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} already exists", target.display())).into());
-        }
-        Ok(fs::rename(&tmp, target)?)
-    };
-    let result = run();
-    if result.is_err() {
-        clean();
-    }
-    result
+/// Where a book is gathered, next to its place.
+pub fn gathering(target: &Path) -> PathBuf {
+    target.with_file_name(format!(".{}.part", target.file_name().unwrap_or_default().to_string_lossy()))
 }
 
-/// Copies one answer to a file, checking it is not a web page in disguise.
-pub fn fetch(mut body: Body, path: &Path, magic: &[u8], source: &'static str, cancel: &AtomicBool, done: &mut u64, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
-    let mut out = fs::File::create(path)?;
-    let mut buf = vec![0; 64 * 1024];
-    let mut size = 0u64;
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(FreeError::Cancelled);
-        }
-        let n = match body.read(&mut buf) {
-            Ok(n) => n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(NetError::Offline(source, e.to_string()).into()),
-        };
-        if size == 0 && (n == 0 || !buf[..n].starts_with(magic) || buf[0] == b'<') {
-            return Err(NetError::Invalid(source, "this is not the file".into()).into());
-        }
-        if n == 0 {
-            break;
-        }
-        size += n as u64;
-        if size > MAX_FILE_BYTES {
-            return Err(NetError::Invalid(source, "the file is too large".into()).into());
-        }
-        out.write_all(&buf[..n])?;
-        *done += n as u64;
-        progress(*done);
+fn store(source: Source, book: &FreeDetails, target: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64), open: Open, cover: &dyn Fn() -> Option<Vec<u8>>) -> Result<(), FreeError> {
+    // Never over what is already there.
+    if target.exists() {
+        return Ok(());
     }
-    Ok(out.sync_all()?)
+    let tmp = gathering(target);
+    if tmp.is_file() {
+        fs::remove_file(&tmp)?; // left by an older version
+    }
+    fs::create_dir_all(&tmp)?;
+    if source == Source::Gutenberg {
+        let part = book.files.first().ok_or(NetError::Http(gutenberg::NAME, 404))?;
+        let file = tmp.join("book.epub");
+        fetch(open, &Want { source: gutenberg::NAME, url: &part.url, magic: b"PK", checked: false }, &file, cancel, progress)?;
+        fs::rename(&file, target)?;
+        let _ = fs::remove_dir_all(&tmp);
+        return Ok(());
+    }
+    let mut before = 0;
+    for (i, part) in book.files.iter().enumerate() {
+        let file = tmp.join(format!("{:03} {}", i + 1, file_name(&part.name)));
+        fetch(open, &Want { source: librivox::NAME, url: &part.url, magic: b"", checked: false }, &file, cancel, &|n| progress(before + n))?;
+        before += len(&file);
+    }
+    if let Some(bytes) = cover() {
+        fs::write(tmp.join("cover.jpg"), bytes)?;
+    }
+    Ok(fs::rename(&tmp, target)?)
 }
 
 /// The place of a book inside a library folder: always the same for the same
@@ -258,7 +210,7 @@ pub fn target(source: Source, root: &Path, book: &FreeDetails) -> PathBuf {
 }
 
 /// A name that is valid on every system and cannot point anywhere else.
-fn file_name(s: &str) -> String {
+pub fn file_name(s: &str) -> String {
     let clean: String = s.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
     let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     let clean = clean.trim_matches(|c: char| c == '.' || c == ' ');
@@ -273,7 +225,8 @@ fn words(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
+    use crate::downloads::tests::server;
+    use std::cell::{Cell, RefCell};
 
     fn book(source: Source) -> FreeDetails {
         let part = |n: &str| Part { url: n.into(), name: n.into(), size: 4 };
@@ -294,25 +247,25 @@ mod tests {
     fn a_download_appears_whole_or_not_at_all() {
         let tmp = tempfile::tempdir().unwrap();
         let go = AtomicBool::new(false);
+        let log = RefCell::default();
         let run = |source, data: &'static [u8], cancel: &AtomicBool| {
             let (b, seen) = (book(source), Cell::new(0));
             let path = target(source, tmp.path(), &b);
-            let r = store(source, &b, &path, cancel, &|n| seen.set(n), &|_| Ok(Box::new(data)), &|| Some(b"img".to_vec()));
+            let r = store(source, &b, &path, cancel, &|n| seen.set(n), &server(data, 2, Some("v1"), &log), &|| Some(b"img".to_vec()));
             (r, path, seen.get())
         };
-        let left = |path: &Path| fs::read_dir(path.parent().unwrap()).unwrap().count();
 
-        // An error page instead of the book, then a cancelled download.
+        // An error page instead of the book, then a stopped download.
         let (r, path, _) = run(Source::Gutenberg, b"<html>", &go);
-        assert!(matches!(r, Err(FreeError::Net(_))) && left(&path) == 0);
+        assert!(matches!(r, Err(FreeError::Net(_))) && !path.exists());
         let (r, path, _) = run(Source::Librivox, b"ID3.", &AtomicBool::new(true));
-        assert!(matches!(r, Err(FreeError::Cancelled)) && left(&path) == 0);
+        assert!(matches!(r, Err(FreeError::Cancelled)) && !path.exists() && gathering(&path).is_dir());
 
         let (r, path, done) = run(Source::Gutenberg, b"PK..", &go);
         assert!(r.is_ok() && done == 4 && fs::read(&path).unwrap() == b"PK..");
         // Never over what is already there.
-        assert!(matches!(run(Source::Gutenberg, b"PK!!", &go).0, Err(FreeError::Io(_))));
-        assert_eq!((fs::read(&path).unwrap().as_slice(), left(&path)), (&b"PK.."[..], 1));
+        assert!(run(Source::Gutenberg, b"PK!!", &go).0.is_ok());
+        assert_eq!((fs::read(&path).unwrap().as_slice(), gathering(&path).exists()), (&b"PK.."[..], false));
 
         let (r, path, done) = run(Source::Librivox, b"ID3.", &go);
         assert!(r.is_ok() && done == 8);

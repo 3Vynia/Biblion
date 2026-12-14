@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::downloads::{Answer, Ask};
 use crate::{anilist, gcd, openlibrary};
 
 /// Sources identify clients; no personal details are sent.
@@ -152,31 +153,41 @@ impl Http {
         serde_json::from_slice(&bytes).map_err(|e| NetError::Invalid(self.name, e.to_string()))
     }
 
-    /// Opens a file to download, to be read as it comes. Big files on slow
-    /// connections take a while, so there is far more time than for a search.
-    pub fn open(&self, url: &str) -> Result<Box<dyn std::io::Read>, NetError> {
-        Ok(self.open_from(url, 0)?.0)
-    }
-
-    /// The same from a byte on, to finish a file that was left half way. Also
-    /// gives where the answer starts: not every server can skip the beginning.
-    pub fn open_from(&self, url: &str, from: u64) -> Result<(Box<dyn std::io::Read>, u64), NetError> {
+    /// Opens a file to download, to be read as it comes. A server that answers
+    /// in parts is asked again often, so that a connection that went silent is
+    /// noticed; one that cannot gets all the time it needs.
+    pub fn open(&self, ask: &Ask) -> Result<Answer, NetError> {
         self.pace();
-        let mut req = self.agent.get(url);
-        if from > 0 {
-            req = req.header("Range", format!("bytes={from}-"));
+        // As it is kept: sizes and positions mean nothing if it is compressed.
+        let mut req = self.agent.get(ask.url).header("Accept-Encoding", "identity");
+        if ask.from > 0 {
+            req = req.header("Range", format!("bytes={}-", ask.from));
+            if let Some(tag) = ask.tag {
+                req = req.header("If-Range", tag);
+            }
         }
         let res = req
             .config()
             .https_only(true)
-            .timeout_global(Some(Duration::from_secs(30 * 60)))
+            .timeout_global(None)
             .timeout_connect(Some(Duration::from_secs(20)))
             .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_recv_body(Some(Duration::from_secs(if ask.patient { 12 * 3600 } else { 60 })))
             .build()
             .call()
             .map_err(|e| self.fail(e))?;
-        let start = if res.status() == 206 { from } else { 0 };
-        Ok((Box::new(res.into_body().into_reader()), start))
+        let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+        // "bytes 500-999/1000"
+        let range = header("content-range").filter(|_| res.status() == 206).and_then(|r| {
+            let (span, all) = r.strip_prefix("bytes ")?.split_once('/')?;
+            Some((span.split_once('-')?.0.parse().ok()?, all.parse().ok()))
+        });
+        if res.status() == 206 && range.is_none() {
+            return Err(NetError::Invalid(self.name, "a piece of a file without its place".into()));
+        }
+        let (start, size) = range.unwrap_or_else(|| (0, header("content-length").and_then(|n| n.parse().ok())));
+        let tag = header("etag").filter(|t| !t.starts_with("W/")).or_else(|| header("last-modified"));
+        Ok(Answer { body: Box::new(res.into_body().into_reader()), start, tag, size })
     }
 
     pub fn post_json(&self, url: &str, body: &Value) -> Result<Value, NetError> {

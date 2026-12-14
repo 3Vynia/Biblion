@@ -12,7 +12,8 @@ use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha512};
 
-use crate::free::{fetch, FreeError};
+use crate::downloads::{fetch, Want};
+use crate::free::FreeError;
 use crate::online::{text, Http, NetError};
 
 pub const NAME: &str = "FreeDict";
@@ -86,8 +87,9 @@ impl Client {
     pub fn download(&self, id: &str, dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(PathBuf, String), FreeError> {
         let offer = self.offers()?.into_iter().find(|o| o.id == id).ok_or(NetError::Http(NAME, 404))?;
         let path = dir.join(file_name(&offer));
-        fetch(self.http.open(&offer.url)?, &path, b"\xFD7zXZ", NAME, cancel, &mut 0, progress)?;
-        check(&path, &offer.sha512)?;
+        let want = Want { source: NAME, url: &offer.url, magic: b"\xFD7zXZ", checked: false };
+        fetch(&|ask| self.http.open(ask), &want, &path, cancel, progress)?;
+        check(&path, &offer.sha512).inspect_err(|_| drop(fs::remove_file(&path)))?;
         Ok((path, offer.folder))
     }
 }

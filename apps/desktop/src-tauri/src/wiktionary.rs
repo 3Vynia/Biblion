@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::free::{fetch, FreeError};
+use crate::downloads::{fetch, Want};
+use crate::free::FreeError;
 use crate::freedict::Offer;
 use crate::online::{Http, NetError};
 
@@ -56,8 +57,10 @@ impl Client {
         let sizes = self.http.get_json(&format!("{SIZES}{}/{}.json", offer.edition, offer.to), &[])?;
         let size = exact_size(&sizes, &file).ok_or_else(|| NetError::Invalid(NAME, format!("no size for {file}")))?;
         let path = dir.join(format!("{}{}.tar.zst", offer.folder, offer.edition));
-        fetch(self.http.open(&offer.url)?, &path, &[0x28, 0xB5, 0x2F, 0xFD], NAME, cancel, &mut 0, progress)?;
+        let want = Want { source: NAME, url: &offer.url, magic: &[0x28, 0xB5, 0x2F, 0xFD], checked: false };
+        fetch(&|ask| self.http.open(ask), &want, &path, cancel, progress)?;
         if std::fs::metadata(&path)?.len() != size {
+            let _ = std::fs::remove_file(&path);
             return Err(NetError::Invalid(NAME, "the file is damaged".into()).into());
         }
         Ok((path, offer.folder))

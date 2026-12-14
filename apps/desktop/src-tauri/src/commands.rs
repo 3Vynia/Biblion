@@ -4,7 +4,6 @@
 //! blocking pool: synchronous commands would run on the main thread and
 //! freeze the window.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +26,7 @@ use tauri::State;
 use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
+use crate::downloads::{Downloads, Item, Kind, Stop, Work};
 use crate::freedict;
 use crate::voice;
 use crate::wiktionary;
@@ -50,18 +50,13 @@ pub struct AppState {
     pub music: Mutex<Vec<PathBuf>>,
     pub online: Arc<Sources>,
     pub free: Arc<FreeSources>,
-    /// Downloads under way, to stop them.
-    pub downloads: Arc<Mutex<HashMap<(Source, String), Arc<AtomicBool>>>>,
+    pub downloads: Arc<Downloads>,
     pub freedict: Arc<freedict::Client>,
     pub wiktionary: Arc<wiktionary::Client>,
-    /// The dictionary being downloaded, one at a time, to stop it.
-    pub dictionary_download: Mutex<Option<Arc<AtomicBool>>>,
     /// Set while details are being written into files; stops it.
     pub embedding: Mutex<Option<Arc<AtomicBool>>>,
     /// Reads aloud, in a process of its own.
     pub voice: Arc<biblion_voice::Voice>,
-    /// Set while its files are downloaded; stops it.
-    pub voice_download: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -1071,6 +1066,9 @@ pub fn set_online_dictionaries(state: State<'_, AppState>, on: bool) -> CmdResul
         s.online_dictionaries = Some(on);
         Ok(())
     })?;
+    if !on {
+        state.downloads.pause_kind(Kind::Dictionary);
+    }
     Ok(())
 }
 
@@ -1121,56 +1119,6 @@ pub async fn dictionary_offers(state: State<'_, AppState>) -> CmdResult<Dictiona
     .await
 }
 
-/// Downloads and installs a dictionary. An older edition of the same one is
-/// removed once the new one is in place.
-#[tauri::command]
-pub async fn download_dictionary(state: State<'_, AppState>, id: String, on_progress: Channel<u64>) -> CmdResult<Vec<DictionaryInfo>> {
-    let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut running = state.dictionary_download.lock().unwrap();
-        if running.is_some() {
-            return Err(CmdError::new("busy", "Another dictionary is being downloaded"));
-        }
-        *running = Some(cancel.clone());
-    }
-    let lib = state.lib.clone();
-    let result = dictionaries(&state, move |free, wikt| {
-        // Next to the dictionaries: same disk, and cleaned up every time.
-        let dir = lib.dictionaries_dir().join(".download");
-        let run = || {
-            std::fs::create_dir_all(&dir).map_err(FreeError::from)?;
-            let last = Mutex::new(Instant::now());
-            let progress = |done| {
-                let mut last = last.lock().unwrap();
-                if last.elapsed() >= EVENT_INTERVAL {
-                    *last = Instant::now();
-                    let _ = on_progress.send(done);
-                }
-            };
-            let (file, prefix) = if id.starts_with("wiktionary-") { wikt.download(&id, &dir, &cancel, &progress) } else { free.download(&id, &dir, &cancel, &progress) }?;
-            let older: Vec<_> = lib.list_dictionaries().into_iter().filter(|d| d.id.starts_with(&prefix)).collect();
-            let mut installed = lib.install_dictionary(&file)?;
-            for d in older {
-                installed = lib.remove_dictionary(&d.id)?;
-            }
-            Ok(installed)
-        };
-        let result = run();
-        let _ = std::fs::remove_dir_all(&dir);
-        result
-    })
-    .await;
-    *state.dictionary_download.lock().unwrap() = None;
-    result
-}
-
-#[tauri::command]
-pub fn cancel_dictionary(state: State<'_, AppState>) {
-    if let Some(cancel) = &*state.dictionary_download.lock().unwrap() {
-        cancel.store(true, Ordering::Relaxed);
-    }
-}
-
 // ── Reading aloud ────────────────────────────────────────────────────────
 
 impl From<biblion_voice::VoiceError> for CmdError {
@@ -1198,57 +1146,14 @@ pub fn set_online_voices(state: State<'_, AppState>, on: bool) -> CmdResult<()> 
         Ok(())
     })?;
     if !on {
-        cancel_voice_download(state);
+        state.downloads.pause_kind(Kind::Voice);
     }
     Ok(())
 }
 
-/// Downloads the voices. One that was stopped goes on from where it was.
-#[tauri::command]
-pub async fn download_voice(state: State<'_, AppState>, on_progress: Channel<u64>) -> CmdResult<voice::Status> {
-    if !state.settings.lock().unwrap().online_voices.unwrap_or(false) {
-        return Err(CmdError::new("disabled", "Downloading voices is turned off in Settings"));
-    }
-    let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut running = state.voice_download.lock().unwrap();
-        if running.is_some() {
-            return Err(CmdError::new("busy", "The voices are already being downloaded"));
-        }
-        *running = Some(cancel.clone());
-    }
-    let dir = state.voice_dir();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let last = Mutex::new(Instant::now());
-        voice::download(&dir, &cancel, &|done| {
-            let mut last = last.lock().unwrap();
-            if last.elapsed() >= EVENT_INTERVAL {
-                *last = Instant::now();
-                let _ = on_progress.send(done);
-            }
-        })
-        .map(|()| voice::status(&dir))
-        .map_err(|e| match e {
-            FreeError::Io(e) => CmdError::new("io", format!("Cannot save the voices: {e}")),
-            e => e.into(),
-        })
-    })
-    .await
-    .unwrap_or_else(|e| Err(CmdError::new("internal", format!("background task failed: {e}"))));
-    *state.voice_download.lock().unwrap() = None;
-    result
-}
-
-#[tauri::command]
-pub fn cancel_voice_download(state: State<'_, AppState>) {
-    if let Some(cancel) = &*state.voice_download.lock().unwrap() {
-        cancel.store(true, Ordering::Relaxed);
-    }
-}
-
 #[tauri::command]
 pub fn remove_voice(state: State<'_, AppState>) -> CmdResult<voice::Status> {
-    if state.voice_download.lock().unwrap().is_some() {
+    if state.downloads.pending(Kind::Voice) {
         return Err(CmdError::new("busy", "The voices are already being downloaded"));
     }
     state.voice.stop();
@@ -1329,6 +1234,9 @@ pub fn set_free_source(state: State<'_, AppState>, source: Source, on: bool) -> 
         }
         Ok(())
     })?;
+    if !on {
+        state.downloads.pause_kind(if source == Source::Librivox { Kind::Librivox } else { Kind::Gutenberg });
+    }
     Ok(get_free_sources(state))
 }
 
@@ -1377,55 +1285,112 @@ pub async fn free_cover(state: State<'_, AppState>, source: Source, id: String) 
     Ok(tauri::ipc::Response::new(free(&state, source, move |s| Ok(s.cover(source, &id)?)).await?))
 }
 
-/// Downloads a book into the library and answers with its id, or nothing when
-/// another scan was running: that book shows up with the next one.
+// ── Downloads ────────────────────────────────────────────────────────────
+
+/// Gives the list now and at every change.
 #[tauri::command]
-pub async fn free_download(state: State<'_, AppState>, source: Source, id: String, on_progress: Channel<u64>) -> CmdResult<Option<BookId>> {
-    let root = free_root(&state, source).ok_or_else(|| CmdError::new("no_folders", "Add a library folder for it in Settings first"))?;
-    if !root.is_dir() {
-        // An unplugged drive: do not make a folder where it should be.
-        return Err(CmdError::new("io", format!("The folder {} is not available", root.display())));
-    }
-    let (lib, downloads, key) = (state.lib.clone(), state.downloads.clone(), (source, id));
-    let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut running = downloads.lock().unwrap();
-        if running.contains_key(&key) {
-            return Err(CmdError::new("busy", "This book is already being downloaded"));
-        }
-        running.insert(key.clone(), cancel.clone());
-    }
-    let id = key.1.clone();
-    let result = free(&state, source, move |s| {
-        let book = s.details(source, &id)?;
-        let path = free::target(source, &root, &book);
-        let last = Mutex::new(Instant::now());
-        s.download(source, &book, &path, &cancel, &|done| {
-            let mut last = last.lock().unwrap();
-            if last.elapsed() >= EVENT_INTERVAL {
-                *last = Instant::now();
-                let _ = on_progress.send(done);
-            }
-        })?;
-        let folder = path.parent().map(PathBuf::from).into_iter().collect();
-        let opts = match source {
-            Source::Gutenberg => ScanOptions { roots: folder, light: true, ..Default::default() },
-            Source::Librivox => ScanOptions { audio_roots: folder, light: true, ..Default::default() },
-        };
-        // The book is already saved: whatever happens here, a scan finds it.
-        if let Err(e) = lib.scan(&opts, &|_| {}) {
-            tracing::info!("downloaded book waits for the next scan: {e}");
-        }
-        Ok(lib.book_at(&path)?)
-    })
-    .await;
-    downloads.lock().unwrap().remove(&key);
-    result
+pub fn watch_downloads(state: State<'_, AppState>, on_change: Channel<Vec<Item>>) {
+    state.downloads.watch(on_change);
 }
 
 #[tauri::command]
-pub fn free_cancel(state: State<'_, AppState>, source: Source, id: String) {
-    if let Some(cancel) = state.downloads.lock().unwrap().get(&(source, id)) {
-        cancel.store(true, Ordering::Relaxed);
+pub fn add_download(state: State<'_, AppState>, kind: Kind, id: String, title: String, total: u64) {
+    state.downloads.add(kind, id, title, total);
+}
+
+#[tauri::command]
+pub fn pause_download(state: State<'_, AppState>, kind: Kind, id: String) {
+    state.downloads.pause(kind, &id);
+}
+
+#[tauri::command]
+pub fn resume_download(state: State<'_, AppState>, kind: Kind, id: String) {
+    state.downloads.resume(kind, &id);
+}
+
+/// Cancels one, or takes it off the list when it is finished.
+#[tauri::command]
+pub fn remove_download(state: State<'_, AppState>, kind: Kind, id: String) {
+    state.downloads.remove(kind, &id);
+}
+
+#[tauri::command]
+pub fn clear_downloads(state: State<'_, AppState>) {
+    state.downloads.clear();
+}
+
+/// Does one download of the list, from wherever it was. Always asks the
+/// settings first: what is turned off does not go online.
+pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option<BookId>, Stop> {
+    let allowed = {
+        let s = state.settings.lock().unwrap();
+        match item.kind {
+            Kind::Gutenberg => s.free_sources.contains(&Source::Gutenberg),
+            Kind::Librivox => s.free_sources.contains(&Source::Librivox),
+            Kind::Dictionary => s.online_dictionaries.unwrap_or(false),
+            Kind::Voice => s.online_voices.unwrap_or(false),
+        }
+    };
+    if !allowed {
+        return Err(Stop::NotAllowed);
     }
+    match item.kind {
+        Kind::Gutenberg => download_book(state, Source::Gutenberg, &item.id, work),
+        Kind::Librivox => download_book(state, Source::Librivox, &item.id, work),
+        Kind::Dictionary => download_dictionary(state, &item.id, work).map(|()| None),
+        Kind::Voice => {
+            let dir = state.voice_dir();
+            (work.plan)(dir.clone(), voice::status(&dir).size);
+            voice::download(&dir, work.cancel, work.progress)?;
+            Ok(None)
+        }
+    }
+}
+
+/// The book's id, or nothing when another scan was running: that book shows up
+/// with the next one.
+fn download_book(state: &AppState, source: Source, id: &str, work: &Work) -> Result<Option<BookId>, Stop> {
+    let root = free_root(state, source).ok_or_else(|| Stop::Failed("Add a library folder for it in Settings first".into()))?;
+    if !root.is_dir() {
+        // An unplugged drive: do not make a folder where it should be.
+        return Err(Stop::Failed(format!("The folder {} is not available", root.display())));
+    }
+    let book = state.free.details(source, id).map_err(FreeError::from)?;
+    let path = free::target(source, &root, &book);
+    (work.plan)(free::gathering(&path), book.size);
+    state.free.download(source, &book, &path, work.cancel, work.progress)?;
+    let folder = path.parent().map(PathBuf::from).into_iter().collect();
+    let opts = match source {
+        Source::Gutenberg => ScanOptions { roots: folder, light: true, ..Default::default() },
+        Source::Librivox => ScanOptions { audio_roots: folder, light: true, ..Default::default() },
+    };
+    // The book is already saved: whatever happens here, a scan finds it.
+    if let Err(e) = state.lib.scan(&opts, &|_| {}) {
+        tracing::info!("downloaded book waits for the next scan: {e}");
+    }
+    Ok(state.lib.book_at(&path).ok().flatten())
+}
+
+/// Downloads and installs a dictionary. An older edition of the same one is
+/// removed once the new one is in place.
+fn download_dictionary(state: &AppState, id: &str, work: &Work) -> Result<(), Stop> {
+    let lib = &state.lib;
+    // Next to the dictionaries: same disk.
+    let dir = lib.dictionaries_dir().join(".download").join(free::file_name(id));
+    std::fs::create_dir_all(&dir).map_err(FreeError::from)?;
+    (work.plan)(dir.clone(), 0);
+    let (file, prefix) = if id.starts_with("wiktionary-") {
+        state.wiktionary.download(id, &dir, work.cancel, work.progress)
+    } else {
+        state.freedict.download(id, &dir, work.cancel, work.progress)
+    }?;
+    let failed = |e: biblion_core::Error| Stop::Failed(e.to_string());
+    let older: Vec<_> = lib.list_dictionaries().into_iter().filter(|d| d.id.starts_with(&prefix)).collect();
+    let installed = lib.install_dictionary(&file);
+    let _ = std::fs::remove_dir_all(&dir);
+    installed.map_err(failed)?;
+    for d in older {
+        lib.remove_dictionary(&d.id).map_err(failed)?;
+    }
+    Ok(())
 }
