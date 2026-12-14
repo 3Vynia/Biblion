@@ -15,9 +15,11 @@
     oncopy?: () => void
     /** Only for short selections (a word or a short phrase). */
     ondefine?: () => void
+    /** Where the text can be read aloud. */
+    onlisten?: () => void
   }
 
-  let { x, y, onhighlight, onnote, oncopy, ondefine }: Props = $props()
+  let { x, y, onhighlight, onnote, oncopy, ondefine, onlisten }: Props = $props()
   // Keep it on screen; flip below the selection near the top edge.
   const below = $derived(y < 70)
 </script>
@@ -45,6 +47,9 @@
     <button class="action" onclick={ondefine} title={tr('Look up in the dictionary')}><Icon name="define" size={16} /> {tr('Define')}</button>
   {/if}
   <button class="action" onclick={onnote} title={tr('Highlight and add a note')}><Icon name="note" size={16} /> {tr('Note')}</button>
+  {#if onlisten}
+    <button class="action" onclick={onlisten} title={tr('Read aloud from here')}><Icon name="headphones" size={16} /> {tr('Listen')}</button>
+  {/if}
   {#if oncopy}
     <button class="action" onclick={oncopy} title={tr('Copy text')}><Icon name="copy" size={15} /> {tr('Copy')}</button>
   {/if}

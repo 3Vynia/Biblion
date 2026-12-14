@@ -2,7 +2,7 @@
   // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
-  import { msg, tr } from '../lib/i18n.svelte'
+  import { i18n, msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { api, bookUrl, errorMessage } from '../lib/api'
@@ -25,6 +25,12 @@
   import TocPanel, { type TocItem } from './TocPanel.svelte'
   import SearchPanel from './SearchPanel.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
+  import NarratorBar from './NarratorBar.svelte'
+  import VoicePanel from './VoicePanel.svelte'
+  import { narrator, type Reading } from '../lib/narrator/narrator.svelte'
+  import { voiceLanguage } from '../lib/narrator/settings'
+  import { ChapterText } from '../lib/narrator/text'
+  import { voices } from '../lib/narrator/voices.svelte'
   import { rangeFill } from '../lib/rangeFill'
   import { readingLog, trackReading } from '../lib/readingLog'
   import { handleGlobalKey, plain, typing } from '../lib/shortcuts.svelte'
@@ -44,7 +50,7 @@
   /** Share of the page width that turns pages when clicked (each side). */
   const TAP_ZONE = 0.25
 
-  type Panel = 'toc' | 'search' | 'notes' | 'ambience' | 'settings' | null
+  type Panel = 'toc' | 'search' | 'notes' | 'ambience' | 'voice' | 'settings' | null
 
   // foliate-js elements are untyped custom elements.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,6 +58,7 @@
   let host: HTMLDivElement
   let footnoteHost = $state<HTMLDivElement>()
   let bookWidth = $state(0)
+  let bookHeight = $state(0)
   let status = $state<'loading' | 'ready' | 'error'>('loading')
   let error = $state('')
   // The reader is recreated for each book, so the initial value is enough.
@@ -63,7 +70,7 @@
   let minutesLeft = $state<number | null>(null)
   let toc = $state<TocItem[]>([])
   let panel = $state<Panel>(null)
-  const PANEL_LABEL = { toc: msg('Contents'), search: msg('Search'), notes: msg('Notes'), ambience: msg('Ambience'), settings: msg('Reading settings') }
+  const PANEL_LABEL = { toc: msg('Contents'), search: msg('Search'), notes: msg('Notes'), ambience: msg('Ambience'), voice: msg('Read aloud'), settings: msg('Reading settings') }
   let barsVisible = $state(true)
   let positionSlider = $state<HTMLInputElement>()
   let footnote = $state<{ visible: boolean; type: string | null }>({ visible: false, type: null })
@@ -293,6 +300,7 @@
       readingLog.pageTurned()
     }
     pageCfi = d.cfi ?? null
+    narratorMoved()
     pageText = (d.range?.toString?.() ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)
     selection = null
     card = null
@@ -308,6 +316,126 @@
     view?.goTo(target)?.catch?.((e: unknown) => console.error('navigation failed', e))
     panel = null
   }
+
+  // ── Reading aloud ───────────────────────────────────────────────────
+  const bookLanguage = $derived(voiceLanguage(book.metadata.language))
+  const spoken = $derived(ui.value.voice.languages[book.id] ?? bookLanguage ?? voiceLanguage(i18n.locale) ?? 'en')
+  /** The page goes with the voice, until the reader looks elsewhere. */
+  let following = $state(true)
+  /** The page is being turned for the voice. */
+  let turning = false
+  let voicePlace: Range | null = null
+  /** Pages are made again when the room for them changes (or the type). */
+  const RESIZE_MS = 600
+  let resized = 0
+
+  $effect(() => {
+    void [bookWidth, bookHeight, settings]
+    resized = performance.now()
+    const timer = setTimeout(() => {
+      if (untrack(() => following) && voicePlace && !onScreen(voicePlace)) void followVoice()
+    }, RESIZE_MS)
+    return () => clearTimeout(timer)
+  })
+
+  const section = () => view?.renderer?.getContents?.()[0] as { doc: Document; index: number } | undefined
+
+  /** Whether the start of a range can be seen now. */
+  function onScreen(range: Range): boolean {
+    if (range.startContainer.ownerDocument !== section()?.doc) return false
+    const rect = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0)
+    const frame = range.startContainer.ownerDocument?.defaultView?.frameElement?.getBoundingClientRect()
+    if (!rect || !frame) return false
+    const page = host.getBoundingClientRect()
+    const [x, y] = [frame.left + rect.left + 1, frame.top + rect.top]
+    return x >= page.left && x < page.right && y >= page.top && y + rect.height <= page.bottom
+  }
+
+  async function followVoice() {
+    if (!voicePlace) return
+    following = true
+    turning = true
+    try {
+      await view.renderer.scrollToAnchor(voicePlace)
+    } finally {
+      turning = false
+    }
+  }
+
+  function mark(range: Range | null) {
+    // Not every web view can mark text without touching the book.
+    const win = (range ?? voicePlace)?.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined
+    if (!win?.CSS?.highlights) return
+    if (range) win.CSS.highlights.set('biblion-voice', new win.Highlight(range))
+    else win.CSS.highlights.delete('biblion-voice')
+  }
+
+  /** The page changed: did the reader leave the voice behind? */
+  function narratorMoved() {
+    if (turning || performance.now() - resized < RESIZE_MS || !narrator.active || !voicePlace) return
+    if (voicePlace.startContainer.ownerDocument !== section()?.doc) {
+      // Another chapter: the voice comes along.
+      if (narrator.status === 'playing') narrator.jump()
+      else narrator.stop()
+    } else following = onScreen(voicePlace)
+  }
+
+  function reading(): Reading {
+    const chapterText = () => {
+      const s = section()
+      return s ? new ChapterText(s.doc, spoken) : null
+    }
+    return {
+      title,
+      authors: book.metadata.authors,
+      lang: spoken,
+      here: () => {
+        const chapter = chapterText()
+        return chapter && { chapter, start: view.lastLocation?.range ?? null }
+      },
+      async nextChapter() {
+        const before = section()?.index
+        turning = true
+        try {
+          await view.renderer.nextSection()
+        } finally {
+          turning = false
+        }
+        return section()?.index === before ? null : chapterText()
+      },
+      show(sentence, piece) {
+        mark(sentence)
+        voicePlace = piece ?? null
+        if (!piece) following = true
+        else if (onScreen(piece)) following = true
+        else if (following) void followVoice()
+      },
+    }
+  }
+
+  async function listen(from?: Range) {
+    clearSelection()
+    if (!(await voices.load())?.installed) {
+      panel = 'voice'
+      barsVisible = true
+      return
+    }
+    following = true
+    await narrator.start(reading(), from)
+  }
+
+  function toggleListen() {
+    if (narrator.active) narrator.stop()
+    else void listen()
+  }
+
+  // Another language for this book: read again from the same sentence.
+  $effect(() => {
+    const lang = spoken
+    untrack(() => {
+      if (narrator.reading && narrator.reading.lang !== lang) void narrator.start(reading(), voicePlace ?? undefined)
+    })
+  })
 
   function togglePanel(p: Exclude<Panel, null>) {
     panel = panel === p ? null : p
@@ -330,6 +458,7 @@
     else if (e.altKey && e.key === 'ArrowLeft') view.history.back()
     else if (e.altKey && e.key === 'ArrowRight') view.history.forward()
     else if (ctrl || e.altKey) return
+    else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) view.goLeft()
     else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.goRight()
     else if (e.key === 'Home') view.goToFraction(0)
@@ -340,6 +469,7 @@
     else if (letter === 'n') togglePanel('notes')
     else if (letter === 'a') togglePanel('settings')
     else if (letter === 'm') togglePanel('ambience')
+    else if (letter === 'l') toggleListen()
     else if (letter === 'b') toggleBookmark()
     else if (letter === 'h') barsVisible = !barsVisible
     else if (letter === 'g') {
@@ -510,6 +640,7 @@
   })
 
   onDestroy(() => {
+    narrator.stop()
     window.removeEventListener('keydown', onKey)
     flushProgress()
     closeFootnote()
@@ -573,6 +704,16 @@
     >
     <button
       class="icon"
+      class:on={narrator.active || panel === 'voice'}
+      class:playing={narrator.status === 'playing'}
+      onclick={toggleListen}
+      disabled={status !== 'ready'}
+      title={narrator.active ? tr('Stop reading aloud (L)') : tr('Read aloud (L)')}
+      aria-label={tr('Read aloud')}
+      aria-pressed={narrator.active}><Icon name="headphones" size={18} /></button
+    >
+    <button
+      class="icon"
       class:on={panel === 'ambience'}
       class:playing={ambience.playing}
       onclick={() => togglePanel('ambience')}
@@ -589,7 +730,7 @@
   </header>
 
   <div class="stage">
-    <div class="book" bind:this={host} bind:clientWidth={bookWidth}>
+    <div class="book" bind:this={host} bind:clientWidth={bookWidth} bind:clientHeight={bookHeight}>
       {#if status === 'loading'}
         <p class="message">{tr('Opening book…')}</p>
       {:else if status === 'error'}
@@ -612,6 +753,9 @@
         {:else if panel === 'ambience'}
           <h3>{tr('Ambience')}</h3>
           <AmbiencePanel compact />
+        {:else if panel === 'voice'}
+          <h3>{tr('Read aloud')}</h3>
+          <VoicePanel {book} {bookLanguage} onstart={() => listen()} />
         {:else if panel === 'search'}
           <h3>{tr('Search')}</h3>
           <SearchPanel {view} ongo={(cfi) => view.goTo(cfi)} />
@@ -630,6 +774,10 @@
       <div class="footnote-body" bind:this={footnoteHost}></div>
     </div>
   </div>
+
+  {#if narrator.active || narrator.error}
+    <NarratorBar {following} onfollow={followVoice} onhere={() => narrator.jump()} onsettings={() => togglePanel('voice')} settingsOpen={panel === 'voice'} />
+  {/if}
 
   <footer class:hidden={!barsVisible}>
     <span class="meta">{page ? tr('Page {current} of {total}', { current: page.current, total: page.total }) : ''}</span>
@@ -661,6 +809,7 @@
       onnote={() => createHighlight(DEFAULT_HIGHLIGHT, true)}
       oncopy={copySelection}
       ondefine={selectedWord ? define : undefined}
+      onlisten={() => selection && listen(selection.range.cloneRange())}
     />
   {/if}
   {#if defining}

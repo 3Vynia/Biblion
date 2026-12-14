@@ -33,7 +33,7 @@ export type Route =
   | { name: 'settings'; panel?: SettingsPanelId }
 
 /** The panels of Settings, in the order of its index. */
-export type SettingsPanelId = 'appearance' | 'library' | 'reading' | 'dictionaries' | 'ambience' | 'backup' | 'privacy' | 'keyboard' | 'about'
+export type SettingsPanelId = 'appearance' | 'library' | 'reading' | 'voice' | 'dictionaries' | 'ambience' | 'backup' | 'privacy' | 'keyboard' | 'about'
 
 export type BooksRoute = Extract<Route, { name: 'books' }>
 

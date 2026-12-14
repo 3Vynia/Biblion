@@ -257,6 +257,7 @@ p, li, blockquote, dd {
 }
 a:link, a:visited { color: ${t.link} !important; }
 pre { white-space: pre-wrap !important; }
+::highlight(biblion-voice) { background-color: ${t.dark ? 'rgb(217 169 91 / 0.3)' : 'rgb(240 172 50 / 0.42)'}; }
 img, svg, video { max-width: 100%; height: auto; }
 aside[epub|type~="endnote"],
 aside[epub|type~="footnote"],

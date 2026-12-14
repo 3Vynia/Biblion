@@ -624,6 +624,29 @@ async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], pro
   return dictionaries
 }
 
+// Voices: `?voices` has them downloaded already.
+const VOICE_SIZE = 145_310_775
+let voiceDone = typeof location !== 'undefined' && new URLSearchParams(location.search).has('voices') ? VOICE_SIZE : 0
+let voiceStop = false
+const voiceStatus = () => ({ installed: voiceDone === VOICE_SIZE, size: VOICE_SIZE, done: voiceDone })
+async function downloadVoice(progress: { onmessage: (n: number) => void }) {
+  voiceStop = false
+  while (voiceDone < VOICE_SIZE) {
+    await new Promise((r) => setTimeout(r, 150))
+    if (voiceStop) throw { code: 'cancelled', message: 'Cancelled' }
+    voiceDone = Math.min(VOICE_SIZE, voiceDone + VOICE_SIZE / 5)
+    progress.onmessage(voiceDone)
+  }
+  return voiceStatus()
+}
+/** A soft tone, short enough for the tests: 12 ms for each letter. */
+async function sayMock(say: { text: string; voice: number }) {
+  await new Promise((r) => setTimeout(r, 30))
+  const sound = new Int16Array(Math.round(say.text.length * 0.012 * 44_100))
+  for (let i = 0; i < sound.length; i++) sound[i] = Math.sin((i / 44_100) * (330 - say.voice * 20) * 2 * Math.PI) * 3000
+  return sound.buffer
+}
+
 let embedStop = false
 async function embedDetails(ids: number[], replace: boolean, progress: { onmessage: (n: number) => void }) {
   embedStop = false
@@ -954,6 +977,21 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       const offer = DICTIONARY_OFFERS.find((o) => o.id === args.id)!
       return downloadDictionary(offer, args.onProgress as { onmessage: (n: number) => void })
     }
+    case 'voice_status':
+      return voiceStatus()
+    case 'download_voice':
+      return downloadVoice(args.onProgress as { onmessage: (n: number) => void })
+    case 'cancel_voice_download':
+      voiceStop = true
+      return null
+    case 'remove_voice':
+      voiceDone = 0
+      return voiceStatus()
+    case 'voice_say':
+      return sayMock(args.say as { text: string; voice: number })
+    case 'voice_cancel':
+    case 'voice_stop':
+      return null
     case 'cancel_dictionary':
       dictionaryStop = true
       return null

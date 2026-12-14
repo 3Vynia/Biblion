@@ -82,6 +82,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: k('Ctrl+F'), label: msg('Search in the book') },
       { keys: k('G'), label: msg('Go to page') },
       { keys: k('A'), label: msg('Reading settings') },
+      { keys: k('L'), label: msg('Read aloud (Space to pause)') },
       { keys: k('M'), label: msg('Ambience panel') },
       { keys: k('Ctrl++', 'Ctrl+-'), label: msg('Bigger or smaller text (zoom in PDFs)') },
       { keys: k('Ctrl+0'), label: msg('Reset text size (fit width in PDFs)') },

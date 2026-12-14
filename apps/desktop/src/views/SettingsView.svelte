@@ -17,6 +17,9 @@
   import AudioArt from '../components/AudioArt.svelte'
   import { AUDIO_RATIO, type AudioLook } from '../lib/audioArt'
   import DictionaryStore from '../components/DictionaryStore.svelte'
+  import VoicePanel from '../reader/VoicePanel.svelte'
+  import { STYLES } from '../lib/narrator/settings'
+  import { voices } from '../lib/narrator/voices.svelte'
   import type { AutoBackup, DictionaryInfo } from '../lib/types'
   import { backUpNow, describe, exportNotes, pickBackupFile, restoreFrom } from '../lib/backup'
   import { sceneName } from '../lib/ambience/settings'
@@ -69,6 +72,7 @@
       title: msg('While you read'),
       sections: [
         { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction pdf djvu scans brightness audiobooks speed yearly goal') },
+        { id: 'voice', label: msg('Read aloud'), icon: 'headphones', keywords: msg('voice voices listen speak tts text to speech narrator speed mystery download languages') },
         { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup download languages') },
         { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
       ],
@@ -247,6 +251,7 @@
     api.getAudioRoots().then((v) => (audioRoots = v)).catch(() => {})
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     dictionaries.load()
+    voices.load()
     onlineMetadata.load()
     onlineComics.load()
     free.load()
@@ -376,6 +381,7 @@
       .filter(Boolean)
       .join(' · '),
     reading: `${tr(THEMES[r.theme].label)} · ${tr('{font} font', { font: tr(FONTS[r.font].label) })} · ${tr('{percent}% text', { percent: r.fontSize })}`,
+    voice: voices.status?.installed ? tr('Voice {n} · {style}', { n: ui.value.voice.voices[ui.value.voice.style] + 1, style: tr(STYLES[ui.value.voice.style].label) }) : tr('Voices not downloaded'),
     dictionaries: `${tr('{n} offline', { n: dictionaries.installed.length })} · ${ui.value.onlineWords ? tr('online lookups on') : tr('online lookups off')}`,
     ambience: ambience.playing ? tr('Playing · {name}', { name: ambience.active ? sceneName(ambience.active) : tr('your mix') }) : tr('Not playing'),
     backup: autoBackup
@@ -724,6 +730,23 @@
       </div>
     </section>
 
+    <!-- Read aloud -->
+    <section id="voice" hidden={!visible('voice')}>
+      {@render head('voice', tr('Read aloud'))}
+      <p class="hint">{tr('Open a book made of text and press the headphones: the voice reads, the sentence is marked and the pages turn on their own.')}</p>
+      <div
+        class="card reader-settings"
+        style:--r-bg="var(--surface)"
+        style:--r-fg="var(--text)"
+        style:--r-link="var(--accent)"
+        style:--r-border="var(--border)"
+        style:--r-muted="var(--muted)"
+        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
+      >
+        <VoicePanel />
+      </div>
+    </section>
+
     <!-- Dictionaries -->
     <section id="dictionaries" hidden={!visible('dictionaries')}>
       {@render head('dictionaries', tr('Dictionaries'))}
@@ -861,6 +884,8 @@
           onchange={(v) => dictionaries.set(v).catch(() => {})}
         />
       </div>
+
+      <p class="hint">{tr('The voices that read aloud are only downloaded, from Hugging Face, when you press the button in “Read aloud”. After that they work offline.')}</p>
 
       <h3>{tr('Book details')}</h3>
       <div class="card">
