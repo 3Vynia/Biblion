@@ -28,6 +28,9 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await openPanel(page, 'Read aloud')
   const panel = page.locator('#voice')
   await expect(panel).toContainText('never sent anywhere')
+  // Nothing goes online until it is allowed.
+  await expect(panel.getByRole('button', { name: 'Download the voices' })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Turn on downloads' }).click()
   await panel.getByRole('button', { name: 'Download the voices' }).click()
   await page.waitForTimeout(400)
   await panel.getByRole('button', { name: 'Pause' }).click()
@@ -41,12 +44,20 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await panel.getByRole('button', { name: 'Remove voices…' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove voices' }).click()
   await expect(panel.getByRole('button', { name: 'Download the voices' })).toBeVisible()
+
+  await openPanel(page, 'Privacy & online')
+  const allowed = page.getByRole('switch', { name: 'Download voices' })
+  await expect(allowed).toBeChecked()
+  await page.getByText('Download voices', { exact: true }).click()
+  await expect(allowed).not.toBeChecked()
+  await openPanel(page, 'Read aloud')
+  await expect(panel.getByRole('button', { name: 'Turn on downloads' })).toBeVisible()
 })
 
 test('a book without voices offers them', async ({ page }) => {
   await openReader(page, '')
   await page.keyboard.press('l')
-  await expect(page.getByRole('complementary', { name: 'Read aloud' }).getByRole('button', { name: 'Download the voices' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Read aloud' }).getByRole('button', { name: 'Turn on downloads' })).toBeVisible()
   await expect(bar(page)).toHaveCount(0)
 })
 

@@ -628,6 +628,7 @@ async function downloadDictionary(offer: (typeof DICTIONARY_OFFERS)[number], pro
 const VOICE_SIZE = 145_310_775
 let voiceDone = typeof location !== 'undefined' && new URLSearchParams(location.search).has('voices') ? VOICE_SIZE : 0
 let voiceStop = false
+let onlineVoices = false
 const voiceStatus = () => ({ installed: voiceDone === VOICE_SIZE, size: VOICE_SIZE, done: voiceDone })
 async function downloadVoice(progress: { onmessage: (n: number) => void }) {
   voiceStop = false
@@ -977,6 +978,11 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       const offer = DICTIONARY_OFFERS.find((o) => o.id === args.id)!
       return downloadDictionary(offer, args.onProgress as { onmessage: (n: number) => void })
     }
+    case 'get_online_voices':
+      return onlineVoices
+    case 'set_online_voices':
+      onlineVoices = args.on as boolean
+      return null
     case 'voice_status':
       return voiceStatus()
     case 'download_voice':

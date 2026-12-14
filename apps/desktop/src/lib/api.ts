@@ -142,6 +142,8 @@ export const api = {
   define: (word: string) => invoke<Definition[]>('define', { word }),
   installDictionary: (path: string) => invoke<DictionaryInfo[]>('install_dictionary', { path }),
   getOnlineDictionaries: () => invoke<boolean>('get_online_dictionaries'),
+  getOnlineVoices: () => invoke<boolean>('get_online_voices'),
+  setOnlineVoices: (on: boolean) => invoke<void>('set_online_voices', { on }),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
   dictionaryOffers: () => invoke<DictionaryOffers>('dictionary_offers'),
   downloadDictionary(id: string, onProgress: (done: number) => void): Promise<DictionaryInfo[]> {
@@ -241,6 +243,7 @@ const BACKEND = [
   msg('corrupt or invalid file ({format}): {reason}'),
   msg('I/O error at {path}: {reason}'),
   msg('Downloading dictionaries is turned off in Settings'),
+  msg('Downloading voices is turned off in Settings'),
   msg('This file is too big to be a Biblion backup.'),
   msg('This is not a Biblion backup.'),
   msg('This backup comes from a newer Biblion. Update the app to restore it.'),

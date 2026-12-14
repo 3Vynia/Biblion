@@ -205,6 +205,8 @@ fn main() {
             commands::remove_dictionary,
             commands::get_online_dictionaries,
             commands::set_online_dictionaries,
+            commands::get_online_voices,
+            commands::set_online_voices,
             commands::dictionary_offers,
             commands::download_dictionary,
             commands::cancel_dictionary,

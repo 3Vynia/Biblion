@@ -83,6 +83,9 @@
         <span class="muted count">{tr('{done} of {total}', { done: formatBytes(status.done), total: formatBytes(status.size) })}</span>
         <button disabled={voices.stopping} onclick={() => voices.stopDownload()}><Icon name="pause" size={14} filled /> {tr('Pause')}</button>
       </div>
+    {:else if !voices.enabled}
+      <button class="primary" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
+      <p class="muted">{tr('You can turn them off again in Settings → Privacy & online.')}</p>
     {:else}
       <button class="primary" onclick={() => voices.download()}>
         <Icon name="save" size={16} />

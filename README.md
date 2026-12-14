@@ -138,7 +138,7 @@ things can reach the internet, and all stay off until you turn them on in
 - downloading dictionaries from FreeDict, and those made from Wiktionary by
   [wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict), kept on
   GitHub and Hugging Face;
-- downloading the voices that read aloud, once and only if you ask, from
+- downloading the voices that read aloud, once and only when you ask, from
   Hugging Face. They are [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
   by Supertone, under the OpenRAIL-M licence, which does not allow using them to
   deceive, harm or pass for someone;

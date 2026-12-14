@@ -11,6 +11,8 @@ import { samples, VoiceOutput } from './sound'
 
 class Voices {
   status = $state<VoiceStatus | null>(null)
+  /** Downloading them is allowed, in Privacy & online. */
+  enabled = $state(false)
   downloading = $state(false)
   stopping = $state(false)
   error = $state<string | null>(null)
@@ -20,12 +22,19 @@ class Voices {
   #run = 0
 
   async load(): Promise<VoiceStatus | null> {
+    api.getOnlineVoices().then((on) => (this.enabled = on)).catch(() => {})
     try {
       if (!this.downloading) this.status = await api.voiceStatus()
     } catch (e) {
       this.error = errorMessage(e)
     }
     return this.status
+  }
+
+  async set(on: boolean) {
+    await api.setOnlineVoices(on)
+    this.enabled = on
+    if (!on && this.downloading) this.stopping = true
   }
 
   async download() {

@@ -389,7 +389,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: `Biblion ${version}`,
   })
@@ -885,7 +885,10 @@
         />
       </div>
 
-      <p class="hint">{tr('The voices that read aloud are only downloaded, from Hugging Face, when you press the button in “Read aloud”. After that they work offline.')}</p>
+      <h3>{tr('Voices')}</h3>
+      <div class="card">
+        <Switch label={tr('Download voices')} description={tr('Gets the voices that read aloud from Hugging Face, only when you ask. They work offline after that, and what you read is never sent.')} checked={voices.enabled} onchange={(v) => voices.set(v).catch(() => {})} />
+      </div>
 
       <h3>{tr('Book details')}</h3>
       <div class="card">

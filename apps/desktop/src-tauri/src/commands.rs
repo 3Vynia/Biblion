@@ -1185,9 +1185,30 @@ pub fn voice_status(state: State<'_, AppState>) -> voice::Status {
     voice::status(&state.voice_dir())
 }
 
+#[tauri::command]
+pub fn get_online_voices(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_voices.unwrap_or(false)
+}
+
+/// Turning it off also stops a download.
+#[tauri::command]
+pub fn set_online_voices(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_voices = Some(on);
+        Ok(())
+    })?;
+    if !on {
+        cancel_voice_download(state);
+    }
+    Ok(())
+}
+
 /// Downloads the voices. One that was stopped goes on from where it was.
 #[tauri::command]
 pub async fn download_voice(state: State<'_, AppState>, on_progress: Channel<u64>) -> CmdResult<voice::Status> {
+    if !state.settings.lock().unwrap().online_voices.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Downloading voices is turned off in Settings"));
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut running = state.voice_download.lock().unwrap();
