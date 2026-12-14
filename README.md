@@ -71,9 +71,10 @@ See them as CDs, cassettes or classic covers.
 ### Read aloud
 
 Press the headphones in any book made of text and a natural voice reads it to
-you, marks each sentence and turns the pages. Ten voices speak 31 languages,
-and you choose the pace, the pauses and the style, such as a deep and slow one
-for tales of mystery. The voice is made on your computer: it works offline, and
+you, marks each sentence and turns the pages. Choose between three voice
+models, with their clarity, speed and memory in sight, and then the voice, its
+pace, the pauses and the style, such as a deep and slow one for tales of
+mystery. The voice is made on your computer: it works offline, and
 what you read is never sent anywhere.
 
 ### Free books, when you ask
@@ -142,9 +143,13 @@ things can reach the internet, and all stay off until you turn them on in
   [wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict), kept on
   GitHub and Hugging Face;
 - downloading the voices that read aloud, once and only when you ask, from
-  Hugging Face. They are [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
-  by Supertone, under the OpenRAIL-M licence, which does not allow using them to
-  deceive, harm or pass for someone;
+  Hugging Face and GitHub:
+  [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone
+  (OpenRAIL-M, which does not allow using them to deceive, harm or pass for
+  someone), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad with
+  the pronunciations of [Misaki](https://github.com/hexgrad/misaki) (Apache 2.0),
+  and [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) by Kyutai
+  (CC BY 4.0);
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask;
 - searching and downloading LibriVox audiobooks, kept at archive.org.

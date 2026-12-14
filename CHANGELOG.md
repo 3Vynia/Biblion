@@ -4,11 +4,12 @@
 
 ### New
 
-- **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. There are ten voices that speak 31 languages. They are made on your computer, so your books are never sent anywhere, and they are only downloaded when you ask.
+- **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. The voice is made on your computer, so your books are never sent anywhere, and the voices are only downloaded when you ask.
+- Three voice models to choose from, each with its clarity, speed and memory in sight: *Supertonic 3* (quick, 31 languages), *Kokoro* (Spanish and English) and *Pocket TTS* (Spanish, English, German, Italian and Portuguese). Each book is read by one that speaks its language.
 - Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.
 - Select some text and choose *Listen* to start there. The ambience gets quieter while the voice speaks.
 - **Downloads.** Free books, audiobooks, dictionaries and voices now share one screen, where you can pause them, go on or cancel. If the connection is cut, they go on by themselves; if Biblion is closed, they go on when you open it. Nothing starts again from zero, unless the site does not allow it.
-- *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on.
+- *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on, and a list of everything that was downloaded, to remove what you do not want.
 
 ### Fixed
 
