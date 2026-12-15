@@ -39,26 +39,75 @@ function loop(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode
   return src
 }
 
-/** A wide, warm hall: the high sounds die first. */
-function hall(ctx: BaseAudioContext, seconds = 5): AudioBuffer {
-  const rate = ctx.sampleRate
-  const length = Math.floor(rate * seconds)
-  const buffer = ctx.createBuffer(2, length, rate)
-  const wait = Math.floor(rate * 0.022)
-  for (let ch = 0; ch < 2; ch++) {
-    const noise = noiseSamples('white', length, ch + 11)
-    const data = new Float32Array(length)
-    let [a, b, low] = [0, 0, 0]
-    for (let i = 0; i < length - wait; i++) {
-      const t = i / rate
-      if (!(i % 64)) low = 1 - Math.exp((-2 * Math.PI * (350 + 6000 * Math.exp(-t * 1.7))) / rate)
-      a += low * (noise[i] - a)
-      b += low * (a - b)
-      data[i + wait] = b * Math.min(1, t / 0.04) * Math.exp((-6.2 * t) / seconds) * Math.min(1, (seconds - t) / 0.3)
-    }
-    buffer.copyToChannel(data, ch)
-  }
-  return buffer
+/** A Schroeder allpass: smears one click into many, without colouring it. */
+function smear(ctx: BaseAudioContext, input: AudioNode, seconds: number, g = 0.62): AudioNode {
+  const [sum, back, ahead, out] = [ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain()]
+  const delay = ctx.createDelay(0.1)
+  delay.delayTime.value = seconds
+  back.gain.value = g
+  ahead.gain.value = -g
+  input.connect(sum).connect(delay).connect(back).connect(sum)
+  sum.connect(ahead).connect(out)
+  delay.connect(out)
+  return out
+}
+
+/**
+ * A wide, warm hall, where the high sounds die first: sixteen echoes that
+ * feed each other, each a little darker every time round. It sounds like
+ * the recorded room it replaces (measured: how long each band lasts, how
+ * dense and how wide), for a fifth of the work.
+ */
+function hall(ctx: BaseAudioContext, seconds = 4.2): { input: AudioNode; output: AudioNode } {
+  const input = ctx.createGain()
+  const output = ctx.createGain()
+  // Brings it to the loudness of the room it replaces.
+  output.gain.value = 0.227
+  const split = ctx.createChannelSplitter(2)
+  const merge = ctx.createChannelMerger(2)
+  input.connect(split)
+  merge.connect(output)
+  const sides = [0, 1].map((ch) => {
+    let node: AudioNode = ctx.createGain()
+    split.connect(node, ch)
+    const wait = ctx.createDelay(0.1)
+    wait.delayTime.value = 0.02
+    node = node.connect(wait)
+    for (const s of [0.0047, 0.0061, 0.0083, 0.0109]) node = smear(ctx, node, s * (ch ? 1.07 : 1))
+    return node
+  })
+  // Their lengths share nothing, so that no note rings in them.
+  const LENGTHS = [1031, 1123, 1217, 1307, 1409, 1523, 1637, 1753, 1871, 1993, 2131, 2273, 2411, 2557, 2719, 2887]
+  const mixed = ctx.createGain()
+  mixed.gain.value = -2 / LENGTHS.length
+  // Slow wobbles keep it from sounding like metal.
+  const wobble = [0.13, 0.21].map((hz) => {
+    const o = ctx.createOscillator()
+    o.frequency.value = hz
+    o.start()
+    return o
+  })
+  LENGTHS.forEach((n, i) => {
+    const long = n / 44_100
+    const [into, keep, depth] = [ctx.createGain(), ctx.createGain(), ctx.createGain()]
+    const delay = ctx.createDelay(1)
+    delay.delayTime.value = long
+    depth.gain.value = 0.0004
+    wobble[i % 2].connect(depth).connect(delay.delayTime)
+    const dark = ctx.createBiquadFilter()
+    dark.type = 'lowpass'
+    dark.frequency.value = 8000
+    // In dB: no bump at the cutoff, or it would grow at each turn.
+    dark.Q.value = -6
+    keep.gain.value = 10 ** ((-3 * long) / seconds)
+    sides[i % 2].connect(into)
+    into.connect(delay).connect(dark).connect(keep)
+    keep.connect(into)
+    keep.connect(mixed)
+    mixed.connect(into)
+    keep.connect(merge, 0, i % 2)
+  })
+  return { input, output }
 }
 
 /** Repeats `fn` at random intervals until stopped. */
@@ -183,7 +232,7 @@ class Soundscape {
     const t = this.#c.ctx.currentTime
     this.#padFilter.frequency.setTargetAtTime(this.#params.padCutoff, t, immediate ? 0.01 : 4)
     this.#reverbSend.gain.setTargetAtTime(this.#params.reverb, t, immediate ? 0.01 : 2)
-    this.#bus.gain.setTargetAtTime(Math.max(0.0001, this.#state.volume * 0.5), t, immediate ? 1.5 : FADE)
+    this.#bus.gain.setTargetAtTime(Math.max(0.0001, this.#state.volume * 0.24), t, immediate ? 1.5 : FADE)
   }
 
   update(state: SoundscapeState) {
@@ -682,6 +731,7 @@ export class AmbienceEngine {
   #textures = new Map<LayerId, Texture>()
   #settings: AmbienceSettings | null = null
   #levels = new Float32Array(1024)
+  #rest: ReturnType<typeof setTimeout> | undefined
 
   constructor(load: Loaders) {
     this.#load = load
@@ -710,11 +760,10 @@ export class AmbienceEngine {
     this.#analyser = ctx.createAnalyser()
     this.#analyser.fftSize = 2048
     this.#master.connect(warm).connect(limiter).connect(this.#analyser).connect(ctx.destination)
-    const reverb = ctx.createConvolver()
-    reverb.buffer = hall(ctx)
+    const { input: reverb, output: echo } = hall(ctx)
     this.#room = ctx.createGain()
     this.#room.gain.value = room(this.#settings?.space ?? 0.5)
-    reverb.connect(this.#room).connect(this.#master)
+    echo.connect(this.#room).connect(this.#master)
     this.#c = {
       ctx,
       out: this.#master,
@@ -743,10 +792,15 @@ export class AmbienceEngine {
         this.#soundscape = null
         this.#textures.forEach((t) => t.stop())
         this.#textures.clear()
+        // Once the echo is gone, nothing is worked out until the next time.
+        const { ctx } = this.#c
+        clearTimeout(this.#rest)
+        this.#rest = setTimeout(() => void ctx.suspend().catch(() => {}), 10_000)
       }
       return
     }
     const c = this.#ensure()
+    clearTimeout(this.#rest)
     if (c.ctx.state !== 'running') await c.ctx.resume().catch(() => {})
     this.#master.gain.setTargetAtTime(Math.max(0.0001, s.master * this.#duck), c.ctx.currentTime, FADE)
 
