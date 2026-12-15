@@ -16,6 +16,14 @@
   "Abandoned place": "Lugar abandonado",
   "About": "Acerca de",
   "About this book": "Sobre este libro",
+  "About {n} hours left": {
+    "one": "Falta cerca de {n} hora",
+    "other": "Faltan unas {n} horas"
+  },
+  "About {n} minutes left": {
+    "one": "Falta cerca de {n} minuto",
+    "other": "Faltan unos {n} minutos"
+  },
   "Accent": "Acento",
   "Accent colour": "Color de acento",
   "Add a folder": "Añadir una carpeta",
@@ -453,7 +461,6 @@
   "I/O error at {path}: {reason}": "error al leer o escribir {path}: {reason}",
   "Identical copies": "Copias idénticas",
   "Identifiers": "Identificadores",
-  "If the connection is cut or you close Biblion, each one goes on later from where it was.": "Si se corta la conexión o cierras Biblion, cada una sigue después desde donde estaba.",
   "Illustrated by": "Ilustraciones de",
   "Image": "Imagen",
   "images": {
@@ -505,6 +512,7 @@
   "Less": "Menos",
   "Less line spacing": "Menos interlineado",
   "less than a minute": "menos de un minuto",
+  "Less than a minute left": "Falta menos de un minuto",
   "Library": "Biblioteca",
   "Library data": "Datos de la biblioteca",
   "Library folders": "Carpetas de la biblioteca",
@@ -1430,6 +1438,10 @@
   "{site} has nothing for this book": "{site} no tiene nada de este libro",
   "{site} sent something unexpected: {reason}": "{site} envió algo inesperado: {reason}",
   "{size} could be freed": "se podrían liberar {size}",
+  "{size} left in {n} downloads": {
+    "one": "Queda {size} en {n} descarga",
+    "other": "Quedan {size} en {n} descargas"
+  },
   "{source} does not have the authors of this issue yet.": "{source} aún no tiene los autores de este número.",
   "{source} does not have them for this issue. These are the ones of the issues next to it in your library.": "{source} no los tiene para este número. Estos son los de los números vecinos de tu biblioteca.",
   "{source} has no description of this issue. Open Library may have the one of its volume: look for it in all results.": "{source} no tiene descripción de este número. Open Library puede tener la de su tomo: búscala en todos los resultados.",
