@@ -543,7 +543,6 @@
   "Lower the ambience while the voice speaks": "Bajar el ambiente mientras habla la voz",
   "Maintenance": "Mantenimiento",
   "Make a copy": "Hacer una copia",
-  "Man": "Hombre",
   "Manga (right to left)": "Manga (de derecha a izquierda)",
   "Many": "Muchos",
   "Margins": "Márgenes",
@@ -555,6 +554,7 @@
   "Master volume": "Volumen general",
   "Medium": "Mediano",
   "medium covers": "portadas medianas",
+  "Men": "Hombres",
   "Menus, buttons and messages. Your books stay as they are.": "Menús, botones y mensajes. Tus libros no cambian.",
   "min": "min",
   "min today": "min hoy",
@@ -1183,7 +1183,7 @@
   "With a cello behind": "Con un chelo de fondo",
   "With contributions by": "Con aportaciones de",
   "With harp and cello": "Con arpa y chelo",
-  "Woman": "Mujer",
+  "Women": "Mujeres",
   "words": {
     "one": "palabra",
     "other": "palabras"
@@ -1236,6 +1236,7 @@
   "{layer} character": "Carácter de {layer}",
   "{layer} volume": "Volumen de {layer}",
   "{min} min": "{min} min",
+  "{model}, {style}": "{model}, estilo {style}",
   "{mode} soundscape": "Paisaje sonoro: {mode}",
   "{month}: {time}": "{month}: {time}",
   "{m} h {value} min": "{m} h {value} min",

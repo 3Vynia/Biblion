@@ -77,6 +77,20 @@
     <button class="primary" onclick={onstart}><Icon name="play" size={15} filled /> {tr('Read from this page')}</button>
   {/if}
 
+  {#if speaker && !narrator.active}
+    {@const current = voicesOf(voiceGroup).find((x) => x.id === v.voices[voiceGroup][v.style])}
+    <div class="hear" class:playing={voices.sampling}>
+      <button class="hear-play" onclick={() => (voices.sampling ? voices.stopSample() : voices.sample(spoken))} aria-label={voices.sampling ? tr('Stop') : tr('Hear this voice')}>
+        <Icon name={voices.sampling ? 'pause' : 'play'} size={20} filled />
+      </button>
+      <div class="hear-text">
+        <strong>{current ? (current.woman ? tr('Voice {name}, a woman', { name: current.name }) : tr('Voice {name}, a man', { name: current.name })) : speaker.engine.name}</strong>
+        <span>{tr('{model}, {style}', { model: speaker.engine.name, style: tr(STYLES[v.style].label).toLowerCase() })}</span>
+      </div>
+      <span class="bars" aria-hidden="true">{#each { length: 14 }, i}<i style:height="{30 + ((i * 37) % 70)}%" style:animation-delay="{i * -0.13}s"></i>{/each}</span>
+    </div>
+  {/if}
+
   {#if book && voices.some && speaker}
     <details>
       <summary>{tr('Voice model')} <strong>{speaker.engine.name}</strong></summary>
@@ -105,20 +119,22 @@
 
   <div class="group">
     <span class="label">{tr('Voice')}</span>
-    <div class="voices" class:numbers={speaker.engine.id === 'supertonic'} role="radiogroup" aria-label={tr('Voice')}>
-      {#each voicesOf(voiceGroup) as x (x.id)}
-        {@const on = v.voices[voiceGroup][v.style] === x.id}
-        <button class:on role="radio" aria-checked={on} aria-label={x.woman ? tr('Voice {name}, a woman', { name: x.name }) : tr('Voice {name}, a man', { name: x.name })} onclick={() => pick(x.id)}>
-          {x.name}<small>{x.woman ? tr('Woman') : tr('Man')}</small>
-        </button>
+    <div class="voices" role="radiogroup" aria-label={tr('Voice')}>
+      {#each [true, false] as woman (woman)}
+        {@const list = voicesOf(voiceGroup).filter((x) => x.woman === woman)}
+        {#if list.length}
+          <span class="kin">{woman ? tr('Women') : tr('Men')}</span>
+          <div class="chips" class:numbers={speaker.engine.id === 'supertonic'}>
+            {#each list as x (x.id)}
+              {@const on = v.voices[voiceGroup][v.style] === x.id}
+              <button class:on role="radio" aria-checked={on} aria-label={x.woman ? tr('Voice {name}, a woman', { name: x.name }) : tr('Voice {name}, a man', { name: x.name })} onclick={() => pick(x.id)}>
+                {#if on && voices.sampling}<span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>{/if}{x.name}
+              </button>
+            {/each}
+          </div>
+        {/if}
       {/each}
     </div>
-    {#if !narrator.active}
-      <button onclick={() => (voices.sampling ? voices.stopSample() : voices.sample(spoken))}>
-        <Icon name={voices.sampling ? 'pause' : 'play'} size={14} filled />
-        {voices.sampling ? tr('Stop') : tr('Hear this voice')}
-      </button>
-    {/if}
     {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
   </div>
 
@@ -243,19 +259,8 @@
     margin-top: 12px;
   }
 
-  .voices {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-    gap: 6px;
-  }
 
-  .voices.numbers {
-    grid-template-columns: repeat(5, 1fr);
-  }
 
-  .voices:not(.numbers) button {
-    font-size: 14px;
-  }
 
   .intro,
   .warn,
@@ -284,29 +289,9 @@
     font-weight: 600;
   }
 
-  .voices button {
-    flex-direction: column;
-    gap: 1px;
-    padding: 8px 0 7px;
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
-  }
 
-  .voices small {
-    font-size: 11px;
-    color: var(--r-muted);
-  }
 
-  .voices button.on {
-    border-color: var(--r-link);
-    background: color-mix(in srgb, var(--r-link) 13%, var(--r-bg));
-    color: var(--r-link);
-    font-weight: 600;
-  }
 
-  .voices .on small {
-    color: inherit;
-  }
 
   select {
     width: 100%;
@@ -320,5 +305,169 @@
     align-items: center;
     gap: 10px;
     font-size: 13.5px;
+  }
+  .voices {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .kin {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--r-muted);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chips button {
+    min-width: 44px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chips.numbers button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 15px;
+  }
+
+  .chips button.on {
+    border-color: var(--r-link);
+    background: var(--r-link);
+    color: var(--r-bg);
+    font-weight: 650;
+  }
+
+  .wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 12px;
+    margin-right: 6px;
+  }
+
+  .chips.numbers .wave {
+    display: none;
+  }
+
+  .wave i,
+  .bars i {
+    width: 2.5px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: talk 0.9s ease-in-out infinite;
+  }
+
+  .wave i {
+    height: 100%;
+  }
+
+  .wave i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+
+  .wave i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+
+  @keyframes talk {
+    0%,
+    100% {
+      scale: 1 0.35;
+    }
+    50% {
+      scale: 1 1;
+    }
+  }
+
+  /* Hear the voice chosen, before reading with it. */
+  .hear {
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--r-border);
+    border-radius: 18px;
+    background:
+      radial-gradient(140% 180% at 0% 0%, color-mix(in srgb, var(--r-link) 16%, transparent), transparent 60%),
+      var(--r-bg);
+  }
+
+  .hear-play {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--r-link);
+    color: var(--r-bg);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--r-link) 35%, transparent);
+  }
+
+  .hear-play:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .hear-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hear-text strong {
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .hear-text span {
+    font-size: 12.5px;
+    color: var(--r-muted);
+  }
+
+  .bars {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 28px;
+    color: color-mix(in srgb, var(--r-link) 55%, transparent);
+  }
+
+  .bars i {
+    animation-play-state: paused;
+  }
+
+  .playing .bars {
+    color: var(--r-link);
+  }
+
+  .playing .bars i {
+    animation-play-state: running;
+  }
+
+  @container (max-width: 380px) {
+    .bars {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wave i,
+    .bars i {
+      animation: none;
+    }
   }
 </style>
