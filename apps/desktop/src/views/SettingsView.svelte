@@ -19,6 +19,7 @@
   import Downloaded from '../components/Downloaded.svelte'
   import DictionaryStore from '../components/DictionaryStore.svelte'
   import VoicePanel from '../reader/VoicePanel.svelte'
+  import About from '../components/About.svelte'
   import { engineOf } from '../lib/narrator/catalog'
   import { STYLES } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
@@ -935,18 +936,7 @@
     <!-- About -->
     <section id="about" hidden={!visible('about')}>
       {@render head('about', tr('About'))}
-      <div class="card about">
-        <div class="logo" aria-hidden="true"><Icon name="reading" size={26} strokeWidth={2} /></div>
-        <div>
-          <strong>Biblion</strong> <span class="muted">{tr('version {version}', { version })}</span>
-          <p class="hint">{tr('A local library manager for large collections. Everything stays on this computer.')}</p>
-        </div>
-      </div>
-      <div class="card">
-        <SettingRow label={tr('Licences')} description={tr('The open-source software inside Biblion, with its authors and terms.')}>
-          <button onclick={() => (licences = true)}>{tr('View')}</button>
-        </SettingRow>
-      </div>
+      <About onlicences={() => (licences = true)} />
     </section>
   </div>
 </div>
@@ -1535,23 +1525,6 @@
   .preview h4 {
     margin: 10px 0;
     font-size: 1.4em;
-  }
-
-  .about {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
-  }
-
-  .logo {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    color: var(--accent-text);
-    background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #5a2d0c));
   }
 
   .folder button {

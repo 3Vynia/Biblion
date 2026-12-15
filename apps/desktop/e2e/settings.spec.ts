@@ -209,7 +209,7 @@ test('comics, audiobooks and the goal are set under Reading', async ({ page }) =
 
 test('the licences of the software inside are listed in About', async ({ page }) => {
   await openPanel(page, 'About')
-  await page.locator('#about').getByRole('button', { name: 'View' }).click()
+  await page.locator('#about').getByRole('button', { name: 'Licences' }).click()
   const sheet = page.getByRole('dialog', { name: 'Licences' })
   await sheet.getByRole('searchbox').fill('foliate-js')
   await sheet.getByRole('button', { name: /^foliate-js/ }).click()
