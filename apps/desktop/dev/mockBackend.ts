@@ -809,6 +809,17 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       readingLog.set(key, e)
       return null
     }
+    case 'reading_entries':
+      return [...readingLog.values()]
+        .filter((e) => e.day >= (args.from as string) && e.day <= (args.to as string))
+        .sort((a, b) => b.day.localeCompare(a.day) || b.seconds - a.seconds)
+        .map((e) => ({ book: rows[e.book - 1], day: e.day, seconds: e.seconds, pages: e.pages }))
+    case 'set_reading': {
+      const key = `${args.id}|${args.day}`
+      if (!args.seconds && !args.pages) readingLog.delete(key)
+      else readingLog.set(key, { book: args.id as number, day: args.day as string, seconds: args.seconds as number, pages: args.pages as number })
+      return null
+    }
     case 'reading_stats':
       return readingStats(args.from as string, args.to as string, args.finishedFrom as number, args.finishedTo as number)
     case 'duplicates':

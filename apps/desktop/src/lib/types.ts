@@ -299,6 +299,14 @@ export interface DayReading {
   pages: number
 }
 
+/** One book on one day. */
+export interface ReadingEntry {
+  book: BookSummary
+  day: string
+  seconds: number
+  pages: number
+}
+
 export interface ReadingStats {
   days: DayReading[]
   finished: { book: BookSummary; finished_at: number }[]

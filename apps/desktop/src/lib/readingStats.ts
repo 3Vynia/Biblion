@@ -134,3 +134,44 @@ export function niceMax(seconds: number): number {
   const step = [1, 2, 5, 10].find((s) => s * p >= hours) ?? 10
   return step * p * 3600
 }
+
+export type Period = 'week' | 'month' | 'year'
+
+/** The days and unix seconds [start, end) of the week (Monday first), month or year holding `day`. */
+export function periodBounds(period: Period, day: string) {
+  const y = Number(day.slice(0, 4))
+  const m = Number(day.slice(5, 7))
+  let from: string
+  let to: string
+  if (period === 'year') [from, to] = [`${y}-01-01`, `${y}-12-31`]
+  else if (period === 'month') {
+    from = `${day.slice(0, 7)}-01`
+    to = localDay(new Date(y, m, 0, 12))
+  } else {
+    from = addDays(day, -((dayToDate(day).getDay() + 6) % 7))
+    to = addDays(from, 6)
+  }
+  const unix = (d: string) => Math.floor(new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))).getTime() / 1000)
+  return { from, to, start: unix(from), end: unix(addDays(to, 1)) }
+}
+
+/** The same period, `n` steps later (or earlier). */
+export function shiftPeriod(period: Period, day: string, n: number): string {
+  if (period === 'week') return addDays(day, 7 * n)
+  const d = dayToDate(day)
+  if (period === 'month') return localDay(new Date(d.getFullYear(), d.getMonth() + n, 1, 12))
+  return `${d.getFullYear() + n}-01-01`
+}
+
+/** A month as weeks of seven, Monday first; `null` where the month has no day. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = `${year}-${String(month + 1).padStart(2, '0')}-01`
+  const length = new Date(year, month + 1, 0).getDate()
+  const cells: (string | null)[] = Array((dayToDate(first).getDay() + 6) % 7).fill(null)
+  for (let i = 0; i < length; i++) cells.push(addDays(first, i))
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7))
+}
+
+/** The seven days of a week, from its Monday. */
+export const weekOf = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i))

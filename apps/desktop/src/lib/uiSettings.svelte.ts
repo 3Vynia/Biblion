@@ -30,6 +30,10 @@ export interface UiSettings {
   onlineWords: boolean
   /** Books to finish this year (0: no goal). */
   readingGoal: number
+  /** Minutes to read each day (0: no goal). */
+  dailyGoal: number
+  /** Pages to turn each week (0: no goal). */
+  weeklyPages: number
   /** Speed of audiobooks (1: as recorded). */
   listenSpeed: number
   /** How books are read aloud. */
@@ -48,6 +52,8 @@ export const DEFAULT_UI: UiSettings = {
   scanOnStartup: true,
   onlineWords: false,
   readingGoal: 0,
+  dailyGoal: 0,
+  weeklyPages: 0,
   listenSpeed: 1,
   voice: DEFAULT_VOICE,
 }
@@ -71,6 +77,7 @@ export function normalizeUi(raw: unknown): UiSettings {
   const pick = <T extends string>(v: unknown, options: readonly T[], d: T): T => (options.includes(v as T) ? (v as T) : d)
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
   const d = DEFAULT_UI
+  const whole = (v: unknown, max: number, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : fallback)
   return {
     language: pick(r.language, LANGUAGES.map((l) => l.code), d.language),
     theme: pick(r.theme, ['system', 'light', 'dark'] as const, d.theme),
@@ -84,6 +91,8 @@ export function normalizeUi(raw: unknown): UiSettings {
     onlineWords: bool(r.onlineWords, d.onlineWords),
     readingGoal:
       typeof r.readingGoal === 'number' && Number.isFinite(r.readingGoal) ? Math.min(1000, Math.max(0, Math.round(r.readingGoal))) : d.readingGoal,
+    dailyGoal: whole(r.dailyGoal, 600, d.dailyGoal),
+    weeklyPages: whole(r.weeklyPages, 10_000, d.weeklyPages),
     listenSpeed:
       typeof r.listenSpeed === 'number' && Number.isFinite(r.listenSpeed) ? Math.min(3, Math.max(0.5, Math.round(r.listenSpeed * 20) / 20)) : d.listenSpeed,
     voice: normalizeVoice(r.voice),

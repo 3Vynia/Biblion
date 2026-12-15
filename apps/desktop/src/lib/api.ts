@@ -36,6 +36,7 @@ import type {
   BackupPreview,
   BackupSummary,
   RestoreReport,
+  ReadingEntry,
   ReadingStats,
   DuplicateGroup,
   DuplicateKind,
@@ -183,6 +184,8 @@ export const api = {
   setAutoBackup: (on: boolean) => invoke<void>('set_auto_backup', { on }),
   saveTextFile: (path: string, contents: string) => invoke<void>('save_text_file', { path, contents }),
   logReading: (id: BookId, day: string, seconds: number, pages: number) => invoke<void>('log_reading', { id, day, seconds, pages }),
+  readingEntries: (from: string, to: string) => invoke<ReadingEntry[]>('reading_entries', { from, to }),
+  setReading: (id: BookId, day: string, seconds: number, pages: number) => invoke<void>('set_reading', { id, day, seconds, pages }),
   readingStats: (from: string, to: string, finishedFrom: number, finishedTo: number) =>
     invoke<ReadingStats>('reading_stats', { from, to, finishedFrom, finishedTo }),
   duplicates: (kind: DuplicateKind) => invoke<DuplicateGroup[]>('duplicates', { kind }),
