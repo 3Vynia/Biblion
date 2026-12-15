@@ -80,6 +80,57 @@ pub fn log(c: &Connection, book: BookId, day: &str, seconds: u32, pages: u32) ->
     Ok(())
 }
 
+/// One book on one day, as logged.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReadingEntry {
+    pub book: BookSummary,
+    pub day: String,
+    pub seconds: u64,
+    pub pages: u64,
+}
+
+/// Most a day can hold.
+const MAX_DAY_SECONDS: u32 = 24 * 60 * 60;
+
+/// Everything logged in the days `from..=to`, newest day first, and within a
+/// day the longest read first.
+pub fn entries(c: &Connection, from: &str, to: &str) -> Result<Vec<ReadingEntry>> {
+    if !valid_day(from) || !valid_day(to) {
+        return Err(Error::corrupt("reading log", "invalid day range"));
+    }
+    let mut stmt = c.prepare(&format!(
+        "SELECT {SUMMARY_COLS}, l.day, l.seconds, l.pages FROM reading_log l
+         JOIN books b ON b.id = l.book_id LEFT JOIN progress p ON p.book_id = b.id
+         WHERE l.day BETWEEN ?1 AND ?2 ORDER BY l.day DESC, l.seconds DESC"
+    ))?;
+    let rows = stmt.query_map(params![from, to], |r| {
+        Ok(ReadingEntry {
+            book: row_to_summary(r)?,
+            day: r.get(9)?,
+            seconds: r.get::<_, i64>(10)? as u64,
+            pages: r.get::<_, i64>(11)? as u64,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+/// Puts the time and pages of a book's day right; nothing at all removes it.
+pub fn set(c: &Connection, book: BookId, day: &str, seconds: u32, pages: u32) -> Result<()> {
+    if !valid_day(day) {
+        return Err(Error::corrupt("reading log", format!("invalid day {day:?}")));
+    }
+    if seconds == 0 && pages == 0 {
+        c.execute("DELETE FROM reading_log WHERE book_id = ?1 AND day = ?2", params![book, day])?;
+        return Ok(());
+    }
+    c.execute(
+        "INSERT INTO reading_log(book_id, day, seconds, pages) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(book_id, day) DO UPDATE SET seconds = excluded.seconds, pages = excluded.pages",
+        params![book, day, seconds.min(MAX_DAY_SECONDS), pages.min(MAX_PAGES_PER_CALL)],
+    )?;
+    Ok(())
+}
+
 /// Statistics for the days `from..=to` and books finished between the unix
 /// times `finished_from..finished_to`.
 pub fn stats(c: &Connection, from: &str, to: &str, finished_from: i64, finished_to: i64, top: u32) -> Result<ReadingStats> {

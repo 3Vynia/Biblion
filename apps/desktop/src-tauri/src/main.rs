@@ -199,6 +199,8 @@ fn main() {
             commands::save_text_file,
             commands::log_reading,
             commands::reading_stats,
+            commands::reading_entries,
+            commands::set_reading,
             commands::duplicates,
             commands::health_counts,
             commands::problem_books,

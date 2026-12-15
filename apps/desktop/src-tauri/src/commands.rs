@@ -886,6 +886,20 @@ pub async fn reading_stats(
     blocking(move || lib.reading_stats(&from, &to, finished_from, finished_to)).await
 }
 
+/// What was read in the days `from..=to`, book by book.
+#[tauri::command]
+pub async fn reading_entries(state: State<'_, AppState>, from: String, to: String) -> CmdResult<Vec<biblion_core::stats::ReadingEntry>> {
+    let lib = state.lib.clone();
+    blocking(move || lib.reading_entries(&from, &to)).await
+}
+
+/// Corrects a book's day of reading; zero removes it.
+#[tauri::command]
+pub async fn set_reading(state: State<'_, AppState>, id: BookId, day: String, seconds: u32, pages: u32) -> CmdResult<()> {
+    let lib = state.lib.clone();
+    blocking(move || lib.set_reading(id, &day, seconds, pages)).await
+}
+
 // ── Library health ───────────────────────────────────────────────────────
 
 #[tauri::command]

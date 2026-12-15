@@ -267,6 +267,16 @@ impl Library {
         self.read(|c| stats::stats(c, from, to, finished_from, finished_to, 8))
     }
 
+    /// What was read in the days `from..=to`, book by book and day by day.
+    pub fn reading_entries(&self, from: &str, to: &str) -> Result<Vec<stats::ReadingEntry>> {
+        self.read(|c| stats::entries(c, from, to))
+    }
+
+    /// Corrects one book's day; zero time and pages removes it.
+    pub fn set_reading(&self, id: BookId, day: &str, seconds: u32, pages: u32) -> Result<()> {
+        self.user_write(|c| stats::set(c, id, day, seconds, pages))
+    }
+
     pub fn set_favorite(&self, id: BookId, favorite: bool) -> Result<()> {
         self.user_write(|c| db::set_favorite(c, id, favorite))
     }

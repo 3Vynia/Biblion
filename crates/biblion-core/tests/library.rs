@@ -674,6 +674,38 @@ fn reading_time_and_finished_books_are_counted() {
 }
 
 #[test]
+fn reading_time_can_be_put_right() {
+    let tmp = tempfile::tempdir().unwrap();
+    let books = tmp.path().join("books");
+    write_epub(&books.join("a.epub"), "Dune", "Frank Herbert", 1);
+    write_epub(&books.join("b.epub"), "Emma", "Jane Austen", 2);
+    let lib = Library::open(tmp.path().join("data")).unwrap();
+    scan(&lib, &books);
+    let ids: Vec<i64> =
+        lib.list_books(&BookQuery { sort: SortBy::Title, limit: 10, ..Default::default() }).unwrap().items.iter().map(|b| b.id).collect();
+    let (dune, emma) = (ids[0], ids[1]);
+    lib.log_reading(dune, "2026-11-10", 600, 12).unwrap();
+    lib.log_reading(emma, "2026-11-10", 900, 3).unwrap();
+    lib.log_reading(emma, "2026-11-12", 60, 1).unwrap();
+
+    let all = lib.reading_entries("2026-11-01", "2026-11-30").unwrap();
+    let seen: Vec<_> = all.iter().map(|e| (e.book.title.as_str(), e.day.as_str(), e.seconds)).collect();
+    assert_eq!(seen, [("Emma", "2026-11-12", 60), ("Emma", "2026-11-10", 900), ("Dune", "2026-11-10", 600)]);
+
+    // A book left open all night: the time is set, not added.
+    lib.set_reading(emma, "2026-11-10", 1200, 3).unwrap();
+    // Time read elsewhere can be added to a day with nothing.
+    lib.set_reading(dune, "2026-11-11", 1800, 20).unwrap();
+    // Nothing removes the day.
+    lib.set_reading(emma, "2026-11-12", 0, 0).unwrap();
+    assert!(lib.set_reading(emma, "12/11/2026", 10, 1).is_err());
+
+    let s = lib.reading_stats("2026-11-01", "2026-11-30", 0, i64::MAX).unwrap();
+    let days: Vec<_> = s.days.iter().map(|d| (d.day.as_str(), d.seconds, d.pages)).collect();
+    assert_eq!(days, [("2026-11-10", 1800, 15), ("2026-11-11", 1800, 20)]);
+}
+
+#[test]
 fn a_backup_restores_into_another_library() {
     use biblion_core::backup::{LibraryBackup, RestoreReport};
     use biblion_core::{AnnotationKind, NewAnnotation};
