@@ -124,7 +124,10 @@ guitar).
 
 ### Reading statistics
 
-Time read per day and month, streaks, the books you finished and a yearly goal.
+See a week, a month or a year: time read, today and your streak, a calendar of
+reading days, the books you finished and the ones you read most. Set goals for
+books a year, minutes a day and pages a week, and correct the time of a book
+left open by mistake.
 
 ![Reading statistics for the year](docs/screenshots/stats.png)
 
