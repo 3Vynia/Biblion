@@ -58,7 +58,7 @@ export function problems(language, catalog, texts) {
 }
 
 export const catalogs = () =>
-  readdirSync(path.join(root, 'locales')).map((f) => [path.basename(f, '.json'), JSON.parse(readFileSync(path.join(root, 'locales', f), 'utf8'))])
+  readdirSync(path.join(root, 'locales')).filter((f) => f.endsWith('.json')).map((f) => [path.basename(f, '.json'), JSON.parse(readFileSync(path.join(root, 'locales', f), 'utf8'))])
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const texts = textsInCode()

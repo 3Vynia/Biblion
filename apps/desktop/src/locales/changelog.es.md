@@ -1,0 +1,104 @@
+# Novedades
+
+## Next
+
+### New
+
+- **Lectura en voz alta.** Pulsa los auriculares mientras lees un libro de texto (<kbd>L</kbd>) y una voz natural te lo lee, marca cada frase y pasa las páginas. La voz se crea en tu ordenador, así que tus libros nunca se envían a ninguna parte, y las voces solo se descargan cuando lo pides.
+- Tres modelos de voz para elegir, cada uno con su claridad, velocidad y memoria a la vista: *Supertonic 3* (rápido, 31 idiomas), *Kokoro* (español e inglés) y *Pocket TTS* (español, inglés, alemán, italiano y portugués). Cada libro lo lee uno que habla su idioma.
+- Elige la voz, su velocidad, la pausa entre párrafos y el idioma de cada libro. El estilo *Misterio* es grave y pausado, con eco, y va bien con el nuevo ambiente *Lugar abandonado*.
+- Selecciona un texto y elige *Escuchar* para empezar ahí. El ambiente baja mientras habla la voz.
+- **Descargas.** Libros gratis, audiolibros, diccionarios y voces comparten ahora una pantalla, donde puedes pausarlos, seguir o cancelar. Si se corta la conexión, siguen solos; si cierras Biblion, siguen al abrirlo. Nada empieza de cero, salvo que el sitio no lo permita.
+- **Un ambiente nuevo.** Guitarra, piano, arpa, chelo y una guitarra eléctrica suave, todos grabados, tocan piezas que Biblion compone sobre la marcha, cada una con su tonalidad, sus acordes y su melodía. Elige quién toca, cuánta energía y lo grande que es la sala, o pide otra pieza.
+- El ambiente tiene un panel nuevo: escenas con su propia luz, sonidos en fichas que se llenan según su volumen y *Sorpréndeme*, que crea una mezcla al azar.
+- Sonidos nuevos: pájaros, arroyo, campanillas de viento, gato ronroneando, tren nocturno, disco antiguo y ruido verde. Van y vienen un poco, como afuera. Escenas nuevas: *Sendero del bosque*, *Tren nocturno*, *Sofá y gato* y *Templo tranquilo*.
+- Biblion lee ahora tu música por sí misma, así que MP3, M4A, FLAC, OGG y WAV suenan sin instalar nada. Las canciones se mezclan entre sí, puedes moverte por ellas y pueden turnarse con los instrumentos.
+- *Ajustes → Privacidad y conexión* tiene un interruptor para descargar voces, apagado hasta que lo enciendas, y una lista de todo lo descargado para quitar lo que no quieras.
+- **Estadísticas de lectura renovadas.** Mira una semana, un mes o un año. Hoy tiene su propio anillo y su racha, el mes es un calendario que se entiende y el año muestra doce meses pequeños que se abren con un clic.
+- **Más metas**: minutos al día y páginas a la semana, además de libros al año.
+- **Corregir el tiempo de lectura**: un libro que se quedó abierto toda la noche, o un tiempo contado dos veces, se puede cambiar o quitar día a día. Biblion pregunta antes de guardar.
+- La pantalla de descargas muestra en grande la que está en curso, con lo que falta, y debajo las demás en cola.
+- Los ajustes de voz tienen un reproductor para oír la voz elegida, modelos más claros y voces agrupadas en mujeres y hombres.
+- *Ajustes → Acerca de* muestra las novedades de cada versión, cómo está hecho Biblion y cómo ayudar.
+
+### Fixed
+
+- Las descargas grandes ya no fallan tras media hora en conexiones lentas.
+- El disco y la casete de un audiolibro frenan y se paran donde están, y vuelven a empezar desde ahí, en vez de saltar atrás y encogerse.
+
+## 0.2.1 (13 December 2026)
+
+### New
+
+- **Ajustes de lectura para cada tipo de libro.** Los PDF, los cómics y los libros escaneados (DjVu) tienen ahora los suyos, aparte de los de texto: fondo, brillo, ajuste, ancho de la tira y espacio entre páginas. Están en el lector y en *Ajustes → Lectura*.
+- **Subrayados, notas y marcadores en PDF, cómics y libros escaneados.** Selecciona texto en un PDF para subrayarlo, o arrastra sobre cualquier página para marcar una zona, con un color y una nota. Los marcadores guardan el sitio exacto en páginas largas. Todo está en *Notas* con el resto de tu biblioteca.
+- **Color de página.** El fondo ya no cambia las páginas de un PDF. Su color es ahora una opción aparte, también para cómics y libros escaneados: original, blanco, cálido, tinta o invertido.
+- **Páginas del mismo ancho.** Todas las páginas de un PDF se muestran igual de anchas, sea cual sea su tamaño, y sin separación se leen como una sola página larga.
+
+### Fixed
+
+- Las páginas de los cómics y los libros DjVu no cargaban: todas decían que no se podían leer. Los archivos nunca estuvieron dañados.
+- Los PDF y cómics largos ocupaban gigas de memoria, hasta que el sistema cerraba Biblion. Ahora solo se dibuja lo que está cerca de la pantalla, con la misma calidad, y la memoria se devuelve según lees.
+- Pulsar una flecha dos veces seguidas en un PDF solo pasaba una página.
+
+## 0.2.0 (13 December 2026)
+
+Esta versión va de cómics, diccionarios e idiomas: los cómics tienen datos de verdad, las palabras se explican en su propio idioma y Biblion habla ahora español.
+
+### New
+
+- **Interfaz en español.** Biblion empieza en el idioma de tu sistema, y puedes cambiarlo en *Ajustes → Apariencia*.
+- **Más formatos**: FB2, TXT, DOCX, ODT, RTF, DjVu, CB7 y CBT.
+- **Datos de cómics**, de la Grand Comics Database: autores, fecha, editorial y género de cada número. Los tomos de manga se encuentran por el nombre de su obra.
+- **Una serie entera de una vez**: completa lo que le falta a cada libro con una sola búsqueda.
+- **Datos dentro de tus cómics**, para que otros programas los lean. Los CBZ se actualizan en el sitio; un CBR pasa a CBZ con las mismas páginas, y tú eliges si se borra el original.
+- **Diccionarios para descargar**, de Wiktionary y FreeDict. Muchos explican un idioma en ese mismo idioma, y encuentran una palabra por sus otras formas: «dijeron» lleva a *decir*, «went» a *go*.
+- **Libros y audiolibros gratis** de Project Gutenberg y LibriVox.
+- **Los audiolibros lucen como tales**: como un CD, una casete o una portada clásica. Ahora tienen su propio sitio, aparte de los libros.
+
+### Better
+
+- Los ajustes están reorganizados, con su propio buscador y un aspecto nuevo.
+- Los archivos con varios capítulos, como «Serie - 01-10.pdf», se reconocen como serie.
+- Si una fuente no sabe quién hizo un número, Biblion propone los autores de los números de alrededor, cuando coinciden.
+
+### Fixed
+
+- Abrir un libro con doble clic no funcionaba en ventanas estrechas.
+- Una página de cómic que fallaba una vez se quedaba en blanco hasta cerrar el cómic. Ahora se vuelve a pedir, y hay un botón para intentarlo a mano.
+- Tras elegir un resultado en *Buscar datos en internet*, Escape actuaba sobre la biblioteca de detrás de la ventana.
+
+### Privacy
+
+Todo lo que usa internet sigue apagado hasta que lo enciendas en *Ajustes → Privacidad y conexión*, y solo envía lo que buscas. Sin cuenta y sin datos de uso.
+
+### Good to know
+
+- Tu biblioteca se actualiza la primera vez que abres esta versión. Tus archivos no cambian.
+- La Grand Comics Database responde 30 búsquedas por hora, así que una serie larga se completa en varias tandas.
+- Esta versión se ha probado en Linux. El instalador de Windows se crea automáticamente y aún no se ha probado a mano: si algo falla, por favor [abre una incidencia](https://github.com/3Vynia/Biblion/issues).
+- En Linux, los audiolibros M4B necesitan un decodificador AAC. Los paquetes `.deb` y `.rpm` lo recomiendan; la AppImage no lo incluye, así que puede reproducir MP3 pero no M4B.
+
+## 0.1.1 (13 December 2026)
+
+Biblion puede reproducir ya tus audiolibros, y se arreglan dos problemas de la primera versión.
+
+### New
+
+- **Audiolibros**: elige su carpeta en *Ajustes → Biblioteca*. Un archivo M4B es un libro, y también una carpeta de MP3. El reproductor tiene capítulos, velocidad, temporizador para dormir y marcadores, recuerda dónde ibas y sigue en una barra pequeña mientras navegas.
+- **La búsqueda perdona erratas**: propone la palabra correcta, o la usa cuando no encuentra nada más.
+- **Licencias** de todo lo que usa Biblion, en *Ajustes → Acerca de*.
+
+### Fixed
+
+- Tu propia música no sonaba en el ambiente en Linux.
+- Buscar palabras en Wiktionary estaba encendido desde el principio. Ahora está apagado hasta que lo enciendas, también si actualizas: está en *Ajustes → Privacidad y conexión*.
+
+### Good to know
+
+- En Linux, los audiolibros M4B necesitan un decodificador AAC. Los paquetes `.deb` y `.rpm` lo recomiendan; la AppImage no lo incluye, así que reproduce MP3 pero no M4B.
+- Los audiolibros se han probado en Linux, pero aún no en Windows.
+
+## 0.1.0 (14 November 2026)
+
+La primera versión.

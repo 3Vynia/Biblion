@@ -14,6 +14,12 @@
 - New sounds: birds, stream, wind chimes, purring cat, night train, old record and green noise. They come and go a little, as outside. New scenes: *Forest path*, *Night train*, *Sofa and cat* and *Quiet temple*.
 - Your own music is now read by Biblion itself, so MP3, M4A, FLAC, OGG and WAV play without installing anything. Songs mix into each other, you can move along them, and they can take turns with the instruments.
 - *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on, and a list of everything that was downloaded, to remove what you do not want.
+- **Reading stats, redone.** See a week, a month or a year. Today has its own ring and streak, the month is a calendar you can read, and the year shows twelve small months that open with a click.
+- **More goals**: minutes a day and pages a week, besides books a year.
+- **Correct reading time**: a book left open all night, or time counted twice, can be changed or removed day by day. Biblion asks before saving.
+- The downloads screen shows the one on its way in large, with how much is left, and the rest in line below.
+- The voice settings have a player to hear the voice you chose, clearer models, and voices grouped into women and men.
+- *Settings → About* shows what is new in each version, how Biblion is made and how to help.
 
 ### Fixed
 
