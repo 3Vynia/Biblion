@@ -9,8 +9,9 @@ import type { AudioBookInfo, Book } from '../types'
 import { ui } from '../uiSettings.svelte'
 import { Timeline, audioLocator, placeFromLocator } from './timeline'
 
-export const BACK_SECONDS = 15
-export const FORWARD_SECONDS = 30
+/** Seconds to go back and forward, as chosen in Settings. */
+export const back = () => ui.value.listenBack
+export const forward = () => ui.value.listenForward
 export const MIN_SPEED = 0.5
 export const MAX_SPEED = 3
 /** Speeds offered with one click. */
@@ -328,8 +329,8 @@ class AudioPlayer {
     session.playbackState = !this.book ? 'none' : this.playing ? 'playing' : 'paused'
     on('play', () => this.play())
     on('pause', () => this.pause())
-    on('seekbackward', () => this.skip(-BACK_SECONDS))
-    on('seekforward', () => this.skip(FORWARD_SECONDS))
+    on('seekbackward', () => this.skip(-back()))
+    on('seekforward', () => this.skip(forward()))
     on('previoustrack', () => this.previousChapter())
     on('nexttrack', () => this.nextChapter())
   }

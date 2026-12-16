@@ -36,6 +36,9 @@ export interface UiSettings {
   weeklyPages: number
   /** Speed of audiobooks (1: as recorded). */
   listenSpeed: number
+  /** Seconds an audiobook goes back, and forward. */
+  listenBack: number
+  listenForward: number
   /** How books are read aloud. */
   voice: VoiceSettings
 }
@@ -55,6 +58,8 @@ export const DEFAULT_UI: UiSettings = {
   dailyGoal: 0,
   weeklyPages: 0,
   listenSpeed: 1,
+  listenBack: 15,
+  listenForward: 30,
   voice: DEFAULT_VOICE,
 }
 
@@ -95,6 +100,8 @@ export function normalizeUi(raw: unknown): UiSettings {
     weeklyPages: whole(r.weeklyPages, 10_000, d.weeklyPages),
     listenSpeed:
       typeof r.listenSpeed === 'number' && Number.isFinite(r.listenSpeed) ? Math.min(3, Math.max(0.5, Math.round(r.listenSpeed * 20) / 20)) : d.listenSpeed,
+    listenBack: whole(r.listenBack, 120, d.listenBack) || d.listenBack,
+    listenForward: whole(r.listenForward, 300, d.listenForward) || d.listenForward,
     voice: normalizeVoice(r.voice),
   }
 }

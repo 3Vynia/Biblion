@@ -4,7 +4,7 @@
   import AudioArt from './AudioArt.svelte'
   import { thumbUrl } from '../lib/api'
   import Icon from './Icon.svelte'
-  import { BACK_SECONDS, FORWARD_SECONDS, player } from '../lib/listen/player.svelte'
+  import { back, forward, player } from '../lib/listen/player.svelte'
   import { timeLeft } from '../lib/listen/timeline'
   import { rise } from '../lib/motion'
   import type { Book } from '../lib/types'
@@ -24,11 +24,11 @@
         <span class="book">{player.title}{t ? ` · ${tr('{time} left', { time: timeLeft((t.seconds - player.position) / player.speed) })}` : ''}</span>
       </span>
     </button>
-    <button class="ghost" onclick={() => player.skip(-BACK_SECONDS)} disabled={!t} title={tr('Back {n} seconds', { n: BACK_SECONDS })} aria-label={tr('Back {n} seconds', { n: BACK_SECONDS })}><Icon name="rewind" size={20} /></button>
+    <button class="ghost" onclick={() => player.skip(-back())} disabled={!t} title={tr('Back {n} seconds', { n: back() })} aria-label={tr('Back {n} seconds', { n: back() })}><Icon name="rewind" size={20} /></button>
     <button class="primary" onclick={() => player.toggle()} disabled={player.status !== 'ready'} aria-label={player.playing ? tr('Pause audiobook') : tr('Play audiobook')}
       ><Icon name={player.playing ? 'pause' : 'play'} size={18} filled /></button
     >
-    <button class="ghost" onclick={() => player.skip(FORWARD_SECONDS)} disabled={!t} title={tr('Forward {n} seconds', { n: FORWARD_SECONDS })} aria-label={tr('Forward {n} seconds', { n: FORWARD_SECONDS })}><Icon name="forward" size={20} /></button>
+    <button class="ghost" onclick={() => player.skip(forward())} disabled={!t} title={tr('Forward {n} seconds', { n: forward() })} aria-label={tr('Forward {n} seconds', { n: forward() })}><Icon name="forward" size={20} /></button>
     <button class="ghost" onclick={() => player.close()} title={tr('Save the place and stop')} aria-label={tr('Stop listening')}><Icon name="close" size={16} /></button>
   </section>
 {/if}

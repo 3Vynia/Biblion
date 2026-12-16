@@ -9,7 +9,7 @@
   import { api, errorMessage, thumbUrl } from '../lib/api'
   import { confirm, dialog } from '../lib/dialog.svelte'
   import { library } from '../lib/library.svelte'
-  import { BACK_SECONDS, FORWARD_SECONDS, MAX_SPEED, MIN_SPEED, player, SPEEDS } from '../lib/listen/player.svelte'
+  import { back, forward, MAX_SPEED, MIN_SPEED, player, SPEEDS } from '../lib/listen/player.svelte'
   import { clock, placeFromLocator, timeLeft, type Chapter } from '../lib/listen/timeline'
   import { rise } from '../lib/motion'
   import { rangeFill } from '../lib/rangeFill'
@@ -137,8 +137,8 @@
   const KEYS: Record<string, () => void> = {
     ' ': () => player.toggle(),
     k: () => player.toggle(),
-    ArrowLeft: () => player.skip(-BACK_SECONDS),
-    ArrowRight: () => player.skip(FORWARD_SECONDS),
+    ArrowLeft: () => player.skip(-back()),
+    ArrowRight: () => player.skip(forward()),
     '[': () => player.previousChapter(),
     ']': () => player.nextChapter(),
     b: addBookmark,
@@ -235,14 +235,14 @@
 
         <div class="controls">
           <button class="icon" onclick={() => player.previousChapter()} title={tr('Previous chapter ([)')} aria-label={tr('Previous chapter')}><Icon name="skip-back" size={22} filled /></button>
-          <button class="icon jump" onclick={() => player.skip(-BACK_SECONDS)} title={tr('Back {n} seconds (←)', { n: BACK_SECONDS })} aria-label={tr('Back {n} seconds', { n: BACK_SECONDS })}
-            ><Icon name="rewind" size={38} strokeWidth={1.4} /><span>{BACK_SECONDS}</span></button
+          <button class="icon jump" onclick={() => player.skip(-back())} title={tr('Back {n} seconds (←)', { n: back() })} aria-label={tr('Back {n} seconds', { n: back() })}
+            ><Icon name="rewind" size={38} strokeWidth={1.4} /><span>{back()}</span></button
           >
           <button class="play" onclick={() => player.toggle()} disabled={player.status !== 'ready'} title={player.playing ? tr('Pause (Space)') : tr('Play (Space)')} aria-label={player.playing ? tr('Pause') : tr('Play')}
             ><Icon name={player.playing ? 'pause' : 'play'} size={34} filled /></button
           >
-          <button class="icon jump" onclick={() => player.skip(FORWARD_SECONDS)} title={tr('Forward {n} seconds (→)', { n: FORWARD_SECONDS })} aria-label={tr('Forward {n} seconds', { n: FORWARD_SECONDS })}
-            ><Icon name="forward" size={38} strokeWidth={1.4} /><span>{FORWARD_SECONDS}</span></button
+          <button class="icon jump" onclick={() => player.skip(forward())} title={tr('Forward {n} seconds (→)', { n: forward() })} aria-label={tr('Forward {n} seconds', { n: forward() })}
+            ><Icon name="forward" size={38} strokeWidth={1.4} /><span>{forward()}</span></button
           >
           <button class="icon" onclick={() => player.nextChapter()} title={tr('Next chapter (])')} aria-label={tr('Next chapter')}><Icon name="skip-forward" size={22} filled /></button>
         </div>
