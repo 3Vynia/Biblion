@@ -145,6 +145,26 @@ test('it starts where the reader asks, in the language and style chosen', async 
   await expect(bar(page)).toBeVisible()
 })
 
+test('the voice is set in tabs while reading: who speaks, how it sounds, and the models', async ({ page }) => {
+  await openReader(page)
+  await page.getByRole('button', { name: 'Read aloud', exact: true }).click()
+  await expect(bar(page)).toBeVisible()
+  await bar(page).getByRole('button', { name: 'Voice settings' }).click()
+  const panel = page.getByRole('complementary', { name: 'Read aloud' })
+  await panel.getByRole('tab', { name: 'Sound' }).click()
+  await panel.getByRole('button', { name: 'Less: Volume' }).click()
+  await panel.getByRole('button', { name: 'More: Speed' }).click()
+  const saved = () =>
+    page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { value: { voice: object } } }[] }).__calls.findLast((x) => x.cmd === 'set_ui_settings')?.args.value.voice)
+  await expect.poll(saved).toMatchObject({ volume: 0.95, speed: 1.05 })
+  // The speed is asked of the voice once the slider stops.
+  await expect.poll(async () => (await said(page)).at(-1)?.speed).toBeCloseTo(1.05)
+  await panel.getByRole('button', { name: 'Put back' }).click()
+  await expect.poll(saved).toMatchObject({ volume: 1, speed: 1 })
+  await panel.getByRole('tab', { name: 'Models' }).click()
+  await expect(panel.locator('article').first()).toBeVisible()
+})
+
 test('the page can be left and found again', async ({ page }) => {
   const frame = await openReader(page)
   await page.keyboard.press('l')

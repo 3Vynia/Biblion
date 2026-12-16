@@ -9,13 +9,15 @@
     options: readonly (readonly [T, string, IconName?])[]
     /** Long names: side by side when there is room, stacked otherwise. */
     wrap?: boolean
+    /** The name is said around it already. */
+    hideLabel?: boolean
     onpick: (value: T) => void
   }
 
-  let { label, value, options, wrap = false, onpick }: Props = $props()
+  let { label, value, options, wrap = false, hideLabel = false, onpick }: Props = $props()
 </script>
 
-<span class="label">{label}</span>
+{#if !hideLabel}<span class="label">{label}</span>{/if}
 <div class="segmented" class:wrap role="group" aria-label={label}>
   {#each options as [id, name, icon] (id)}
     <button class:on={value === id} aria-pressed={value === id} onclick={() => onpick(id)}>{#if icon}<Icon name={icon} size={15} />{/if} {tr(name)}</button>

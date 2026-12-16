@@ -660,7 +660,7 @@
         style:--r-muted="var(--muted)"
         style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
       >
-        <VoicePanel />
+        <VoicePanel wide />
       </div>
     </section>
 

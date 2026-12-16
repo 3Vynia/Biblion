@@ -1,21 +1,23 @@
 <script lang="ts">
-  // Reading aloud: the download of the voices, and how they sound. Shown in
-  // the reader and in Settings.
+  // Reading aloud: the download of the voices, and how they sound. In the
+  // reader it comes in tabs; in Settings, side by side.
   import { onDestroy, onMount } from 'svelte'
   import { formatNumber, i18n, msg, tr } from '../lib/i18n.svelte'
-  import Icon from '../components/Icon.svelte'
+  import Icon, { type IconName } from '../components/Icon.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { BUILT_IN_SCENES, sceneName } from '../lib/ambience/settings'
   import { languageName } from '../lib/format'
   import { speakerFor, voiceSet, voicesOf } from '../lib/narrator/catalog'
   import { narrator } from '../lib/narrator/narrator.svelte'
-  import { STYLES, VOICE_LANGUAGES, VOICE_PAUSE, VOICE_SPEED, voiceLanguage, type VoiceSettings, type VoiceStyle } from '../lib/narrator/settings'
+  import { DEFAULT_VOICE, STYLES, VOICE_LANGUAGES, VOICE_PAUSE, VOICE_SPEED, VOICE_VOLUME, voiceLanguage, type VoiceSettings, type VoiceStyle } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
-  import { rangeFill } from '../lib/rangeFill'
   import type { Book } from '../lib/types'
   import { ui } from '../lib/uiSettings.svelte'
   import VoiceModels from './VoiceModels.svelte'
   import Segmented from './Segmented.svelte'
+  import Group from './ui/Group.svelte'
+  import Slider from './ui/Slider.svelte'
+  import Toggle from './ui/Toggle.svelte'
 
   interface Props {
     /** The open book, to choose its language. */
@@ -24,11 +26,14 @@
     /** What it is read in. */
     lang?: string
     onstart?: () => void
+    /** Everything at once, side by side, as in Settings. */
+    wide?: boolean
   }
 
-  let { book, bookLanguage, lang, onstart }: Props = $props()
+  let { book, bookLanguage, lang, onstart, wide = false }: Props = $props()
 
   const SCENE = BUILT_IN_SCENES.find((s) => s.id === 'abandoned')!
+  const d = DEFAULT_VOICE
 
   const v = $derived(ui.value.voice)
   /** What the book is read in; here, the language of the app. */
@@ -36,10 +41,33 @@
   const speaker = $derived(speakerFor(spoken, v.engine, voices.packs ?? []))
   const voiceGroup = $derived(voiceSet(speaker?.engine.id ?? v.engine, spoken))
   const languages = $derived(VOICE_LANGUAGES.map((code) => ({ code, name: languageName(code) })).sort((a, b) => a.name.localeCompare(b.name)))
+  const current = $derived(voicesOf(voiceGroup).find((x) => x.id === v.voices[voiceGroup][v.style]))
+
+  type Tab = 'voice' | 'sound' | 'models'
+  const TABS: [Tab, string, IconName][] = [
+    ['voice', msg('Voice'), 'headphones'],
+    ['sound', msg('Sound'), 'sound'],
+    ['models', msg('Models'), 'layers'],
+  ]
+  let tab = $state<Tab>('voice')
 
   function set(patch: Partial<VoiceSettings>) {
     ui.update({ voice: { ...v, ...patch } })
     if (narrator.active) narrator.changed()
+  }
+
+  // Sliders move in many small steps: the voice starts the sentence again
+  // only once they stop.
+  let again: ReturnType<typeof setTimeout> | undefined
+  function setSoon(patch: Partial<VoiceSettings>) {
+    ui.update({ voice: { ...v, ...patch } })
+    clearTimeout(again)
+    if (narrator.active) again = setTimeout(() => narrator.changed(), 400)
+  }
+
+  function setVolume(volume: number) {
+    ui.update({ voice: { ...v, volume } })
+    narrator.louder()
   }
 
   function pick(voice: string) {
@@ -53,170 +81,177 @@
     ui.update({ voice: { ...v, languages: code ? { ...others, [book.id]: code } : others } })
   }
 
+  /** A colour of its own for each voice, the same every time. */
+  const TINTS = ['#c0843c', '#9a6b4f', '#6f8a5b', '#5b7a94', '#8a5f86', '#b0645a', '#4f8a83', '#a3803a']
+  const tint = (name: string) => TINTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length]
+  const initial = (name: string) => (name.match(/\d+/)?.[0] ?? name[0]).toUpperCase()
+  const who = (x: { name: string; woman: boolean }) => (x.woman ? tr('Voice {name}, a woman', { name: x.name }) : tr('Voice {name}, a man', { name: x.name }))
+
   onMount(() => void voices.load())
-  onDestroy(() => voices.stopSample())
+  onDestroy(() => {
+    clearTimeout(again)
+    voices.stopSample()
+  })
 </script>
 
-{#if !voices.packs}
-  {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
-{:else}
-  {#if !voices.some}
-    <p class="intro">{tr('Biblion can read your books aloud with natural voices. They are made on this computer: what you read is never sent anywhere.')}</p>
-  {/if}
-  {#if !voices.enabled && !voices.some}
-    <div class="group">
-      <button class="primary" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
-      <p class="muted">{tr('The voices are downloaded once from Hugging Face, and then work offline. You can turn downloads off again in Settings → Privacy & online.')}</p>
-    </div>
-  {/if}
-  {#if voices.some && onstart && !speaker}
-    <p class="warn" role="status">{tr('None of your voices speaks {language}. These do:', { language: languageName(lang ?? 'en') })}</p>
-  {/if}
-
-  {#if onstart && !narrator.active && speaker}
-    <button class="primary" onclick={onstart}><Icon name="play" size={15} filled /> {tr('Read from this page')}</button>
-  {/if}
-
-  {#if speaker && !narrator.active}
-    {@const current = voicesOf(voiceGroup).find((x) => x.id === v.voices[voiceGroup][v.style])}
-    <div class="hear" class:playing={voices.sampling}>
-      <button class="hear-play" onclick={() => (voices.sampling ? voices.stopSample() : voices.sample(spoken))} aria-label={voices.sampling ? tr('Stop') : tr('Hear this voice')}>
-        <Icon name={voices.sampling ? 'pause' : 'play'} size={20} filled />
-      </button>
-      <div class="hear-text">
-        <strong>{current ? (current.woman ? tr('Voice {name}, a woman', { name: current.name }) : tr('Voice {name}, a man', { name: current.name })) : speaker.engine.name}</strong>
-        <span>{tr('{model}, {style}', { model: speaker.engine.name, style: tr(STYLES[v.style].label).toLowerCase() })}</span>
-      </div>
-      <span class="bars" aria-hidden="true">{#each { length: 14 }, i}<i style:height="{30 + ((i * 37) % 70)}%" style:animation-delay="{i * -0.13}s"></i>{/each}</span>
-    </div>
-  {/if}
-
-  {#if book && voices.some && speaker}
-    <details>
-      <summary>{tr('Voice model')} <strong>{speaker.engine.name}</strong></summary>
-      <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
-    </details>
-  {:else}
-    <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
-  {/if}
-  {#if voices.some && !voices.enabled}
-    <p class="muted off">{tr('To get more voices, turn on “Download voices” in Settings → Privacy & online.')}</p>
-  {/if}
-
+{#snippet hero()}
   {#if speaker}
-  <div class="group">
-    <Segmented
-      label={tr('Style')}
-      value={v.style}
-      options={Object.entries(STYLES).map(([id, s]) => [id as VoiceStyle, s.label] as const)}
-      onpick={(style) => set({ style })}
-    />
-    <p class="muted">{tr(STYLES[v.style].hint)}</p>
-    {#if v.style === 'mystery' && !(ambience.playing && ambience.active?.id === SCENE.id)}
-      <button onclick={() => ambience.useScene(SCENE)}><Icon name="sound" size={15} /> {tr('Play the ambience “{name}”', { name: sceneName(SCENE) })}</button>
+    <div class="hero" class:playing={voices.sampling || narrator.status === 'playing'} style:--tint={current ? tint(current.name) : 'var(--r-link)'}>
+      <div class="portrait" aria-hidden="true">
+        <span class="ring"></span><span class="ring two"></span>
+        <span class="face">{current ? initial(current.name) : '·'}</span>
+      </div>
+      <div class="who">
+        <strong title={current ? who(current) : undefined}>{current?.name ?? speaker.engine.name}</strong>
+        <span class="tags">
+          {#if current}<span>{current.woman ? tr('Woman||voice') : tr('Man||voice')}</span>{/if}
+          <span>{speaker.engine.name}</span>
+          <span>{tr(STYLES[v.style].label)}</span>
+          <span>{languageName(spoken)}</span>
+        </span>
+      </div>
+      {#if !narrator.active}
+        <button class="hear" onclick={() => (voices.sampling ? voices.stopSample() : voices.sample(spoken))} aria-label={voices.sampling ? tr('Stop') : tr('Hear this voice')} title={voices.sampling ? tr('Stop') : tr('Hear this voice')}>
+          <Icon name={voices.sampling ? 'pause' : 'play'} size={18} filled />
+        </button>
+      {/if}
+    </div>
+    {#if onstart && !narrator.active}
+      <button class="start" onclick={onstart}><Icon name="play" size={15} filled /> {tr('Read from this page')}</button>
     {/if}
-  </div>
+  {/if}
+{/snippet}
 
-  <div class="group">
-    <span class="label">{tr('Voice')}</span>
-    <div class="voices" role="radiogroup" aria-label={tr('Voice')}>
-      {#each [true, false] as woman (woman)}
-        {@const list = voicesOf(voiceGroup).filter((x) => x.woman === woman)}
-        {#if list.length}
-          <span class="kin">{woman ? tr('Women') : tr('Men')}</span>
-          <div class="chips" class:numbers={speaker.engine.id === 'supertonic'}>
-            {#each list as x (x.id)}
-              {@const on = v.voices[voiceGroup][v.style] === x.id}
-              <button class:on role="radio" aria-checked={on} aria-label={x.woman ? tr('Voice {name}, a woman', { name: x.name }) : tr('Voice {name}, a man', { name: x.name })} onclick={() => pick(x.id)}>
-                {#if on && voices.sampling}<span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>{/if}{x.name}
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {/each}
-    </div>
+{#snippet voicePick()}
+  {#if speaker}
+    <Group title={tr('Character')}>
+      <Segmented label={tr('Style')} hideLabel value={v.style} options={Object.entries(STYLES).map(([id, s]) => [id as VoiceStyle, s.label] as const)} onpick={(style) => set({ style })} />
+      <p class="note">{tr(STYLES[v.style].hint)}</p>
+      {#if v.style === 'mystery' && !(ambience.playing && ambience.active?.id === SCENE.id)}
+        <button class="soft" onclick={() => ambience.useScene(SCENE)}><Icon name="sound" size={15} /> {tr('Play the ambience “{name}”', { name: sceneName(SCENE) })}</button>
+      {/if}
+    </Group>
+
+    <Group title={tr('Voice')}>
+      <div class="voices" role="radiogroup" aria-label={tr('Voice')}>
+        {#each [true, false] as woman (woman)}
+          {@const list = voicesOf(voiceGroup).filter((x) => x.woman === woman)}
+          {#if list.length}
+            <span class="kin">{woman ? tr('Women') : tr('Men')}</span>
+            <div class="tiles">
+              {#each list as x (x.id)}
+                {@const on = v.voices[voiceGroup][v.style] === x.id}
+                <button class="tile" class:on role="radio" aria-checked={on} aria-label={who(x)} style:--tint={tint(x.name)} onclick={() => pick(x.id)}>
+                  <span class="dot" aria-hidden="true">
+                    {#if on && voices.sampling}<span class="wave"><i></i><i></i><i></i></span>{:else}{initial(x.name)}{/if}
+                  </span>
+                  <span class="tname">{x.name}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+      </div>
+      {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
+    </Group>
+
+    {#if book}
+      <Group title={tr('This book')}>
+        <label class="field">
+          <span>{tr('Language of this book')}</span>
+          <select value={v.languages[book.id] ?? ''} onchange={(e) => setLanguage(e.currentTarget.value)}>
+            <option value="">{bookLanguage ? tr('Automatic ({language})', { language: languageName(bookLanguage) }) : tr('Automatic')}</option>
+            {#each languages as l (l.code)}<option value={l.code}>{l.name}</option>{/each}
+          </select>
+        </label>
+      </Group>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet sound()}
+  {#if speaker}
+    {@const moved = v.speed !== d.speed || v.pause !== d.pause || v.volume !== d.volume}
+    <Group title={tr('How it sounds')} onreset={moved ? () => set({ speed: d.speed, pause: d.pause, volume: d.volume }) : undefined}>
+      <Slider label={tr('Speed')} value={v.speed} {...VOICE_SPEED} initial={d.speed} shown="{formatNumber(v.speed)}×" onchange={(speed) => setSoon({ speed })} />
+      <Slider label={tr('Pause between paragraphs')} value={v.pause} {...VOICE_PAUSE} initial={d.pause} shown={tr('{n} s', { n: formatNumber(v.pause) })} onchange={(pause) => ui.update({ voice: { ...v, pause } })} />
+      <Slider label={tr('Volume')} value={v.volume} {...VOICE_VOLUME} initial={d.volume} shown="{Math.round(v.volume * 100)}%" onchange={setVolume} />
+      {#if speaker.engine.id === 'kokoro' && spoken === 'es'}
+        <Segmented label={tr('Accent')} value={v.accent} options={[['america', msg('Latin America')], ['spain', msg('Spain')]]} onpick={(accent) => set({ accent })} />
+      {/if}
+      {#if speaker.engine.quality}
+        <Segmented label={tr('Sound quality')} value={v.quality} options={[['auto', msg('Automatic')], ['fast', msg('Quick')], ['high', msg('High')]]} onpick={(quality) => set({ quality })} />
+        <p class="note">{tr('Automatic is high, unless this computer cannot keep up.')}</p>
+      {/if}
+    </Group>
+    <Group title={tr('With the ambience')}>
+      <Toggle label={tr('Lower the ambience while the voice speaks')} checked={v.duck} onchange={(duck) => set({ duck })} />
+    </Group>
+  {/if}
+{/snippet}
+
+{#snippet models()}
+  <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
+  {#if voices.some && !voices.enabled}
+    <p class="note off">{tr('To get more voices, turn on “Download voices” in Settings → Privacy & online.')}</p>
+  {/if}
+{/snippet}
+
+<div class="voice-panel" class:wide>
+  {#if !voices.packs}
     {#if voices.error}<p class="error" role="alert">{voices.error}</p>{/if}
-  </div>
+  {:else}
+    {#if !voices.some}
+      <p class="intro">{tr('Biblion can read your books aloud with natural voices. They are made on this computer: what you read is never sent anywhere.')}</p>
+    {/if}
+    {#if !voices.enabled && !voices.some}
+      <div class="enable">
+        <button class="start" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
+        <p class="note">{tr('The voices are downloaded once from Hugging Face, and then work offline. You can turn downloads off again in Settings → Privacy & online.')}</p>
+      </div>
+    {/if}
+    {#if voices.some && onstart && !speaker}
+      <p class="warn" role="status">{tr('None of your voices speaks {language}. These do:', { language: languageName(lang ?? 'en') })}</p>
+    {/if}
 
-  {#if speaker.engine.id === 'kokoro' && spoken === 'es'}
-    <div class="group">
-      <Segmented label={tr('Accent')} value={v.accent} options={[['america', msg('Latin America')], ['spain', msg('Spain')]]} onpick={(accent) => set({ accent })} />
-    </div>
+    {#if !speaker}
+      {@render models()}
+    {:else if wide}
+      {@render hero()}
+      <div class="columns">
+        <div class="column">{@render voicePick()}</div>
+        <div class="column">{@render sound()}</div>
+      </div>
+      <h4 class="models-title">{tr('Voice models')}</h4>
+      {@render models()}
+    {:else}
+      {@render hero()}
+      <div class="tabs" role="tablist" aria-label={tr('Read aloud')}>
+        {#each TABS as [id, name, icon] (id)}
+          <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={15} /> {tr(name)}</button>
+        {/each}
+      </div>
+      <div class="tab-body" role="tabpanel">
+        {#if tab === 'voice'}{@render voicePick()}{:else if tab === 'sound'}{@render sound()}{:else}{@render models()}{/if}
+      </div>
+    {/if}
   {/if}
-
-  <div class="group">
-    <label class="label" for="voice-speed">{tr('Speed')} <output>{formatNumber(v.speed)}×</output></label>
-    <input id="voice-speed" type="range" min={VOICE_SPEED.min} max={VOICE_SPEED.max} step={VOICE_SPEED.step} value={v.speed} use:rangeFill={v.speed} onchange={(e) => set({ speed: Number(e.currentTarget.value) })} />
-    <label class="label" for="voice-pause">{tr('Pause between paragraphs')} <output>{tr('{n} s', { n: formatNumber(v.pause) })}</output></label>
-    <input
-      id="voice-pause"
-      type="range"
-      min={VOICE_PAUSE.min}
-      max={VOICE_PAUSE.max}
-      step={VOICE_PAUSE.step}
-      value={v.pause}
-      use:rangeFill={v.pause}
-      onchange={(e) => ui.update({ voice: { ...v, pause: Number(e.currentTarget.value) } })}
-    />
-  </div>
-
-  {#if speaker.engine.quality}
-  <div class="group">
-    <Segmented
-      label={tr('Sound quality')}
-      value={v.quality}
-      options={[['auto', msg('Automatic')], ['fast', msg('Quick')], ['high', msg('High')]]}
-      onpick={(quality) => set({ quality })}
-    />
-    <p class="muted">{tr('Automatic is high, unless this computer cannot keep up.')}</p>
-  </div>
-  {/if}
-
-  {#if book}
-    <div class="group">
-      <label class="label" for="voice-language">{tr('Language of this book')}</label>
-      <select id="voice-language" value={v.languages[book.id] ?? ''} onchange={(e) => setLanguage(e.currentTarget.value)}>
-        <option value="">{bookLanguage ? tr('Automatic ({language})', { language: languageName(bookLanguage) }) : tr('Automatic')}</option>
-        {#each languages as l (l.code)}<option value={l.code}>{l.name}</option>{/each}
-      </select>
-    </div>
-  {/if}
-
-  <label class="switch">
-    <input type="checkbox" role="switch" checked={v.duck} onchange={(e) => set({ duck: e.currentTarget.checked })} />
-    {tr('Lower the ambience while the voice speaks')}
-  </label>
-  {/if}
-{/if}
+</div>
 
 <style>
+  .voice-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
   p {
     margin: 0;
     line-height: 1.5;
   }
 
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    margin-bottom: 18px;
-  }
-
-  .label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--r-muted);
-  }
-
-  output {
-    color: var(--r-fg);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .muted {
-    font-size: 12.5px;
+  .note {
+    font-size: 12px;
     color: var(--r-muted);
   }
 
@@ -225,150 +260,300 @@
     color: var(--danger);
   }
 
-  button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 8px 12px;
-    border: 1px solid var(--r-border);
-    border-radius: 10px;
-    background: var(--r-bg);
-    color: var(--r-fg);
-    font-size: 13px;
-  }
-
-  button:hover:not(:disabled) {
-    border-color: var(--r-link);
-  }
-
-  button.primary {
-    padding: 10px 14px;
-    border-color: transparent;
-    background: var(--r-link);
-    color: var(--r-bg);
-    font-weight: 600;
-  }
-
-  .group + .group,
-  .primary + .group {
-    margin-top: 4px;
-  }
-
-  button.primary + .group {
-    margin-top: 12px;
-  }
-
-
-
-
   .intro,
-  .warn,
-  .off {
+  .warn {
     max-width: 68ch;
-    margin-bottom: 14px;
+    font-size: 13.5px;
   }
 
   .warn {
     color: var(--r-link);
   }
 
-  details {
-    margin: 14px 0;
+  .enable {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 
-  summary {
-    padding: 4px 0 10px;
-    font-size: 13px;
-    cursor: pointer;
+  /* The voice that is speaking: a face, its name, and the button to hear it. */
+  .hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    overflow: hidden;
+    border-radius: 18px;
+    background:
+      radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tint) 26%, transparent), transparent 60%),
+      color-mix(in srgb, var(--r-fg) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--r-border));
   }
 
-  summary strong {
-    margin-left: 4px;
-    color: var(--r-link);
+  .portrait {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 58px;
+    height: 58px;
+  }
+
+  .face {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--tint) 80%, #fff), var(--tint));
+    color: #fff;
+    font-family: var(--serif);
+    font-size: 26px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--tint) 45%, transparent);
+  }
+
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--tint);
+    opacity: 0;
+  }
+
+  .playing .ring {
+    animation: ring 1.8s ease-out infinite;
+  }
+
+  .playing .ring.two {
+    animation-delay: 0.9s;
+  }
+
+  @keyframes ring {
+    from {
+      opacity: 0.7;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      scale: 1.6;
+    }
+  }
+
+  .who {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .who strong {
+    overflow: hidden;
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .tags span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--r-fg) 8%, transparent);
+    color: var(--r-muted);
+    font-size: 11px;
+  }
+
+  .hear {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--r-link);
+    color: var(--r-bg);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--r-link) 40%, transparent);
+  }
+
+  .hear:hover {
+    filter: brightness(1.08);
+  }
+
+  .start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 12px;
+    background: var(--r-link);
+    color: var(--r-bg);
+    font-size: 13.5px;
     font-weight: 600;
   }
 
-
-
-
-
-  select {
-    width: 100%;
-    border-color: var(--r-border);
-    background: var(--r-bg);
+  .soft {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    padding: 7px 12px;
+    border: 1px solid var(--r-border);
+    border-radius: 10px;
+    background: transparent;
     color: var(--r-fg);
+    font-size: 12.5px;
   }
 
-  .switch {
+  .soft:hover {
+    border-color: var(--r-link);
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--r-fg) 7%, transparent);
+  }
+
+  .tabs button {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 13.5px;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px 4px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: color-mix(in srgb, var(--r-fg) 70%, transparent);
+    font-size: 12.5px;
   }
+
+  .tabs button.on {
+    background: var(--r-bg);
+    color: var(--r-link);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  }
+
+  .tab-body,
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+
+  .models-title {
+    margin: 8px 0 0;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--r-muted);
+  }
+
+  /* The voices, each with a face of its own colour. */
   .voices {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
   }
 
   .kin {
-    margin-top: 2px;
     font-size: 11.5px;
     color: var(--r-muted);
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
     gap: 6px;
   }
 
-  .chips button {
-    min-width: 44px;
-    padding: 7px 14px;
-    border-radius: 999px;
-    font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--r-fg) 4%, transparent);
+    color: var(--r-fg);
   }
 
-  .chips.numbers button {
-    width: 44px;
-    height: 44px;
-    padding: 0;
+  .tile:hover {
+    border-color: color-mix(in srgb, var(--tint) 50%, transparent);
+  }
+
+  .tile.on {
+    border-color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 16%, transparent);
+  }
+
+  .dot {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
+    background: color-mix(in srgb, var(--tint) 30%, transparent);
+    color: var(--tint);
+    font-family: var(--serif);
     font-size: 15px;
+    font-weight: 600;
   }
 
-  .chips button.on {
-    border-color: var(--r-link);
-    background: var(--r-link);
-    color: var(--r-bg);
-    font-weight: 650;
+  .on .dot {
+    background: var(--tint);
+    color: #fff;
+  }
+
+  .tname {
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .wave {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 2px;
-    height: 12px;
-    margin-right: 6px;
-  }
-
-  .chips.numbers .wave {
-    display: none;
-  }
-
-  .wave i,
-  .bars i {
-    width: 2.5px;
-    border-radius: 2px;
-    background: currentColor;
-    animation: talk 0.9s ease-in-out infinite;
+    height: 14px;
   }
 
   .wave i {
+    width: 3px;
     height: 100%;
+    border-radius: 2px;
+    background: currentColor;
+    animation: wave 0.9s ease-in-out infinite;
   }
 
   .wave i:nth-child(2) {
@@ -379,7 +564,7 @@
     animation-delay: -0.6s;
   }
 
-  @keyframes talk {
+  @keyframes wave {
     0%,
     100% {
       scale: 1 0.35;
@@ -389,84 +574,28 @@
     }
   }
 
-  /* Hear the voice chosen, before reading with it. */
-  .hear {
-    container-type: inline-size;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 18px;
-    padding: 14px 16px;
-    border: 1px solid var(--r-border);
-    border-radius: 18px;
-    background:
-      radial-gradient(140% 180% at 0% 0%, color-mix(in srgb, var(--r-link) 16%, transparent), transparent 60%),
-      var(--r-bg);
-  }
-
-  .hear-play {
-    flex: none;
-    width: 52px;
-    height: 52px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: var(--r-link);
-    color: var(--r-bg);
-    box-shadow: 0 8px 22px color-mix(in srgb, var(--r-link) 35%, transparent);
-  }
-
-  .hear-play:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-
-  .hear-text {
-    flex: 1;
+  .field {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .hear-text strong {
-    font-size: 15px;
-    font-weight: 650;
-  }
-
-  .hear-text span {
+    gap: 6px;
     font-size: 12.5px;
     color: var(--r-muted);
   }
 
-  .bars {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    height: 28px;
-    color: color-mix(in srgb, var(--r-link) 55%, transparent);
+  select {
+    width: 100%;
+    border-color: var(--r-border);
+    background: var(--r-bg);
+    color: var(--r-fg);
   }
 
-  .bars i {
-    animation-play-state: paused;
-  }
-
-  .playing .bars {
-    color: var(--r-link);
-  }
-
-  .playing .bars i {
-    animation-play-state: running;
-  }
-
-  @container (max-width: 380px) {
-    .bars {
-      display: none;
-    }
+  .off {
+    margin-top: 4px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .wave i,
-    .bars i {
+    .playing .ring,
+    .wave i {
       animation: none;
     }
   }
