@@ -1,124 +1,222 @@
 <script lang="ts">
-  import { formatNumber, tr } from '../lib/i18n.svelte'
-  import Icon from '../components/Icon.svelte'
-  import { FONTS, FONT_SIZE, GROUPS, LINE_HEIGHT, THEMES, type FontId, type ThemeId } from './readerSettings'
+  // How books made of text look: colours and light, the letters, paragraphs,
+  // the page and the bar under it. In the reader it comes in tabs; in
+  // Settings, all at once.
+  import { formatNumber, msg, tr } from '../lib/i18n.svelte'
+  import Icon, { type IconName } from '../components/Icon.svelte'
+  import {
+    BRIGHTNESS,
+    DEFAULT_SETTINGS,
+    FONTS,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    GROUPS,
+    INDENT,
+    LETTER_SPACING,
+    LINE_HEIGHT,
+    MARGIN_SIZE,
+    MAX_WIDTH,
+    PARAGRAPH_SPACING,
+    THEMES,
+    WARMTH,
+    WORD_SPACING,
+    themeOf,
+    type FontId,
+    type ReaderSettings,
+    type ThemeId,
+  } from './readerSettings'
+  import Segmented from './Segmented.svelte'
   import { readerSettings } from './settingsStore.svelte'
+  import Group from './ui/Group.svelte'
+  import Slider from './ui/Slider.svelte'
+  import Toggle from './ui/Toggle.svelte'
+
+  let { wide = false }: { wide?: boolean } = $props()
 
   const s = $derived(readerSettings.value)
-  const set = readerSettings.update.bind(readerSettings)
+  const set = (patch: Partial<ReaderSettings>) => readerSettings.update(patch)
+  const d = DEFAULT_SETTINGS
+  const n = (v: number, digits = 1) => formatNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+
+  type Tab = 'letters' | 'page' | 'light' | 'bar'
+  const TABS: [Tab, string, IconName][] = [
+    ['letters', msg('Letters'), 'text'],
+    ['page', msg('Page||layout'), 'file'],
+    ['light', msg('Light'), 'sparkle'],
+    ['bar', msg('Bar||status'), 'info'],
+  ]
+  let tab = $state<Tab>('letters')
+
+  /** Whether any of these is not as it came. */
+  const moved = (keys: (keyof ReaderSettings)[]) => keys.some((k) => s[k] !== d[k])
+  const putBack = (keys: (keyof ReaderSettings)[]) => readerSettings.reset(keys)
+
+  const LETTERS: (keyof ReaderSettings)[] = ['font', 'customFont', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing']
+  const PARAGRAPHS: (keyof ReaderSettings)[] = ['justify', 'hyphenate', 'ownParagraphs', 'paragraphSpacing', 'indent']
+  const PAGE: (keyof ReaderSettings)[] = ['flow', 'spread', 'marginSize', 'maxWidth', 'animated']
+  const LIGHT: (keyof ReaderSettings)[] = ['textBrightness', 'warmth']
+  const BAR: (keyof ReaderSettings)[] = ['showPage', 'showPercent', 'showTimeLeft', 'showClock']
+
+  // Fonts often found on a computer, to pick from or type over.
+  const KNOWN_FONTS = [
+    'Atkinson Hyperlegible',
+    'Bookerly',
+    'Charter',
+    'EB Garamond',
+    'Georgia',
+    'Literata',
+    'Merriweather',
+    'Noto Serif',
+    'Noto Sans',
+    'OpenDyslexic',
+    'Palatino Linotype',
+    'Source Serif 4',
+    'Times New Roman',
+    'Verdana',
+  ]
 </script>
 
-<div class="group">
-  <span class="label">{tr('Theme')}</span>
+{#snippet themes()}
   <div class="themes" role="radiogroup" aria-label={tr('Theme')}>
-    {#each Object.entries(THEMES) as [id, theme] (id)}
+    {#each Object.keys(THEMES) as id (id)}
+      {@const t = themeOf(id as ThemeId, s)}
       <button
         class="theme"
         class:on={s.theme === id}
-        style:background={theme.bg}
-        style:color={theme.fg}
+        style:background={t.bg}
+        style:color={t.fg}
         role="radio"
         aria-checked={s.theme === id}
         onclick={() => set({ theme: id as ThemeId })}
       >
-        Aa<span>{tr(theme.label)}</span>
+        <span class="aa">Aa</span><span class="tname">{tr(t.label)}</span>
       </button>
     {/each}
   </div>
-</div>
+  {#if s.theme === 'custom'}
+    <div class="colors">
+      <label class="pick">
+        <input type="color" value={s.customBg} oninput={(e) => set({ customBg: e.currentTarget.value })} />
+        <span>{tr('Background')}</span>
+      </label>
+      <label class="pick">
+        <input type="color" value={s.customFg} oninput={(e) => set({ customFg: e.currentTarget.value })} />
+        <span>{tr('Letters||colour')}</span>
+      </label>
+      {#if moved(GROUPS.colors)}<button class="link" onclick={() => putBack(GROUPS.colors)}>{tr('Put back')}</button>{/if}
+    </div>
+  {/if}
+{/snippet}
 
-<div class="group">
-  <span class="label">{tr('Font')}</span>
-  <div class="segmented">
-    {#each Object.entries(FONTS) as [id, font] (id)}
-      <button
-        class:on={s.font === id}
-        style:font-family={font.stack ?? 'inherit'}
-        onclick={() => set({ font: id as FontId })}>{tr(font.label)}</button
-      >
-    {/each}
+{#snippet size()}
+  <div class="size">
+    <button class="a small" aria-label={tr('Smaller text')} disabled={s.fontSize <= FONT_SIZE.min} onclick={() => set({ fontSize: s.fontSize - FONT_SIZE.step })}>A</button>
+    <span class="size-value"><strong>{s.fontSize}%</strong><small>{tr('Text size')}</small></span>
+    <button class="a large" aria-label={tr('Larger text')} disabled={s.fontSize >= FONT_SIZE.max} onclick={() => set({ fontSize: s.fontSize + FONT_SIZE.step })}>A</button>
   </div>
-</div>
+{/snippet}
 
-<div class="group">
-  <span class="label">{tr('Text size')}</span>
-  <div class="stepper">
-    <button
-      class="small-a"
-      aria-label={tr('Smaller text')}
-      disabled={s.fontSize <= FONT_SIZE.min}
-      onclick={() => set({ fontSize: s.fontSize - FONT_SIZE.step })}>A</button
-    >
-    <span class="value">{s.fontSize}%</span>
-    <button
-      class="large-a"
-      aria-label={tr('Larger text')}
-      disabled={s.fontSize >= FONT_SIZE.max}
-      onclick={() => set({ fontSize: s.fontSize + FONT_SIZE.step })}>A</button
-    >
-  </div>
-</div>
+{#snippet letters()}
+  <Group title={tr('Letters')} onreset={moved(LETTERS) ? () => putBack(LETTERS) : undefined}>
+    <div class="fonts" role="radiogroup" aria-label={tr('Font')}>
+      {#each Object.entries(FONTS) as [id, font] (id)}
+        <button
+          class="font"
+          class:on={s.font === id}
+          role="radio"
+          aria-checked={s.font === id}
+          style:font-family={id === 'custom' && s.customFont ? `"${s.customFont}"` : (font.stack ?? 'var(--serif)')}
+          onclick={() => set({ font: id as FontId })}
+        >
+          <span class="sample">Ag</span>
+          <span class="fname">{tr(font.label)}</span>
+        </button>
+      {/each}
+    </div>
+    {#if s.font === 'custom'}
+      <label class="field">
+        <span>{tr('Name of a font on this computer')}</span>
+        <input list="known-fonts" value={s.customFont} placeholder="Georgia" maxlength="80" onchange={(e) => set({ customFont: e.currentTarget.value })} />
+        <datalist id="known-fonts">{#each KNOWN_FONTS as f (f)}<option value={f}></option>{/each}</datalist>
+      </label>
+    {/if}
+    {#if wide}
+      <Slider label={tr('Text size')} value={s.fontSize} {...FONT_SIZE} initial={d.fontSize} shown="{s.fontSize}%" onchange={(fontSize) => set({ fontSize })} />
+    {/if}
+    <Slider label={tr('Weight')} value={s.fontWeight} {...FONT_WEIGHT} initial={d.fontWeight} shown={s.fontWeight < 400 ? tr('Light||weight') : s.fontWeight > 500 ? tr('Bold') : s.fontWeight === 400 ? tr('Normal') : tr('Medium')} onchange={(fontWeight) => set({ fontWeight })} />
+    <Slider label={tr('Line spacing')} value={s.lineHeight} {...LINE_HEIGHT} initial={d.lineHeight} shown={n(s.lineHeight)} onchange={(lineHeight) => set({ lineHeight })} />
+    <Slider label={tr('Between letters')} value={s.letterSpacing} {...LETTER_SPACING} initial={d.letterSpacing} shown={n(s.letterSpacing, 2)} onchange={(letterSpacing) => set({ letterSpacing })} />
+    <Slider label={tr('Between words')} value={s.wordSpacing} {...WORD_SPACING} initial={d.wordSpacing} shown={n(s.wordSpacing, 2)} onchange={(wordSpacing) => set({ wordSpacing })} />
+  </Group>
 
-<div class="group">
-  <span class="label">{tr('Line spacing')}</span>
-  <div class="stepper">
-    <button
-      aria-label={tr('Less line spacing')}
-      disabled={s.lineHeight <= LINE_HEIGHT.min}
-      onclick={() => set({ lineHeight: s.lineHeight - LINE_HEIGHT.step })}>−</button
-    >
-    <span class="value">{formatNumber(s.lineHeight, { minimumFractionDigits: 1 })}</span>
-    <button
-      aria-label={tr('More line spacing')}
-      disabled={s.lineHeight >= LINE_HEIGHT.max}
-      onclick={() => set({ lineHeight: s.lineHeight + LINE_HEIGHT.step })}>+</button
-    >
-  </div>
-</div>
+  <Group title={tr('Paragraphs')} onreset={moved(PARAGRAPHS) ? () => putBack(PARAGRAPHS) : undefined}>
+    <Toggle label={tr('Justify text')} hint={tr('Lines end evenly on the right.')} checked={s.justify} onchange={(justify) => set({ justify })} />
+    <Toggle label={tr('Hyphenation')} hint={tr('Long words are split at the end of a line.')} checked={s.hyphenate} onchange={(hyphenate) => set({ hyphenate })} />
+    <Toggle label={tr('My own paragraph spacing')} hint={tr('Instead of the one the book brings.')} checked={s.ownParagraphs} onchange={(ownParagraphs) => set({ ownParagraphs })} />
+    <Slider label={tr('Between paragraphs')} value={s.paragraphSpacing} {...PARAGRAPH_SPACING} initial={d.paragraphSpacing} shown={n(s.paragraphSpacing)} disabled={!s.ownParagraphs} onchange={(paragraphSpacing) => set({ paragraphSpacing })} />
+    <Slider label={tr('First line indent')} value={s.indent} {...INDENT} initial={d.indent} shown={n(s.indent)} disabled={!s.ownParagraphs} onchange={(indent) => set({ indent })} />
+  </Group>
+{/snippet}
 
-<div class="group">
-  <span class="label">{tr('Margins')}</span>
-  <div class="segmented">
-    <button class:on={s.margin === 'narrow'} aria-pressed={s.margin === 'narrow'} onclick={() => set({ margin: 'narrow' })}>{tr('Narrow')}</button>
-    <button class:on={s.margin === 'normal'} aria-pressed={s.margin === 'normal'} onclick={() => set({ margin: 'normal' })}>{tr('Normal')}</button>
-    <button class:on={s.margin === 'wide'} aria-pressed={s.margin === 'wide'} onclick={() => set({ margin: 'wide' })}>{tr('Wide')}</button>
-  </div>
-</div>
+{#snippet page()}
+  <Group title={tr('Page||layout')} onreset={moved(PAGE) ? () => putBack(PAGE) : undefined}>
+    <Segmented label={tr('Layout')} value={s.flow} onpick={(flow) => set({ flow })} options={[['paginated', msg('Pages'), 'onePage'], ['scrolled', msg('Scroll'), 'scroll']]} />
+    {#if s.flow === 'paginated'}
+      <Segmented label={tr('Pages at once')} value={s.spread} onpick={(spread) => set({ spread })} options={[['auto', msg('Two pages'), 'twoPages'], ['single', msg('One page'), 'onePage']]} />
+    {/if}
+    <Slider label={tr('Margins')} value={s.marginSize} {...MARGIN_SIZE} initial={d.marginSize} shown="{s.marginSize}%" onchange={(marginSize) => set({ marginSize })} />
+    <Slider label={tr('Longest line')} value={s.maxWidth} {...MAX_WIDTH} initial={d.maxWidth} shown="{s.maxWidth} px" onchange={(maxWidth) => set({ maxWidth })} />
+    <Toggle label={tr('Pages slide when they turn')} checked={s.animated} disabled={s.flow === 'scrolled'} onchange={(animated) => set({ animated })} />
+  </Group>
+{/snippet}
 
-<div class="group">
-  <span class="label">{tr('Layout')}</span>
-  <div class="segmented">
-    <button class:on={s.flow === 'paginated'} aria-pressed={s.flow === 'paginated'} onclick={() => set({ flow: 'paginated' })}><Icon name="onePage" size={15} /> {tr('Pages')}</button>
-    <button class:on={s.flow === 'scrolled'} aria-pressed={s.flow === 'scrolled'} onclick={() => set({ flow: 'scrolled' })}><Icon name="scroll" size={15} /> {tr('Scroll')}</button>
-  </div>
-  <div class="segmented">
-    <button
-      class:on={s.spread === 'auto'}
-      disabled={s.flow === 'scrolled'}
-      onclick={() => set({ spread: 'auto' })}
-      title={tr('Two pages side by side when the window is wide')}><Icon name="twoPages" size={15} /> {tr('Two pages')}</button
-    >
-    <button class:on={s.spread === 'single'} aria-pressed={s.spread === 'single'} disabled={s.flow === 'scrolled'} onclick={() => set({ spread: 'single' })}
-      ><Icon name="onePage" size={15} /> {tr('One page')}</button
-    >
-  </div>
-</div>
+{#snippet light()}
+  <Group title={tr('Light')} onreset={moved(LIGHT) ? () => putBack(LIGHT) : undefined}>
+    <Slider label={tr('Brightness')} value={s.textBrightness} {...BRIGHTNESS} initial={d.textBrightness} shown="{s.textBrightness}%" onchange={(textBrightness) => set({ textBrightness })} />
+    <Slider label={tr('Warmth')} value={s.warmth} {...WARMTH} initial={d.warmth} shown="{s.warmth}%" onchange={(warmth) => set({ warmth })} />
+    <p class="note">{tr('A warmer light is kinder to the eyes at night.')}</p>
+  </Group>
+{/snippet}
 
-<div class="group toggles">
-  <label><input type="checkbox" role="switch" checked={s.justify} onchange={(e) => set({ justify: e.currentTarget.checked })} /> {tr('Justify text')}</label>
-  <label
-    ><input type="checkbox" role="switch" checked={s.hyphenate} onchange={(e) => set({ hyphenate: e.currentTarget.checked })} /> {tr('Hyphenation')}</label
-  >
-</div>
+{#snippet bar()}
+  <Group title={tr('Under the page')} onreset={moved(BAR) ? () => putBack(BAR) : undefined}>
+    <Toggle label={tr('Page number')} checked={s.showPage} onchange={(showPage) => set({ showPage })} />
+    <Toggle label={tr('How far you are')} hint={tr('In percent of the book.')} checked={s.showPercent} onchange={(showPercent) => set({ showPercent })} />
+    <Toggle label={tr('Time left in the chapter')} checked={s.showTimeLeft} onchange={(showTimeLeft) => set({ showTimeLeft })} />
+    <Toggle label={tr('Clock')} checked={s.showClock} onchange={(showClock) => set({ showClock })} />
+  </Group>
+{/snippet}
 
-<button class="reset" onclick={() => readerSettings.reset(GROUPS.text)}>{tr('Reset to defaults')}</button>
+<div class="text-settings" class:wide>
+  {#if wide}
+    <div class="lead">
+      <span class="label">{tr('Theme')}</span>
+      {@render themes()}
+    </div>
+    <div class="columns">
+      <div class="column">{@render letters()}</div>
+      <div class="column">{@render page()}{@render light()}{@render bar()}</div>
+    </div>
+  {:else}
+    {@render themes()}
+    {@render size()}
+    <div class="tabs" role="tablist" aria-label={tr('Reading settings')}>
+      {#each TABS as [id, name, icon] (id)}
+        <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={15} /> {tr(name)}</button>
+      {/each}
+    </div>
+    <div class="tab-body" role="tabpanel">
+      {#if tab === 'letters'}{@render letters()}{:else if tab === 'page'}{@render page()}{:else if tab === 'light'}{@render light()}{:else}{@render bar()}{/if}
+    </div>
+  {/if}
+  <button class="reset" onclick={() => readerSettings.reset(GROUPS.text)}>{tr('Reset to defaults')}</button>
+</div>
 
 <style>
-  .group {
+  .text-settings {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    margin-bottom: 18px;
+    gap: 14px;
   }
 
   .label {
@@ -127,33 +225,42 @@
     color: var(--r-muted);
   }
 
-  .themes {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+  .lead {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
   }
 
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
   /* Each theme is a small page in its own colours. */
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+  }
+
   .theme {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 12px 4px 8px;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 2px 7px;
     border: 1px solid var(--r-border);
-    border-radius: 5px 9px 9px 5px;
+    border-radius: 5px 10px 10px 5px;
     box-shadow: inset 5px 0 6px -5px rgb(0 0 0 / 0.35);
-    font-family: var(--serif);
-    font-size: 20px;
-  }
-
-  .theme:hover:not(:disabled) {
-    translate: 0 -2px;
-  }
-
-  .theme span {
-    font-family: var(--font);
-    font-size: 11px;
   }
 
   .theme.on {
@@ -162,147 +269,231 @@
     outline-offset: 1px;
   }
 
-  .segmented {
-    display: flex;
-    gap: 3px;
-    padding: 3px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--r-fg) 8%, transparent);
+  .aa {
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1.1;
   }
 
-  .segmented button {
-    flex: 1;
+  .tname {
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 10.5px;
+    opacity: 0.8;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .colors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .pick {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 7px;
-    min-width: 0;
-    padding: 7px 6px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+
+  .pick input {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--r-border);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .pick input::-webkit-color-swatch-wrapper {
+    padding: 2px;
+  }
+
+  .pick input::-webkit-color-swatch {
     border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: color-mix(in srgb, var(--r-fg) 72%, transparent);
-    font-size: 13px;
+    border-radius: 50%;
   }
 
-  .segmented button:hover:not(:disabled, .on) {
-    background: var(--r-hover, transparent);
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--r-link);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* The size, always at hand while reading. */
+  .size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--r-fg) 6%, transparent);
+  }
+
+  .a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: var(--r-bg);
     color: var(--r-fg);
+    font-family: var(--serif);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
   }
 
-  .segmented button.on {
-    background: color-mix(in srgb, var(--r-link) 13%, var(--r-bg));
+  .a.small {
+    font-size: 14px;
+  }
+
+  .a.large {
+    font-size: 22px;
+  }
+
+  .a:disabled {
+    opacity: 0.4;
+  }
+
+  .size-value {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+  }
+
+  .size-value strong {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .size-value small {
+    font-size: 11px;
+    color: var(--r-muted);
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--r-fg) 7%, transparent);
+  }
+
+  .tabs button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 7px 2px 6px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: color-mix(in srgb, var(--r-fg) 70%, transparent);
+    font-size: 11.5px;
+  }
+
+  .tabs button.on {
+    background: var(--r-bg);
     color: var(--r-link);
     font-weight: 600;
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   }
 
-  .stepper {
+  .tab-body {
     display: flex;
-    align-items: center;
-    padding: 3px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--r-fg) 8%, transparent);
+    flex-direction: column;
+    gap: 12px;
   }
 
-  .stepper button {
+  .fonts {
     display: grid;
-    place-items: center;
-    width: 52px;
-    height: 32px;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .font {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 2px 6px;
+    border: 1px solid var(--r-border);
+    border-radius: 10px;
     background: var(--r-bg);
     color: var(--r-fg);
-    font-size: 17px;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
   }
 
-  .stepper button:hover:not(:disabled) {
+  .font.on {
+    border-color: var(--r-link);
+    background: color-mix(in srgb, var(--r-link) 12%, var(--r-bg));
     color: var(--r-link);
-    background: var(--r-bg);
   }
 
-  .stepper .small-a {
-    font-family: var(--serif);
-    font-size: 13px;
-  }
-
-  .stepper .large-a {
-    font-family: var(--serif);
+  .sample {
     font-size: 20px;
+    line-height: 1.15;
   }
 
-  .value {
-    flex: 1;
-    text-align: center;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+  .fname {
+    overflow: hidden;
+    max-width: 100%;
+    font-family: var(--sans, inherit);
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .toggles {
-    gap: 2px;
-  }
-
-  .toggles label {
+  .field {
     display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 0;
-    cursor: pointer;
-  }
-
-  .toggles input {
-    -webkit-appearance: none;
-    appearance: none;
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 23px;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--r-fg) 20%, transparent);
-    cursor: pointer;
-    transition: background 220ms ease;
-  }
-
-  .toggles input::before {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
-    transition: transform 260ms var(--ease);
-  }
-
-  .toggles input:checked {
-    background: var(--r-link);
-  }
-
-  .toggles input:checked::before {
-    transform: translateX(17px);
-  }
-
-  .reset {
-    width: 100%;
-    padding: 8px;
-    border-radius: 9px;
-    border-color: var(--r-border);
-    background: transparent;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
     color: var(--r-muted);
   }
 
-  .reset:hover:not(:disabled) {
+  .field input {
+    padding: 7px 10px;
+    border: 1px solid var(--r-border);
+    border-radius: 9px;
+    background: var(--r-bg);
+    color: var(--r-fg);
+    font-size: 13px;
+  }
+
+  .note {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--r-muted);
+  }
+
+  .reset {
+    padding: 9px;
+    border: 1px solid var(--r-border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--r-muted);
+    font-size: 12.5px;
+  }
+
+  .reset:hover {
     background: var(--r-hover);
     color: var(--r-fg);
+  }
+
+  .wide .themes {
+    grid-template-columns: repeat(5, minmax(0, 120px));
   }
 </style>

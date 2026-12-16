@@ -1,86 +1,61 @@
 <script lang="ts">
   // The readers that show pages as pictures: the background around them, the
-  // colour and brightness of the pages, and the way back to how they were.
+  // colour, brightness and contrast of the pages, and the way back.
   import { tr } from '../lib/i18n.svelte'
-  import { rangeFill } from '../lib/rangeFill'
-  import { BRIGHTNESS, PAGE_COLORS, pageFilter, THEMES, type PageColor, type ThemeId } from './readerSettings'
+  import { BRIGHTNESS, CONTRAST, PAGE_COLORS, pageFilter, THEMES, themeOf, type PageColor, type ThemeId } from './readerSettings'
+  import { readerSettings } from './settingsStore.svelte'
+  import Group from './ui/Group.svelte'
+  import Slider from './ui/Slider.svelte'
 
   interface Props {
     theme: ThemeId
     color: PageColor
     brightness: number
+    contrast: number
     ontheme: (theme: ThemeId) => void
     oncolor: (color: PageColor) => void
     onbrightness: (brightness: number) => void
+    oncontrast: (contrast: number) => void
     onreset: () => void
   }
 
-  let { theme, color, brightness, ontheme, oncolor, onbrightness, onreset }: Props = $props()
+  let { theme, color, brightness, contrast, ontheme, oncolor, onbrightness, oncontrast, onreset }: Props = $props()
 </script>
 
-<span class="label">{tr('Background')}</span>
-<div class="themes">
-  {#each Object.entries(THEMES) as [id, t] (id)}
-    <button
-      class="theme"
-      class:on={theme === id}
-      style:background={t.bg}
-      style:color={t.fg}
-      title={tr(t.label)}
-      aria-label={tr('{theme} theme', { theme: tr(t.label) })}
-      aria-pressed={theme === id}
-      onclick={() => ontheme(id as ThemeId)}>Aa</button
-    >
-  {/each}
-</div>
+<Group title={tr('Around the pages')}>
+  <div class="themes">
+    {#each Object.keys(THEMES) as id (id)}
+      {@const t = themeOf(id as ThemeId, readerSettings.value)}
+      <button
+        class="theme"
+        class:on={theme === id}
+        style:background={t.bg}
+        style:color={t.fg}
+        title={tr(t.label)}
+        aria-label={tr('{theme} theme', { theme: tr(t.label) })}
+        aria-pressed={theme === id}
+        onclick={() => ontheme(id as ThemeId)}>Aa</button
+      >
+    {/each}
+  </div>
+</Group>
 
-<span class="label">{tr('Page colour')}</span>
-<div class="colors" role="group" aria-label={tr('Page colour')}>
-  {#each Object.entries(PAGE_COLORS) as [id, c] (id)}
-    <button class="color" class:on={color === id} aria-pressed={color === id} onclick={() => oncolor(id as PageColor)}>
-      <span class="sample" style:filter={pageFilter(id as PageColor, 100)} aria-hidden="true"></span>
-      {tr(c.label)}
-    </button>
-  {/each}
-</div>
-
-<div class="label row">
-  <span>{tr('Brightness')}</span>
-  <span class="value">{brightness}%</span>
-</div>
-<input
-  type="range"
-  {...BRIGHTNESS}
-  value={brightness}
-  use:rangeFill={brightness}
-  oninput={(e) => onbrightness(Number(e.currentTarget.value))}
-  aria-label={tr('Brightness')}
-/>
+<Group title={tr('Page colour')}>
+  <div class="colors" role="group" aria-label={tr('Page colour')}>
+    {#each Object.entries(PAGE_COLORS) as [id, c] (id)}
+      <button class="color" class:on={color === id} aria-pressed={color === id} onclick={() => oncolor(id as PageColor)}>
+        <span class="sample" style:filter={pageFilter(id as PageColor, 100)} aria-hidden="true"></span>
+        {tr(c.label)}
+      </button>
+    {/each}
+  </div>
+  <Slider label={tr('Brightness')} value={brightness} {...BRIGHTNESS} initial={100} shown="{brightness}%" onchange={onbrightness} />
+  <Slider label={tr('Contrast')} value={contrast} {...CONTRAST} initial={100} shown="{contrast}%" onchange={oncontrast} />
+</Group>
 
 <button class="reset" onclick={onreset}>{tr('Reset to defaults')}</button>
 
 <style>
-  .label {
-    margin-top: 8px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--r-muted);
-  }
-
-  .row {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .value {
-    color: var(--r-fg);
-    font-variant-numeric: tabular-nums;
-  }
-
-  input {
-    width: 100%;
-  }
-
   .themes {
     display: flex;
     gap: 6px;
@@ -147,7 +122,7 @@
 
   .reset {
     width: 100%;
-    margin-top: 10px;
+    margin-top: 2px;
     padding: 8px;
     border-radius: 9px;
     border-color: var(--r-border);

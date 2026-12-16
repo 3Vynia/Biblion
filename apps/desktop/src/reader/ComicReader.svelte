@@ -16,7 +16,7 @@
   import { PageNotes } from './pageNotes.svelte'
   import PageNotesLayer from './PageNotesLayer.svelte'
   import { pageLocator, spreadOf, spreads, wantsDouble } from './comicLayout'
-  import { pagedSettings, pageFilter, THEMES } from './readerSettings'
+  import { pagedSettings, pageFilter, themeOf } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
   import ComicSettings from './ComicSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
@@ -58,8 +58,8 @@
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const kind = $derived(isComic(book.format) ? ('comic' as const) : ('scan' as const))
   const s = $derived(pagedSettings(readerSettings.value, kind))
-  const theme = $derived(THEMES[s.theme])
-  const filter = $derived(pageFilter(s.color, s.brightness))
+  const theme = $derived(themeOf(s.theme, readerSettings.value))
+  const filter = $derived(pageFilter(s.color, s.brightness, s.contrast))
   const rtl = $derived(s.direction === 'rtl')
   const double = $derived(s.mode === 'pages' && s.spread === 'auto' && wantsDouble(stageWidth, stageHeight))
   const list = $derived(spreads(count, double))

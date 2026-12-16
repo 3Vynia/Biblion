@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, formatMinutes, GROUPS, normalizeSettings, pagedPatch, pageFilter, pagedSettings, readerCss, rendererAttributes } from './readerSettings'
+import { DEFAULT_SETTINGS, formatMinutes, GROUPS, lightFilter, normalizeSettings, pagedPatch, pageFilter, pagedSettings, readerCss, rendererAttributes, themeOf } from './readerSettings'
 
 describe('normalizeSettings', () => {
   it('returns the defaults for missing or broken values', () => {
@@ -58,7 +58,7 @@ describe('normalizeSettings', () => {
 describe('rendererAttributes', () => {
   it('maps layout options to paginator attributes', () => {
     expect(rendererAttributes(DEFAULT_SETTINGS, 1400)).toMatchObject({ flow: 'paginated', 'max-column-count': '2', gap: '6%' })
-    const scrolled = rendererAttributes({ ...DEFAULT_SETTINGS, flow: 'scrolled', spread: 'single', margin: 'wide' }, 1400)
+    const scrolled = rendererAttributes({ ...DEFAULT_SETTINGS, flow: 'scrolled', spread: 'single', marginSize: 10 }, 1400)
     expect(scrolled).toMatchObject({ flow: 'scrolled', 'max-column-count': '1', gap: '10%', margin: '0px' })
   })
 
@@ -95,5 +95,47 @@ describe('formatMinutes', () => {
     expect(formatMinutes(0.4)).toBe('1 min')
     expect(formatMinutes(42)).toBe('42 min')
     expect(formatMinutes(125)).toBe('2 h 05 min')
+  })
+})
+
+describe('the finer settings of text', () => {
+  it('turns the old margin names into a size, and keeps numbers on their steps', () => {
+    expect(normalizeSettings({ margin: 'wide' }).marginSize).toBe(10)
+    expect(normalizeSettings({ margin: 'narrow', marginSize: 14 }).marginSize).toBe(14)
+    const s = normalizeSettings({ fontWeight: 433, letterSpacing: 0.0333, maxWidth: 9999, indent: -2, warmth: 47 })
+    expect(s).toMatchObject({ fontWeight: 450, letterSpacing: 0.03, maxWidth: 1600, indent: 0, warmth: 45 })
+  })
+
+  it('only keeps real colours and a harmless font name', () => {
+    expect(normalizeSettings({ customBg: 'red', customFg: '#ABCDEF' })).toMatchObject({ customBg: DEFAULT_SETTINGS.customBg, customFg: '#abcdef' })
+    const css = readerCss({ ...DEFAULT_SETTINGS, font: 'custom', customFont: 'Evil"; } body { x' })
+    expect(css).toContain('font-family: "Evil  body  x", ')
+  })
+
+  it('makes a theme of one’s own from two colours', () => {
+    const light = themeOf('custom', { customBg: '#fdf6e3', customFg: '#333333' })
+    expect(light).toMatchObject({ bg: '#fdf6e3', fg: '#333333', dark: false })
+    expect(themeOf('custom', DEFAULT_SETTINGS).dark).toBe(true)
+    expect(readerCss({ ...DEFAULT_SETTINGS, theme: 'custom', customBg: '#fdf6e3' })).toContain('background: #fdf6e3')
+  })
+
+  it('writes spacing only when asked', () => {
+    expect(readerCss(DEFAULT_SETTINGS)).not.toMatch(/letter-spacing|text-indent|font-weight/)
+    const css = readerCss({ ...DEFAULT_SETTINGS, letterSpacing: 0.05, ownParagraphs: true, indent: 2, fontWeight: 500 })
+    expect(css).toContain('letter-spacing: 0.05em')
+    expect(css).toContain('text-indent: 2em')
+    expect(css).toContain('font-weight: 500')
+  })
+
+  it('sets the width, margins and page slide of the book', () => {
+    expect(rendererAttributes({ ...DEFAULT_SETTINGS, maxWidth: 900, marginSize: 12 }, 800)).toMatchObject({ 'max-inline-size': '900px', gap: '12%', animated: '' })
+    expect(rendererAttributes({ ...DEFAULT_SETTINGS, animated: false }, 800)).not.toHaveProperty('animated')
+  })
+
+  it('makes the light warmer and dimmer, and the pages more contrasted', () => {
+    expect(lightFilter(0, 100)).toBe('none')
+    expect(lightFilter(50, 90)).toContain('sepia(30%)')
+    expect(lightFilter(50, 90)).toContain('brightness(90%)')
+    expect(pageFilter('original', 100, 120)).toBe('contrast(120%)')
   })
 })

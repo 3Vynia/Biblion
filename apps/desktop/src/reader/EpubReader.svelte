@@ -19,7 +19,7 @@
   import { ui } from '../lib/uiSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
-  import { DEFAULT_SETTINGS, FONT_SIZE, THEMES, formatMinutes, readerCss, rendererAttributes } from './readerSettings'
+  import { DEFAULT_SETTINGS, FONT_SIZE, formatMinutes, lightFilter, themeOf, readerCss, rendererAttributes } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
   import { rise } from '../lib/motion'
   import TocPanel, { type TocItem } from './TocPanel.svelte'
@@ -269,15 +269,25 @@
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const settings = $derived(readerSettings.value)
-  const theme = $derived(THEMES[settings.theme])
+  const theme = $derived(themeOf(settings.theme, settings))
 
   // Apply layout and typography whenever the settings change.
   $effect(() => {
     const s = settings
     const width = bookWidth
     if (status !== 'ready' || !view?.renderer) return
-    for (const [name, value] of Object.entries(rendererAttributes(s, width))) view.renderer.setAttribute(name, value)
+    const attrs = rendererAttributes(s, width)
+    for (const [name, value] of Object.entries(attrs)) view.renderer.setAttribute(name, value)
+    if (!('animated' in attrs)) view.renderer.removeAttribute('animated')
     view.renderer.setStyles?.(readerCss(s))
+  })
+
+  // The time, for the bar under the page.
+  let clock = $state(new Date())
+  $effect(() => {
+    if (!settings.showClock) return
+    const t = setInterval(() => (clock = new Date()), 20_000)
+    return () => clearInterval(t)
   })
 
   function flushProgress() {
@@ -731,7 +741,7 @@
   </header>
 
   <div class="stage">
-    <div class="book" bind:this={host} bind:clientWidth={bookWidth} bind:clientHeight={bookHeight}>
+    <div class="book" bind:this={host} bind:clientWidth={bookWidth} bind:clientHeight={bookHeight} style:filter={lightFilter(settings.warmth, settings.textBrightness)}>
       {#if status === 'loading'}
         <p class="message">{tr('Opening book…')}</p>
       {:else if status === 'error'}
@@ -781,7 +791,7 @@
   {/if}
 
   <footer class:hidden={!barsVisible}>
-    <span class="meta">{page ? tr('Page {current} of {total}', { current: page.current, total: page.total }) : ''}</span>
+    <span class="meta">{page && settings.showPage ? tr('Page {current} of {total}', { current: page.current, total: page.total }) : ''}{#if settings.showClock}<span class="clock">{clock.toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}</span>{/if}</span>
     <input
       type="range"
       min="0"
@@ -796,9 +806,9 @@
       bind:this={positionSlider}
     />
     <span class="meta right">
-      {Math.round((sliderValue !== null ? sliderValue / 1000 : fraction) * 100)}%
-      {#if minutesLeft && sliderValue === null}
-        · {tr('{time} left in chapter', { time: formatMinutes(minutesLeft) })}{/if}
+      {#if settings.showPercent || sliderValue !== null}{Math.round((sliderValue !== null ? sliderValue / 1000 : fraction) * 100)}%{/if}
+      {#if settings.showTimeLeft && minutesLeft && sliderValue === null}
+        {settings.showPercent ? '·' : ''} {tr('{time} left in chapter', { time: formatMinutes(minutesLeft) })}{/if}
     </span>
   </footer>
 
@@ -1050,6 +1060,11 @@
     color: var(--r-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .clock {
+    margin-left: 12px;
+    color: var(--r-fg);
   }
 
   .meta.right {

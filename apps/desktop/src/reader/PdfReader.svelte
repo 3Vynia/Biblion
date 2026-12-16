@@ -18,7 +18,7 @@
   import { pageAt as findPage, pageScales, piecesBetween, SLICE, type Piece, type Size } from './pdfLayout'
   import { openPdf, pdfjs, renderCover, type PDFDocumentProxy } from './pdf'
   import PdfSettings from './PdfSettings.svelte'
-  import { PAGE_COLORS, pageFilter, THEMES, type PdfFit } from './readerSettings'
+  import { PAGE_COLORS, pageFilter, themeOf, type PdfFit } from './readerSettings'
   import NotesPanel from './NotesPanel.svelte'
   import { joinLines, placeOf, type Part, type Rect } from './pageMarks'
   import PageMarks from './PageMarks.svelte'
@@ -78,8 +78,8 @@
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
   const s = $derived(readerSettings.value)
-  const theme = $derived(THEMES[s.pdfTheme])
-  const filter = $derived(pageFilter(s.pdfColor, s.pdfBrightness))
+  const theme = $derived(themeOf(s.pdfTheme, s))
+  const filter = $derived(pageFilter(s.pdfColor, s.pdfBrightness, s.pdfContrast))
   const gap = $derived(s.pdfGap === 'none' ? 0 : 16)
 
   const scales = $derived(pageScales(sizes, fit, customScale, Math.max(80, viewWidth - PADDING * 2), Math.max(80, viewHeight - PADDING * 2)))

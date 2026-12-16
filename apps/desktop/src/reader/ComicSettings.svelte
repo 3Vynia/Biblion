@@ -5,6 +5,7 @@
   import PageLook from './PageLook.svelte'
   import { GROUPS, pagedPatch, pagedSettings, type PagedKind, type PagedSettings } from './readerSettings'
   import Segmented from './Segmented.svelte'
+  import Group from './ui/Group.svelte'
   import { readerSettings } from './settingsStore.svelte'
 
   let { kind = 'comic' }: { kind?: PagedKind } = $props()
@@ -14,6 +15,7 @@
 </script>
 
 <div class="comic">
+  <Group title={tr('How pages are shown')}>
   <Segmented label={tr('Layout')} value={s.mode} onpick={(mode) => set({ mode })} options={[['pages', msg('Pages'), 'twoPages'], ['strip', msg('Strip'), 'strip']]} />
   {#if s.mode === 'pages'}
     <Segmented label={tr('Fit')} value={s.fit} onpick={(fit) => set({ fit })} options={[['screen', msg('Screen'), 'fitScreen'], ['width', msg('Width'), 'fitWidth'], ['height', msg('Height'), 'fitHeight']]} />
@@ -25,17 +27,18 @@
   {#if kind === 'comic'}
     <Segmented label={tr('Direction')} value={s.direction} onpick={(direction) => set({ direction })} wrap options={[['ltr', msg('Left to right'), 'arrowRight'], ['rtl', msg('Manga (right to left)'), 'arrowLeft']]} />
   {/if}
-  <PageLook theme={s.theme} color={s.color} brightness={s.brightness} ontheme={(theme) => set({ theme })} oncolor={(color) => set({ color })} onbrightness={(brightness) => set({ brightness })} onreset={() => readerSettings.reset(GROUPS[kind])} />
+  </Group>
+  <PageLook theme={s.theme} color={s.color} brightness={s.brightness} contrast={s.contrast} oncontrast={(contrast) => set({ contrast })} ontheme={(theme) => set({ theme })} oncolor={(color) => set({ color })} onbrightness={(brightness) => set({ brightness })} onreset={() => readerSettings.reset(GROUPS[kind])} />
 </div>
 
 <style>
   .comic {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 14px;
   }
 
-  .comic > :global(.label:first-child) {
+  .comic :global(.body > .label:first-child) {
     margin-top: 0;
   }
 </style>

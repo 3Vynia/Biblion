@@ -4,6 +4,7 @@
   import PageLook from './PageLook.svelte'
   import { GROUPS, type PdfFit } from './readerSettings'
   import Segmented from './Segmented.svelte'
+  import Group from './ui/Group.svelte'
   import { readerSettings } from './settingsStore.svelte'
 
   /** `fit`: what the open document uses, which a zoom by hand changes. */
@@ -20,19 +21,21 @@
 </script>
 
 <div class="pdf">
+  <Group title={tr('How pages are shown')}>
   <Segmented label={tr('Fit')} value={fit ?? s.pdfFit} onpick={pickFit} options={[['width', msg('Width'), 'fitWidth'], ['page', msg('Whole page'), 'fitScreen']]} />
   <Segmented label={tr('Between pages')} value={s.pdfGap} onpick={(pdfGap) => set({ pdfGap })} options={[['none', msg('No gap')], ['small', msg('Small gap')]]} />
-  <PageLook theme={s.pdfTheme} color={s.pdfColor} brightness={s.pdfBrightness} ontheme={(pdfTheme) => set({ pdfTheme })} oncolor={(pdfColor) => set({ pdfColor })} onbrightness={(pdfBrightness) => set({ pdfBrightness })} onreset={() => (readerSettings.reset(GROUPS.pdf), onfit?.('width'))} />
+  </Group>
+  <PageLook theme={s.pdfTheme} color={s.pdfColor} brightness={s.pdfBrightness} contrast={s.pdfContrast} oncontrast={(pdfContrast) => set({ pdfContrast })} ontheme={(pdfTheme) => set({ pdfTheme })} oncolor={(pdfColor) => set({ pdfColor })} onbrightness={(pdfBrightness) => set({ pdfBrightness })} onreset={() => (readerSettings.reset(GROUPS.pdf), onfit?.('width'))} />
 </div>
 
 <style>
   .pdf {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 14px;
   }
 
-  .pdf > :global(.label:first-child) {
+  .pdf :global(.body > .label:first-child) {
     margin-top: 0;
   }
 </style>
