@@ -18,7 +18,11 @@
 - **More goals**: minutes a day and pages a week, besides books a year.
 - **Correct reading time**: a book left open all night, or time counted twice, can be changed or removed day by day. Biblion asks before saving.
 - The downloads screen shows the one on its way in large, with how much is left, and the rest in line below.
-- The voice settings have a player to hear the voice you chose, clearer models, and voices grouped into women and men.
+- **Much more to set while reading.** Books of text now have a theme of your own colours, any font on your computer, weight, space between letters, words and paragraphs, indent, margins and the longest line as sliders, warmth and brightness for the evening, pages that slide or not, and what the bar under the page shows, clock included. In the reader they come in tabs; each slider can be put back alone.
+- PDF files, comics and scanned books have contrast besides brightness.
+- *Settings → Reading* has a tab for each kind of book, next to a page that shows what you change as you change it.
+- Audiobooks: choose how far back and forward the buttons and arrows go.
+- **A new look for read aloud**: the chosen voice with its own face, voices as tiles, a volume of its own, and tabs in the reader for the voice, the sound and the models.
 - *Settings → About* shows what is new in each version, how Biblion is made and how to help.
 
 ### Fixed

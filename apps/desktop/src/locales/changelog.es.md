@@ -18,7 +18,11 @@
 - **Más metas**: minutos al día y páginas a la semana, además de libros al año.
 - **Corregir el tiempo de lectura**: un libro que se quedó abierto toda la noche, o un tiempo contado dos veces, se puede cambiar o quitar día a día. Biblion pregunta antes de guardar.
 - La pantalla de descargas muestra en grande la que está en curso, con lo que falta, y debajo las demás en cola.
-- Los ajustes de voz tienen un reproductor para oír la voz elegida, modelos más claros y voces agrupadas en mujeres y hombres.
+- **Mucho más para ajustar mientras lees.** Los libros de texto tienen ahora un tema con tus propios colores, cualquier fuente de tu equipo, grosor, espacio entre letras, palabras y párrafos, sangría, márgenes y la línea más larga en deslizadores, calidez y brillo para la noche, páginas que se deslizan o no, y lo que muestra la barra bajo la página, reloj incluido. En el lector van en pestañas; cada deslizador se puede restablecer por separado.
+- Los PDF, los cómics y los libros escaneados tienen contraste además de brillo.
+- *Ajustes → Lectura* tiene una pestaña para cada tipo de libro, junto a una página que muestra lo que cambias mientras lo cambias.
+- Audiolibros: elige cuánto retroceden y avanzan los botones y las flechas.
+- **Un aspecto nuevo para la lectura en voz alta**: la voz elegida con su propia cara, las voces en fichas, un volumen propio y pestañas en el lector para la voz, el sonido y los modelos.
 - *Ajustes → Acerca de* muestra las novedades de cada versión, cómo está hecho Biblion y cómo ayudar.
 
 ### Fixed
