@@ -30,12 +30,10 @@
   import Icon, { type IconName } from '../components/Icon.svelte'
   import Switch from '../components/Switch.svelte'
   import SettingRow from '../components/SettingRow.svelte'
-  import SettingsPanel from '../reader/SettingsPanel.svelte'
-  import ComicSettings from '../reader/ComicSettings.svelte'
-  import PdfSettings from '../reader/PdfSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import ShortcutList from '../components/ShortcutList.svelte'
-  import { FONTS, THEMES } from '../reader/readerSettings'
+  import { FONTS, themeOf } from '../reader/readerSettings'
+  import ReadingSettings from '../reader/ReadingSettings.svelte'
   import { readerSettings } from '../reader/settingsStore.svelte'
   import { api, errorMessage } from '../lib/api'
   import { formatBytes, formatCount, formatDate, formatDuration } from '../lib/format'
@@ -44,7 +42,6 @@
   import { free, SOURCES } from '../lib/free.svelte'
   import { onlineComics, onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
-  import { player, SPEEDS } from '../lib/listen/player.svelte'
   import { scan } from '../lib/scan.svelte'
   import { ACCENTS, ui, type AccentId, type CoverSize, type ThemeMode } from '../lib/uiSettings.svelte'
 
@@ -359,7 +356,6 @@
   )
 
   const r = $derived(readerSettings.value)
-  const readerTheme = $derived(THEMES[r.theme])
 
   function privacySummary(words: boolean, books: boolean, sources: string[]) {
     if (sources.length) return tr('Can go online for {list}', { list: [...(words ? [tr('single words')] : []), ...(books ? [tr('book details')] : []), ...sources].join(', ') })
@@ -383,7 +379,7 @@
     ]
       .filter(Boolean)
       .join(' · '),
-    reading: `${tr(THEMES[r.theme].label)} · ${tr('{font} font', { font: tr(FONTS[r.font].label) })} · ${tr('{percent}% text', { percent: r.fontSize })}`,
+    reading: `${tr(themeOf(r.theme, r).label)} · ${tr('{font} font', { font: tr(FONTS[r.font].label) })} · ${tr('{percent}% text', { percent: r.fontSize })}`,
     voice: voices.some ? tr('{voice} · {style}', { voice: engineOf(ui.value.voice.engine).name, style: tr(STYLES[ui.value.voice.style].label) }) : tr('Voices not downloaded'),
     dictionaries: `${tr('{n} offline', { n: dictionaries.installed.length })} · ${ui.value.onlineWords ? tr('online lookups on') : tr('online lookups off')}`,
     ambience: ambience.playing ? tr('Playing · {name}', { name: ambience.active ? sceneName(ambience.active) : tr('your mix') }) : tr('Not playing'),
@@ -623,89 +619,7 @@
     <section id="reading" hidden={!visible('reading')}>
       {@render head('reading', tr('Reading'))}
       <p class="hint">{tr('How your books open. What you change while reading is saved here too.')}</p>
-      <h3>{tr('Books')}</h3>
-      <div class="reading">
-        <div
-          class="card reader-settings"
-          style:--r-bg="var(--surface)"
-          style:--r-fg="var(--text)"
-          style:--r-link="var(--accent)"
-          style:--r-border="var(--border)"
-          style:--r-muted="var(--muted)"
-          style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
-        >
-          <SettingsPanel />
-        </div>
-        <div
-          class="preview margin-{r.margin}"
-          style:background={readerTheme.bg}
-          style:color={readerTheme.fg}
-          style:font-family={FONTS[r.font].stack ?? 'var(--serif)'}
-          style:font-size="{(r.fontSize / 100) * 16}px"
-          style:line-height={r.lineHeight}
-          style:text-align={r.justify ? 'justify' : 'start'}
-          style:hyphens={r.hyphenate ? 'auto' : 'manual'}
-          lang="en"
-        >
-          <span class="preview-label" style:color={readerTheme.muted}>{tr('Live preview')}</span>
-          <h4>{tr('Chapter One')}</h4>
-          <p>
-            {tr('It was a quiet evening, and the library smelled of paper and rain. Somewhere between the shelves a page turned, as if the books themselves were reading one another in the dark.')}
-          </p>
-          <p>{tr('She chose a volume at random, opened it near the middle, and began to read.')}</p>
-          <span class="folio" style:color={readerTheme.muted}>7</span>
-        </div>
-      </div>
-
-      <h3>{tr('Comics and manga')}</h3>
-      <div
-        class="card reader-settings"
-        style:--r-bg="var(--surface)"
-        style:--r-fg="var(--text)"
-        style:--r-link="var(--accent)"
-        style:--r-border="var(--border)"
-        style:--r-muted="var(--muted)"
-        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
-      >
-        <ComicSettings />
-      </div>
-
-      <h3>{tr('PDF files')}</h3>
-      <div
-        class="card reader-settings"
-        style:--r-bg="var(--surface)"
-        style:--r-fg="var(--text)"
-        style:--r-link="var(--accent)"
-        style:--r-border="var(--border)"
-        style:--r-muted="var(--muted)"
-        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
-      >
-        <PdfSettings />
-      </div>
-
-      <h3>{tr('Scanned books (DjVu)')}</h3>
-      <div
-        class="card reader-settings"
-        style:--r-bg="var(--surface)"
-        style:--r-fg="var(--text)"
-        style:--r-link="var(--accent)"
-        style:--r-border="var(--border)"
-        style:--r-muted="var(--muted)"
-        style:--r-hover="color-mix(in srgb, var(--text) 6%, transparent)"
-      >
-        <ComicSettings kind="scan" />
-      </div>
-
-      <h3>{tr('Audiobooks')}</h3>
-      <div class="card">
-        <SettingRow label={tr('Speed')} description={tr('How fast audiobooks are read to you.')}>
-          <select aria-label={tr('Speed')} value={player.speed} onchange={(e) => player.setSpeed(Number(e.currentTarget.value))}>
-            {#each [...new Set([...SPEEDS, player.speed])].sort((a, b) => a - b) as speed (speed)}
-              <option value={speed}>{formatNumber(speed)}×</option>
-            {/each}
-          </select>
-        </SettingRow>
-      </div>
+      <ReadingSettings />
 
       <h3>{tr('Reading goal')}</h3>
       <div class="card">
@@ -1460,71 +1374,8 @@
     transition: width 200ms linear;
   }
 
-  .reading {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 18px;
-    align-items: start;
-  }
-
   .reader-settings {
     padding: 20px;
-  }
-
-  /* The right-hand page of an open book, with the reader's own settings. */
-  .preview {
-    position: sticky;
-    top: 0;
-    min-height: 420px;
-    margin-top: 12px;
-    padding: 34px var(--side) 56px;
-    border-radius: 3px 8px 8px 3px;
-    background-clip: padding-box;
-    box-shadow:
-      inset 22px 0 26px -22px rgb(0 0 0 / 0.4),
-      3px 3px 0 -1px var(--surface),
-      4px 4px 0 -1px var(--border),
-      7px 7px 0 -2px var(--surface),
-      8px 8px 0 -2px var(--border),
-      var(--shadow-lift);
-    transition:
-      background 300ms ease,
-      color 300ms ease,
-      padding 300ms var(--ease),
-      font-size 200ms ease;
-  }
-
-  .preview.margin-narrow {
-    --side: 22px;
-  }
-
-  .preview.margin-normal {
-    --side: 36px;
-  }
-
-  .preview.margin-wide {
-    --side: 56px;
-  }
-
-  .folio {
-    position: absolute;
-    inset: auto 0 22px;
-    font-family: var(--serif);
-    font-size: 13px;
-    text-align: center;
-  }
-
-  .preview-label {
-    display: block;
-    font-family: var(--font);
-    font-size: 12px;
-    line-height: 1.4;
-    text-align: center;
-  }
-
-  .preview h4 {
-    margin: 10px 0;
-    font-size: 1.4em;
   }
 
   .folder button {

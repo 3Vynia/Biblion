@@ -194,7 +194,9 @@ test('one panel at a time, and links open the right one', async ({ page }) => {
 test('comics, audiobooks and the goal are set under Reading', async ({ page }) => {
   await openPanel(page, 'Reading')
   const reading = page.locator('#reading')
+  await reading.getByRole('tab', { name: /Comics and manga/ }).click()
   await reading.getByRole('button', { name: 'Manga (right to left)' }).click()
+  await reading.getByRole('tab', { name: /Audiobooks/ }).click()
   await reading.getByRole('combobox', { name: 'Speed' }).selectOption('1.5')
   await reading.getByRole('spinbutton', { name: 'Books to finish each year' }).fill('40')
   await page.keyboard.press('Tab')
@@ -205,6 +207,30 @@ test('comics, audiobooks and the goal are set under Reading', async ({ page }) =
     )
   await expect.poll(() => saved('set_reader_settings')).toMatchObject({ comicDirection: 'rtl' })
   await expect.poll(() => saved('set_ui_settings')).toMatchObject({ listenSpeed: 1.5, readingGoal: 40 })
+})
+
+test('books of text have finer settings, shown on a live page', async ({ page }) => {
+  await openPanel(page, 'Reading')
+  const reading = page.locator('#reading')
+  const preview = reading.getByRole('img', { name: 'Live preview' })
+  await reading.getByRole('radio', { name: /Yours/ }).first().click()
+  await reading.getByRole('button', { name: 'More: Between letters' }).click()
+  await reading.getByRole('switch', { name: /My own paragraph spacing/ }).check()
+  await reading.getByRole('button', { name: 'More: Warmth' }).click()
+  await reading.getByRole('switch', { name: /Clock/ }).check()
+  await expect(preview).toHaveCSS('filter', /sepia/)
+  await expect(preview.locator('.text')).toHaveCSS('letter-spacing', /px/)
+  const saved = () =>
+    page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { value: object } }[] }).__calls.findLast((x) => x.cmd === 'set_reader_settings')?.args.value)
+  await expect.poll(saved).toMatchObject({ theme: 'custom', letterSpacing: 0.01, ownParagraphs: true, warmth: 5, showClock: true })
+  // Each slider that moved can be put back alone.
+  await reading.getByRole('button', { name: 'Put “Warmth” back' }).click()
+  await expect.poll(saved).toMatchObject({ warmth: 0 })
+  await reading.getByRole('tab', { name: /Audiobooks/ }).click()
+  await reading.getByRole('button', { name: 'More: Going back' }).click()
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { value: object } }[] }).__calls.findLast((x) => x.cmd === 'set_ui_settings')?.args.value))
+    .toMatchObject({ listenBack: 20 })
 })
 
 test('the licences of the software inside are listed in About', async ({ page }) => {
