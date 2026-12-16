@@ -87,6 +87,7 @@ class Voices {
     try {
       const output = (this.#output = new VoiceOutput())
       output.style(s.style)
+      output.volume(s.volume)
       await output.wake()
       const speaker = speakerFor(lang, s.engine, this.packs ?? [])
       if (!speaker) return this.stopSample()

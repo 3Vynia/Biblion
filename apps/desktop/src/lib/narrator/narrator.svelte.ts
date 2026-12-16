@@ -160,6 +160,11 @@ class Narrator {
     if (this.reading) void this.start(this.reading, at)
   }
 
+  /** Only how loud it is changed: no need to say the sentence again. */
+  louder() {
+    this.#output?.volume(this.#settings.volume)
+  }
+
   /** The voice, its pace or its language changed: from this sentence on. */
   changed() {
     const now = this.#pieces[this.#at]?.sentence
@@ -176,6 +181,7 @@ class Narrator {
     this.#output?.stop()
     this.#output ??= new VoiceOutput()
     this.#output.style(this.#settings.style)
+    this.#output.volume(this.#settings.volume)
     if (this.status === 'playing') void this.#output.wake()
     if (!sentence) sentence = await this.#turn(run)
     if (run !== this.#run) return

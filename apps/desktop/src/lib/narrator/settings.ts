@@ -17,6 +17,8 @@ export interface VoiceSettings {
   quality: VoiceQuality
   /** Seconds of silence between paragraphs. */
   pause: number
+  /** 1 is as loud as it comes. */
+  volume: number
   /** Lower the ambience while the voice speaks. */
   duck: boolean
   /** Languages chosen by hand, by book: what files say is often wrong. */
@@ -36,12 +38,14 @@ export const DEFAULT_VOICE: VoiceSettings = {
   speed: 1,
   quality: 'auto',
   pause: 0.6,
+  volume: 1,
   duck: true,
   languages: {},
 }
 
 export const VOICE_SPEED = { min: 0.7, max: 1.8, step: 0.05 }
 export const VOICE_PAUSE = { min: 0, max: 2, step: 0.1 }
+export const VOICE_VOLUME = { min: 0.3, max: 1.5, step: 0.05 }
 /** Books whose language is remembered; the oldest is forgotten first. */
 const MAX_LANGUAGES = 300
 
@@ -88,6 +92,7 @@ export function normalizeVoice(raw: unknown): VoiceSettings {
     speed: number(r.speed, VOICE_SPEED, d.speed),
     quality: r.quality === 'fast' || r.quality === 'high' ? r.quality : 'auto',
     pause: number(r.pause, VOICE_PAUSE, d.pause),
+    volume: number(r.volume, VOICE_VOLUME, d.volume),
     duck: typeof r.duck === 'boolean' ? r.duck : d.duck,
     languages: Object.fromEntries(languages.filter((e): e is [string, string] => VOICE_LANGUAGES.includes(e[1] as string)).slice(-MAX_LANGUAGES)),
   }

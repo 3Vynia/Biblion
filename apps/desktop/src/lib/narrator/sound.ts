@@ -57,6 +57,11 @@ export class VoiceOutput {
     this.#echo.connect(limit)
   }
 
+  /** 1 is as loud as it comes. */
+  volume(v: number) {
+    this.#in.gain.value = LOUDER * v
+  }
+
   style(id: VoiceStyle) {
     const s = STYLES[id]
     this.#rate = s.rate

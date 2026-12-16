@@ -49,11 +49,12 @@ describe('pieces', () => {
 describe('voice settings', () => {
   it('survive anything stored', () => {
     expect(normalizeVoice(null)).toEqual(DEFAULT_VOICE)
-    expect(normalizeVoice({ engine: 'x', style: 'x', voices: { pocket: { natural: 'nobody', mystery: 'alba' } }, speed: 9, pause: -1, quality: 'best', languages: { 1: 'es', 2: 'tlh' } })).toEqual({
+    expect(normalizeVoice({ engine: 'x', style: 'x', voices: { pocket: { natural: 'nobody', mystery: 'alba' } }, speed: 9, pause: -1, volume: 7, quality: 'best', languages: { 1: 'es', 2: 'tlh' } })).toEqual({
       ...DEFAULT_VOICE,
       voices: { ...DEFAULT_VOICE.voices, pocket: { natural: 'lola', mystery: 'alba' } },
       speed: 1.8,
       pause: 0,
+      volume: 1.5,
       languages: { 1: 'es' },
     })
   })
