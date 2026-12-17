@@ -321,6 +321,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+    container: catalogs / inline-size;
   }
 
   header {
@@ -810,24 +811,65 @@
     }
   }
 
-  @media (max-width: 860px) {
+  /* By the room the screen has, not the window: the sidebar and the book
+     panel take their share first. */
+  @container catalogs (max-width: 900px) {
+    .fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container catalogs (max-width: 720px) {
+    /* One column that scrolls as a whole, the catalogs a row of chips. */
     .layout {
-      grid-template-columns: 1fr;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      padding: 0 18px;
     }
 
     .rail {
+      flex: none;
       flex-direction: row;
+      gap: 8px;
       overflow-x: auto;
-      padding-bottom: 0;
+      overflow-y: hidden;
+      padding: 2px 0 6px;
+      scrollbar-width: thin;
+      scroll-snap-type: x proximity;
+    }
+
+    .rail:has(.none) {
+      display: none;
     }
 
     .station {
       flex: none;
-      width: 220px;
+      max-width: 260px;
+      scroll-snap-align: start;
+    }
+
+    .bin {
+      opacity: 1;
+    }
+
+    .body {
+      flex: none;
+      overflow: visible;
+    }
+
+    .find {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    header {
+      padding-inline: 18px;
     }
 
     .fields {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .book {
@@ -839,4 +881,5 @@
       justify-content: flex-start;
     }
   }
+
 </style>

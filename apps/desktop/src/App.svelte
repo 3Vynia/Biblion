@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { layout } from './lib/layout.svelte'
   import { tr, trn } from './lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
@@ -230,7 +231,7 @@
       ;(document.getElementById('settings-search') ?? document.getElementById('search'))?.focus()
     } else if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
       e.preventDefault()
-      ui.update({ sidebarCollapsed: !ui.value.sidebarCollapsed })
+      layout.toggleSidebar()
     } else if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
       e.preventDefault()
       document.getElementById('search')?.focus()
@@ -248,7 +249,7 @@
   const DETAIL_WIDTH = 360
   const MIN_CONTENT = 620
   let windowWidth = $state(typeof window === 'undefined' ? 1400 : window.innerWidth)
-  const sidebarWidth = $derived(ui.value.sidebarCollapsed ? 68 : 232)
+  const sidebarWidth = $derived(layout.sidebarCollapsed ? 68 : 232)
   const detailFloats = $derived(windowWidth - sidebarWidth - DETAIL_WIDTH < MIN_CONTENT)
 
   const route = $derived(nav.route)

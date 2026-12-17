@@ -22,21 +22,28 @@
 </div>
 
 <style>
+  /* The control drops below its name when the two no longer fit side by side. */
   .setting {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 24px;
+    gap: 10px 24px;
     padding: 14px 0;
   }
 
   .setting.wide {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 12px;
   }
 
+  .wide .text {
+    flex: none;
+  }
+
   .text {
-    flex: 1;
+    flex: 1 1 220px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -55,7 +62,9 @@
 
   .control {
     flex-shrink: 0;
+    max-width: 100%;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }

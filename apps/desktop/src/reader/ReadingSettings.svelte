@@ -41,7 +41,7 @@
 >
   <div class="kinds" role="tablist" aria-label={tr('Kind of book')}>
     {#each KINDS as [id, name, formats, icon] (id)}
-      <button role="tab" aria-selected={kind === id} class:on={kind === id} onclick={() => (kind = id)}>
+      <button role="tab" aria-label={tr(name)} title={tr(name)} aria-selected={kind === id} class:on={kind === id} onclick={() => (kind = id)}>
         <span class="k-icon"><Icon name={icon} size={18} /></span>
         <span class="k-text"><strong>{tr(name)}</strong><small>{tr(formats)}</small></span>
       </button>
@@ -211,6 +211,17 @@
   @container (max-width: 900px) {
     .k-text small {
       display: none;
+    }
+  }
+
+  /* Narrower still, only the picture of each kind, its name told on hover. */
+  @container (max-width: 640px) {
+    .k-text {
+      display: none;
+    }
+
+    .kinds button {
+      justify-content: center;
     }
   }
 

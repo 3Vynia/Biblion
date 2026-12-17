@@ -397,6 +397,7 @@
   })
 </script>
 
+<div class="room">
 <div class="settings">
   <nav class="index" aria-label={tr('Settings sections')} in:rise={{ y: 6 }}>
     <h1>{tr('Settings')}</h1>
@@ -412,6 +413,7 @@
       />
       {#if !query}<kbd>/</kbd>{/if}
     </label>
+    <div class="chips">
     {#each GROUPS as g (g.title)}
       {#if g.sections.some((s) => shown.has(s.id))}
         <span class="group">{tr(g.title)}</span>
@@ -423,6 +425,7 @@
         {/each}
       {/if}
     {/each}
+    </div>
     {#if shown.size === 0}<p class="no-match">{tr('No settings match “{query}”.', { query: query.trim() })}</p>{/if}
   </nav>
 
@@ -864,6 +867,7 @@
     </section>
   </div>
 </div>
+</div>
 
 {#if licences}
   {#await import('../components/Licences.svelte') then { default: Licences }}
@@ -872,6 +876,11 @@
 {/if}
 
 <style>
+  .room {
+    height: 100%;
+    container: settings / inline-size;
+  }
+
   .settings {
     display: grid;
     grid-template-columns: clamp(200px, 24%, 236px) minmax(0, 1fr);
@@ -933,6 +942,10 @@
 
   .find kbd {
     padding: 0 6px;
+  }
+
+  .chips {
+    display: contents;
   }
 
   .group {
@@ -1472,5 +1485,63 @@
     border: 1px solid var(--border);
     border-bottom-width: 2px;
     background: var(--surface);
+  }
+
+  /* Narrow: the sections become a row of chips above, the page below. */
+  @container settings (max-width: 720px) {
+    .settings {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .index {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 16px 18px 10px;
+      overflow: visible;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 auto 0 0;
+      font-size: 22px;
+    }
+
+    .find {
+      margin: 0;
+      width: min(240px, 50%);
+    }
+
+    .chips {
+      display: flex;
+      flex: 1 1 100%;
+      gap: 4px;
+      margin: 4px -18px 0;
+      padding: 0 18px 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent);
+    }
+
+    .group {
+      display: none;
+    }
+
+    .index button {
+      flex: none;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+
+    .index button.current::after {
+      display: none;
+    }
+
+    .scroller {
+      padding: 18px 18px 60px;
+    }
   }
 </style>

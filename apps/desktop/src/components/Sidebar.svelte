@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { layout } from '../lib/layout.svelte'
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import {
@@ -18,7 +19,6 @@
   import { downloads } from '../lib/downloads.svelte'
   import ProgressRing from './ProgressRing.svelte'
   import { scan } from '../lib/scan.svelte'
-  import { ui } from '../lib/uiSettings.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { MODES, sceneName } from '../lib/ambience/settings'
 
@@ -32,7 +32,7 @@
 
   // While search results are shown, no section is the current one.
   const active = $derived(nav.searching ? null : sectionOf(nav.route))
-  const collapsed = $derived(ui.value.sidebarCollapsed)
+  const collapsed = $derived(layout.sidebarCollapsed)
 
   const groups = $derived<{ title?: string; items: Item[] }[]>([
     {
@@ -127,7 +127,7 @@
     {#if !collapsed}<span class="name">Biblion</span>{/if}
     <button
       class="toggle"
-      onclick={() => ui.update({ sidebarCollapsed: !collapsed })}
+      onclick={() => layout.toggleSidebar()}
       title={collapsed ? tr('Expand sidebar (Ctrl+B)') : tr('Collapse sidebar (Ctrl+B)')}
       aria-label={collapsed ? tr('Show sidebar') : tr('Hide sidebar')}
       aria-expanded={!collapsed}
