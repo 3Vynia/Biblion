@@ -25,6 +25,11 @@
 - **Catalogs.** Add the OPDS catalog of a server you use, such as Calibre-Web, Komga, Kavita or Suwayomi, with its login if it asks. Browse its shelves, search it and add its books to your library; they go to *Downloads* like the rest. Biblion brings no catalogs, and they stay off until you turn them on.
 - **A new look for read aloud**: the chosen voice with its own face, voices as tiles, a volume of its own, and tabs in the reader for the voice, the sound and the models.
 - *Settings → About* shows what is new in each version, how Biblion is made and how to help.
+- **Each screen has its own search.** Books, each collection, series and format, authors, series, subjects and notes search only what they show (<kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd>); the whole library is <kbd>Ctrl</kbd>+<kbd>K</kbd>. Names are found by any part and without accents: *guin* finds *Le Guin*, *cortazar* finds *Cortázar*.
+- The library search can stay hidden until you call it, in *Settings → Appearance*.
+- Biblion's own drop-down lists, that show whole names and work with the keyboard.
+- Narrow windows: the sidebar keeps to its icons, and Settings, Catalogs and the audiobook player rearrange to fit.
+- Notes light up slowly in their own colour when the pointer is over them.
 
 ### Fixed
 

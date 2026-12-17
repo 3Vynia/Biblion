@@ -33,7 +33,8 @@ Point Biblion at your folders and it reads every book once: titles, authors,
 series, covers. After that, opening it takes a moment, rescans skip what has
 not changed, and folders are watched, so new downloads show up on their own.
 Browse by author, series, subject, format or collection, filter by what you
-are reading or have finished, and search everything at once.
+are reading or have finished, and search everything at once, or just the
+screen you are on.
 
 ![The cover grid with a book's details](docs/screenshots/library.png)
 
