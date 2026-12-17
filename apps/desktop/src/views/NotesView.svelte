@@ -327,15 +327,41 @@
     background:
       linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 55%),
       var(--surface);
+    position: relative;
     overflow: hidden;
     transition:
-      transform 240ms var(--ease),
-      box-shadow 240ms var(--ease);
+      border-color 520ms var(--calm),
+      box-shadow 520ms var(--calm);
   }
 
-  .quote:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-lift);
+  /* On hover the card is lit from within in its own colour, slowly. It does
+     not move: moving cards inside columns makes the text jump in WebKit. */
+  .quote::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(120% 90% at 15% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 65%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 620ms var(--calm);
+  }
+
+  .quote:hover,
+  .quote:focus-within {
+    border-color: color-mix(in srgb, var(--c) 55%, var(--border));
+    box-shadow:
+      0 14px 34px -12px color-mix(in srgb, var(--c) 45%, transparent),
+      0 4px 12px rgb(0 0 0 / 0.08);
+  }
+
+  .quote:hover::after,
+  .quote:focus-within::after {
+    opacity: 1;
+  }
+
+  .quote :global(button:active:not(:disabled)) {
+    transform: none;
   }
 
   .body {
@@ -355,6 +381,19 @@
     background: transparent;
   }
 
+  .quote:hover .mark {
+    translate: 3px 3px;
+    opacity: 0.85;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quote,
+    .quote::after,
+    .mark {
+      transition: none;
+    }
+  }
+
   .mark {
     position: absolute;
     top: -8px;
@@ -363,6 +402,9 @@
     font-size: 64px;
     line-height: 1;
     color: var(--c);
+    transition:
+      translate 700ms var(--calm),
+      opacity 700ms var(--calm);
     opacity: 0.55;
   }
 
