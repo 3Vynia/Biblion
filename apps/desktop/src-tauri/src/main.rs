@@ -8,6 +8,7 @@ mod gcd;
 mod media;
 mod music;
 mod downloads;
+mod folders;
 mod free;
 mod opds;
 mod freedict;
@@ -247,6 +248,8 @@ fn main() {
             commands::get_online_catalogs,
             commands::set_online_catalogs,
             commands::list_catalogs,
+            commands::download_folders,
+            commands::set_download_folder,
             commands::add_catalog,
             commands::remove_catalog,
             commands::catalog_feed,

@@ -280,11 +280,23 @@ impl Catalogs {
     }
 }
 
-/// Where a book from a catalogue goes in the library.
-pub fn target(root: &Path, c: &Catalog, w: &Wanted) -> PathBuf {
+/// Where a book from a catalogue goes in the catalogues' folder: the
+/// catalogue, its author, its title. One saved by Biblion 0.2 (with the
+/// author in its name) stays where it is.
+pub fn target(folder: &Path, c: &Catalog, w: &Wanted) -> PathBuf {
     let short = |s: &str, max| file_name(&s.chars().take(max).collect::<String>());
-    let by = w.author.as_deref().map(|a| format!(" - {}", short(a, 50))).unwrap_or_default();
-    root.join("Catalogs").join(short(&c.name, 60)).join(format!("{}{by}.{}", short(&w.title, 90), w.format))
+    let here = folder.join(short(&c.name, 60));
+    let author = w.author.as_deref().filter(|a| !a.trim().is_empty());
+    let by = author.map(|a| format!(" - {}", short(a, 50))).unwrap_or_default();
+    let old = here.join(format!("{}{by}.{}", short(&w.title, 90), w.format));
+    if old.exists() {
+        return old;
+    }
+    let dir = match author {
+        Some(a) => here.join(short(a, 60)),
+        None => here,
+    };
+    dir.join(format!("{}.{}", short(&w.title, 90), w.format))
 }
 
 fn login(c: &Catalog) -> Option<String> {
@@ -505,7 +517,9 @@ mod tests {
         assert!(cs.inside(&c, "http://books.example/get/1.epub").is_err());
         assert_eq!(login(&c).as_deref(), Some("Basic YW5hOnB3"));
         let w = Wanted { catalog: "1".into(), url: String::new(), format: "epub".into(), title: "A/B: tale".into(), author: Some("Ana".into()) };
-        assert_eq!(target(Path::new("/books"), &c, &w), Path::new("/books/Catalogs/Home/A B tale - Ana.epub"));
+        assert_eq!(target(Path::new("/books/Catalogs"), &c, &w), Path::new("/books/Catalogs/Home/Ana/A B tale.epub"));
+        let nobody = Wanted { author: None, ..w };
+        assert_eq!(target(Path::new("/books/Catalogs"), &c, &nobody), Path::new("/books/Catalogs/Home/A B tale.epub"));
     }
 
     /// Reads a real public catalog: `cargo test live_opds -- --ignored --nocapture`.

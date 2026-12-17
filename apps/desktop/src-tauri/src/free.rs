@@ -197,16 +197,37 @@ fn store(source: Source, book: &FreeDetails, target: &Path, cancel: &AtomicBool,
     Ok(fs::rename(&tmp, target)?)
 }
 
-/// The place of a book inside a library folder: always the same for the same
-/// book, so it can be told when it is already there.
-pub fn target(source: Source, root: &Path, book: &FreeDetails) -> PathBuf {
+/// The place of a book in its service's folder, by author: always the same
+/// for the same book, so it can be told when it is already there.
+pub fn target(source: Source, folder: &Path, book: &FreeDetails) -> PathBuf {
+    let short = |s: &str, max| file_name(&s.chars().take(max).collect::<String>());
+    let dir = match book.authors.first() {
+        Some(a) => folder.join(short(a, 60)),
+        None => folder.to_path_buf(),
+    };
+    let name = format!("{} ({})", short(&book.title, 90), book.id);
+    match source {
+        Source::Gutenberg => dir.join(format!("{name}.epub")),
+        Source::Librivox => dir.join(name),
+    }
+}
+
+/// Where Biblion 0.2 put the same book, all in one folder.
+fn earlier(source: Source, folder: &Path, book: &FreeDetails) -> PathBuf {
     let short = |s: &str, max| file_name(&s.chars().take(max).collect::<String>());
     let by = book.authors.first().map(|a| format!(" - {}", short(a, 50))).unwrap_or_default();
-    let name = format!("{}{by}", short(&book.title, 90));
+    let name = format!("{}{by} ({})", short(&book.title, 90), book.id);
     match source {
-        Source::Gutenberg => root.join("Project Gutenberg").join(format!("{name} ({}).epub", book.id)),
-        Source::Librivox => root.join("LibriVox").join(format!("{name} ({})", book.id)),
+        Source::Gutenberg => folder.join(format!("{name}.epub")),
+        Source::Librivox => folder.join(name),
     }
+}
+
+/// The book's place: where an earlier version saved it, if it is there, so
+/// nothing is downloaded twice or moved.
+pub fn place(source: Source, folder: &Path, book: &FreeDetails) -> PathBuf {
+    let old = earlier(source, folder, book);
+    if old.exists() { old } else { target(source, folder, book) }
 }
 
 /// A name that is valid on every system and cannot point anywhere else.
@@ -236,9 +257,12 @@ mod tests {
 
     #[test]
     fn names_are_safe_and_stable() {
-        let root = Path::new("/books");
-        assert_eq!(target(Source::Gutenberg, root, &book(Source::Gutenberg)), root.join("Project Gutenberg/What A B tale - Ana Paz (84).epub"));
-        assert_eq!(target(Source::Librivox, root, &book(Source::Librivox)), root.join("LibriVox/What A B tale - Ana Paz (84)"));
+        let root = Path::new("/books/Project Gutenberg");
+        assert_eq!(target(Source::Gutenberg, root, &book(Source::Gutenberg)), root.join("Ana Paz/What A B tale (84).epub"));
+        assert_eq!(target(Source::Librivox, root, &book(Source::Librivox)), root.join("Ana Paz/What A B tale (84)"));
+        let nobody = FreeDetails { authors: vec![], ..book(Source::Gutenberg) };
+        assert_eq!(target(Source::Gutenberg, root, &nobody), root.join("What A B tale (84).epub"));
+        assert_eq!(earlier(Source::Gutenberg, root, &book(Source::Gutenberg)), root.join("What A B tale - Ana Paz (84).epub"));
         assert_eq!(file_name("../.."), "Untitled");
         assert_eq!(words("Galdós: l.es OR \"Miau\""), ["galdós", "l", "es", "or", "miau"]);
     }

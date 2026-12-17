@@ -27,6 +27,7 @@ use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::downloads::{Downloads, Item, Kind, Stop, Work};
+use crate::folders::{self, FolderInfo, Service};
 use crate::freedict;
 use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
 use crate::voice;
@@ -1310,10 +1311,49 @@ where
         .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
 }
 
-/// The library folder a source's books go to: the first of its kind.
+/// The folder a service's downloads go to, once the user chose it.
+fn folder_of(state: &AppState, service: Service) -> Option<PathBuf> {
+    state.settings.lock().unwrap().download_folders.get(&service).cloned()
+}
+
 fn free_root(state: &AppState, source: Source) -> Option<PathBuf> {
-    let s = state.settings.lock().unwrap();
-    if source == Source::Librivox { s.audio_roots.first() } else { s.roots.first() }.cloned()
+    folder_of(state, service_of(source))
+}
+
+fn service_of(source: Source) -> Service {
+    match source {
+        Source::Gutenberg => Service::Gutenberg,
+        Source::Librivox => Service::Librivox,
+    }
+}
+
+/// The folder ready to receive, or why not.
+fn ready_folder(state: &AppState, service: Service) -> Result<PathBuf, Stop> {
+    let folder = folder_of(state, service).ok_or_else(|| Stop::Failed("Choose where these downloads go, in Settings → Library".into()))?;
+    if !folder.is_dir() {
+        // An unplugged drive: do not make a folder where it should be.
+        return Err(Stop::Failed(format!("The folder {} is not available", folder.display())));
+    }
+    Ok(folder)
+}
+
+fn home(app: &tauri::AppHandle) -> PathBuf {
+    use tauri::Manager;
+    app.path().home_dir().unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn download_folders(app: tauri::AppHandle, state: State<'_, AppState>) -> Vec<FolderInfo> {
+    folders::info(&state.settings.lock().unwrap(), &home(&app))
+}
+
+/// Sets where a service's downloads go. What was downloaded before stays
+/// where it is.
+#[tauri::command]
+pub fn set_download_folder(app: tauri::AppHandle, state: State<'_, AppState>, service: Service, path: PathBuf) -> CmdResult<Vec<FolderInfo>> {
+    let data = state.data_dir().to_path_buf();
+    update_settings(&state, |s| folders::choose(s, service, &path, &data).map(|_| ()))?;
+    Ok(download_folders(app, state))
 }
 
 #[tauri::command]
@@ -1326,7 +1366,7 @@ pub async fn free_details(state: State<'_, AppState>, source: Source, id: String
     let (lib, root) = (state.lib.clone(), free_root(&state, source));
     free(&state, source, move |s| {
         let mut book = s.details(source, &id)?;
-        if let Some(path) = root.map(|r| free::target(source, &r, &book)) {
+        if let Some(path) = root.map(|r| free::place(source, &r, &book)) {
             book.owned = if path.exists() { lib.book_at(&path)? } else { None };
             book.path = Some(path);
         }
@@ -1491,7 +1531,7 @@ pub async fn catalog_cover(state: State<'_, AppState>, id: String, url: String) 
 /// The books of the list already in the library, by their place in it.
 #[tauri::command]
 pub fn catalog_have(state: State<'_, AppState>, wanted: Vec<Wanted>) -> Vec<Option<BookId>> {
-    let root = state.settings.lock().unwrap().roots.first().cloned();
+    let root = folder_of(&state, Service::Catalog);
     let catalogs = state.settings.lock().unwrap().catalogs.clone();
     wanted
         .iter()
@@ -1509,10 +1549,7 @@ fn download_from_catalog(state: &AppState, id: &str, work: &Work) -> Result<Opti
     if Format::from_extension(&w.format).is_none() {
         return Err(Stop::Failed("Biblion cannot open this kind of file".into()));
     }
-    let root = state.settings.lock().unwrap().roots.first().cloned().ok_or_else(|| Stop::Failed("Add a library folder for it in Settings first".into()))?;
-    if !root.is_dir() {
-        return Err(Stop::Failed(format!("The folder {} is not available", root.display())));
-    }
+    let root = ready_folder(state, Service::Catalog)?;
     let path = opds::target(&root, &c, &w);
     (work.plan)(free::gathering(&path), 0);
     state.catalogs.download(&c, &w, &path, work.cancel, work.progress)?;
@@ -1526,13 +1563,9 @@ fn download_from_catalog(state: &AppState, id: &str, work: &Work) -> Result<Opti
 /// The book's id, or nothing when another scan was running: that book shows up
 /// with the next one.
 fn download_book(state: &AppState, source: Source, id: &str, work: &Work) -> Result<Option<BookId>, Stop> {
-    let root = free_root(state, source).ok_or_else(|| Stop::Failed("Add a library folder for it in Settings first".into()))?;
-    if !root.is_dir() {
-        // An unplugged drive: do not make a folder where it should be.
-        return Err(Stop::Failed(format!("The folder {} is not available", root.display())));
-    }
+    let root = ready_folder(state, service_of(source))?;
     let book = state.free.details(source, id).map_err(FreeError::from)?;
-    let path = free::target(source, &root, &book);
+    let path = free::place(source, &root, &book);
     (work.plan)(free::gathering(&path), book.size);
     state.free.download(source, &book, &path, work.cancel, work.progress)?;
     let folder = path.parent().map(PathBuf::from).into_iter().collect();
