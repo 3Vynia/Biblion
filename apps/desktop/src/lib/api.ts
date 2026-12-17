@@ -56,6 +56,7 @@ import type {
   VoiceStatus,
   FolderInfo,
   FolderService,
+  MangaEngine,
 } from './types'
 
 export const api = {
@@ -65,6 +66,12 @@ export const api = {
 
   /** Folders with audiobooks; audio anywhere else is not a book. */
   getAudioRoots: () => invoke<string[]>('get_audio_roots'),
+  getOnlineManga: () => invoke<boolean>('get_online_manga'),
+  setOnlineManga: (on: boolean) => invoke<void>('set_online_manga', { on }),
+  mangaEngine: () => invoke<MangaEngine>('manga_engine'),
+  startMangaEngine: () => invoke<MangaEngine>('start_manga_engine'),
+  stopMangaEngine: () => invoke<MangaEngine>('stop_manga_engine'),
+  removeMangaEngine: () => invoke<MangaEngine>('remove_manga_engine'),
   downloadFolders: () => invoke<FolderInfo[]>('download_folders'),
   setDownloadFolder: (service: FolderService, path: string) => invoke<FolderInfo[]>('set_download_folder', { service, path }),
   addAudioRoot: (path: string) => invoke<string[]>('add_audio_root', { path }),
@@ -255,6 +262,13 @@ const BACKEND = [
   msg('Cannot save the book: {reason}'),
   msg('The folder {path} is not available'),
   msg('Choose where these downloads go, in Settings → Library'),
+  msg('The manga engine is not downloaded yet'),
+  msg('The manga engine could not start: {reason}'),
+  msg("The manga engine stopped while starting; its log is in Biblion's data folder"),
+  msg('The manga engine took too long to start'),
+  msg('The manga engine was stopped'),
+  msg('Manga is turned off in Settings'),
+  msg('Cannot remove the manga engine: {reason}'),
   msg('Biblion keeps its own data there; choose another folder'),
   msg('Cannot make the folder {path}: {reason}'),
   msg('Could not reach {site}: {reason}'),

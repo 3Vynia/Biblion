@@ -31,6 +31,7 @@
 - Narrow windows: the sidebar keeps to its icons, and Settings, Catalogs and the audiobook player rearrange to fit.
 - Notes light up slowly in their own colour when the pointer is over them.
 - **A folder for each download service.** Before the first download from Project Gutenberg, LibriVox or a catalog, Biblion asks where it should go and suggests a folder (where earlier downloads already are). Inside, it names everything for you, by author and title. *Settings → Library* shows and changes them; what was downloaded before stays where it is.
+- **Manga, first step.** A new *Manga* screen downloads, when you ask, the engine that runs the extensions made for Mihon (Suwayomi, with its own Java), and starts and stops it. It runs on your computer only, and never outlives Biblion. Off until you turn it on.
 
 ### Fixed
 

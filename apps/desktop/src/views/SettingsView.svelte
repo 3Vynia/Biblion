@@ -37,6 +37,7 @@
   import { FONTS, themeOf } from '../reader/readerSettings'
   import ReadingSettings from '../reader/ReadingSettings.svelte'
   import { catalogs } from '../lib/catalogs.svelte'
+  import { manga } from '../lib/manga.svelte'
   import { readerSettings } from '../reader/settingsStore.svelte'
   import { api, errorMessage } from '../lib/api'
   import { formatBytes, formatCount, formatDate, formatDuration } from '../lib/format'
@@ -257,6 +258,7 @@
     dictionaries.load()
     voices.load()
     void catalogs.load()
+    manga.load().catch(() => {})
     onlineMetadata.load()
     onlineComics.load()
     free.load()
@@ -417,7 +419,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...(manga.enabled ? [tr('manga')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: `Biblion ${version}`,
   })
@@ -868,6 +870,16 @@
           description={tr('Lets you browse and download from the OPDS catalogs you add, such as your own Calibre-Web, Komga, Kavita or Suwayomi. Only those servers are contacted, with the login you give them.')}
           checked={catalogs.enabled}
           onchange={(v) => catalogs.set(v).catch(() => {})}
+        />
+      </div>
+
+      <h3>{tr('Manga')}</h3>
+      <div class="card">
+        <Switch
+          label={tr('Manga from Mihon’s extensions')}
+          description={tr('Downloads the Suwayomi engine and its Java when you ask, from GitHub and Adoptium, and lets the extensions you add reach their sites. The engine runs on this computer only.')}
+          checked={manga.enabled}
+          onchange={(v) => manga.set(v).catch(() => {})}
         />
       </div>
 

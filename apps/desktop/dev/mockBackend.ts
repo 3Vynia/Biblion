@@ -519,6 +519,9 @@ async function instrumentMock(name: string) {
   })
 }
 let audioRoots: string[] = []
+let mangaOn = false
+const engine = { offered: true, installed: false, version: 'v2.4.2373', size: 244_709_463, run: 'stopped', error: null as string | null }
+
 // Chosen already, unless the page asks to start without (?nofolders).
 const downloadFolders: Record<string, string> =
   typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofolders')
@@ -698,6 +701,7 @@ setInterval(() => {
 function finishDownload(d: DownloadItem) {
   d.state = 'done'
   if (d.kind === 'voice') voicePacks.add(d.id)
+  else if (d.kind === 'suwayomi') engine.installed = true
   else if (d.kind === 'dictionary') {
     const offer = DICTIONARY_OFFERS.find((o) => o.id === d.id)!
     dictionaries = dictionaries
@@ -741,6 +745,23 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'add_root':
     case 'remove_root':
       return ['/books']
+    case 'get_online_manga':
+      return mangaOn
+    case 'set_online_manga':
+      mangaOn = args.on as boolean
+      if (!mangaOn) engine.run = 'stopped'
+      return null
+    case 'manga_engine':
+      return { ...engine }
+    case 'start_manga_engine':
+      engine.run = 'starting'
+      return new Promise((r) => setTimeout(() => r({ ...engine, run: (engine.run = 'running') }), 300))
+    case 'stop_manga_engine':
+      engine.run = 'stopped'
+      return { ...engine }
+    case 'remove_manga_engine':
+      Object.assign(engine, { installed: false, run: 'stopped' })
+      return { ...engine }
     case 'download_folders':
       return folderInfo()
     case 'set_download_folder':

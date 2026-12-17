@@ -30,6 +30,7 @@
   import DownloadsView from './views/DownloadsView.svelte'
   import FreeBooksView from './views/FreeBooksView.svelte'
   import CatalogsView from './views/CatalogsView.svelte'
+  import MangaView from './views/MangaView.svelte'
   import { downloads } from './lib/downloads.svelte'
   import EmbedStatus from './components/EmbedStatus.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
@@ -384,6 +385,8 @@
               <FreeBooksView onopen={openBookId} />
             {:else if route.name === 'catalogs'}
               <CatalogsView onopen={openBookId} />
+            {:else if route.name === 'manga'}
+              <MangaView />
             {:else if route.name === 'downloads'}
               <DownloadsView onopen={openBookId} />
             {:else if route.name === 'settings'}

@@ -16,6 +16,7 @@
     dictionary: { icon: 'define', label: msg('Dictionary') },
     voice: { icon: 'sound', label: msg('Voices') },
     catalog: { icon: 'globe', label: msg('Catalog') },
+    suwayomi: { icon: 'panels', label: msg('Manga engine') },
   }
 
   // The one moving first, then the line as the backend keeps it.

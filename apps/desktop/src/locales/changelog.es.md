@@ -31,6 +31,7 @@
 - Ventanas estrechas: la barra lateral se queda en iconos, y Ajustes, Catálogos y el reproductor de audiolibros se reorganizan para caber.
 - Las notas se iluminan despacio con su propio color al pasar el puntero.
 - **Una carpeta para cada servicio de descarga.** Antes de la primera descarga de Project Gutenberg, LibriVox o un catálogo, Biblion pregunta dónde guardarla y recomienda una carpeta (la de las descargas anteriores, si las hay). Dentro, pone nombre a todo por autor y título. *Ajustes → Biblioteca* las muestra y permite cambiarlas; lo descargado antes se queda donde está.
+- **Manga, primer paso.** Una pantalla nueva, *Manga*, descarga cuando lo pides el motor que ejecuta las extensiones hechas para Mihon (Suwayomi, con su propio Java), y lo arranca y lo detiene. Funciona solo en tu ordenador y nunca sigue en marcha cuando cierras Biblion. Apagado hasta que lo actives.
 
 ### Fixed
 

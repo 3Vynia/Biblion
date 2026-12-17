@@ -12,6 +12,7 @@
     collection: 'M3 7h18v13H3zM6 4h12M8 11h8',
     file: 'M6 2h8l5 5v15H6zM14 2v5h5',
     folder: 'M3 6h6l2 2h10v12H3z',
+    panels: 'M3 4h18v16H3zM3 11h10M13 4v16M13 14h8M7 15l2 3',
     search: 'M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5',
     chevronLeft: 'M15 5l-7 7 7 7',
     chevronRight: 'M9 5l7 7-7 7',

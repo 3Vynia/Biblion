@@ -463,7 +463,18 @@ export interface VoiceSay {
   speed: number
 }
 
-export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog'
+export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog' | 'suwayomi'
+
+/** The manga engine (Suwayomi) and how it is. */
+export interface MangaEngine {
+  /** This system has a Java to download (Linux and Windows on x64). */
+  offered: boolean
+  installed: boolean
+  version: string
+  size: number
+  run: 'stopped' | 'starting' | 'running'
+  error: string | null
+}
 
 /** A download service with a folder of its own. */
 export type FolderService = 'gutenberg' | 'librivox' | 'catalog'

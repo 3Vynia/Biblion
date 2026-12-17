@@ -43,6 +43,7 @@
         { section: 'audiobooks', label: tr('Audiobooks'), icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
         { section: 'free', label: tr('Free books'), icon: 'sparkle', route: () => ({ name: 'free' }) },
         { section: 'catalogs', label: tr('Catalogs'), icon: 'globe', route: () => ({ name: 'catalogs' }) },
+        { section: 'manga', label: tr('Manga'), icon: 'panels', route: () => ({ name: 'manga' }) },
       ],
     },
     {

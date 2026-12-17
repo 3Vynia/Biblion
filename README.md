@@ -176,6 +176,10 @@ things can reach the internet, and all stay off until you turn them on in
   and web page of Biblion, as its rules ask;
 - searching and downloading LibriVox audiobooks, kept at archive.org;
 - browsing and downloading from the OPDS catalogs you add, and only those.
+- downloading the manga engine, [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server)
+  (MPL 2.0) from GitHub with its Java, [Eclipse Temurin](https://adoptium.net)
+  (GPL 2.0 with the Classpath exception), both checked before use. The engine
+  runs on your computer, listening only there, and only while you use it.
 
 Biblion is not affiliated with any of these services.
 
