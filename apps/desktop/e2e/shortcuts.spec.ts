@@ -16,13 +16,20 @@ test('? shows every shortcut, Esc hides them', async ({ page }) => {
   await expect(sheet).toBeVisible()
 })
 
-test('Ctrl+number jumps to sections and / focuses search', async ({ page }) => {
+test('Ctrl+number jumps to sections, / and Ctrl+F search the screen, Ctrl+K the library', async ({ page }) => {
   await page.keyboard.press('Control+6')
   await expect(page.getByRole('heading', { name: 'Reading stats', level: 1 })).toBeVisible()
   await page.keyboard.press('Control+,')
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   await page.keyboard.press('Control+2')
+  // "/" and Ctrl+F search the screen; once more, the whole library. Ctrl+K goes straight there.
+  const own = page.getByRole('searchbox', { name: 'Search in Books' })
   await page.keyboard.press('/')
+  await expect(own).toBeFocused()
+  await page.keyboard.press('Control+f')
+  await expect(page.locator('#search')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
   await expect(page.locator('#search')).toBeFocused()
   // Typing "/" or "?" in the search box is just text.
   await page.keyboard.type('a/b?')
@@ -76,4 +83,31 @@ test('reader keys open panels, hide the bars and size the text', async ({ page }
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(reader).toBeVisible()
+})
+
+test('each screen has its own search, and the library search can stay hidden until Ctrl+K', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  await page.getByRole('button', { name: /^Authors/ }).click()
+  const own = page.getByRole('searchbox', { name: 'Search authors' })
+  await own.fill('guin') // anywhere in the name
+  await expect(page.locator('.entry')).toHaveCount(1)
+  await expect(page.locator('.entry')).toContainText('David Le Guin')
+  await own.press('Escape')
+  await expect(own).toHaveValue('')
+
+  await page.getByRole('button', { name: /^Favourites/ }).click()
+  await page.getByRole('searchbox', { name: 'Search in Favourites' }).fill('river')
+  await expect.poll(() =>
+    page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { query?: { text?: string; favorites_only?: boolean } } }[] }).__calls.findLast((c) => c.cmd === 'list_books')?.args.query),
+  ).toMatchObject({ text: 'river', favorites_only: true })
+
+  await page.getByRole('button', { name: /^Settings/ }).first().click()
+  await page.locator('label', { hasText: 'Library search always visible' }).click()
+  const bar = page.locator('.topbar')
+  await expect(bar).toHaveClass(/tucked/)
+  await page.keyboard.press('Control+k')
+  await expect(page.locator('#search')).toBeFocused()
+  await expect(bar).not.toHaveClass(/tucked/)
+  await page.keyboard.press('Escape')
+  await expect(bar).toHaveClass(/tucked/)
 })

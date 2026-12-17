@@ -25,6 +25,11 @@
 - **Catálogos.** Añade el catálogo OPDS de un servidor que uses, como Calibre-Web, Komga, Kavita o Suwayomi, con su acceso si lo pide. Recorre sus estanterías, busca en él y añade sus libros a tu biblioteca; van a *Descargas* como lo demás. Biblion no trae ningún catálogo, y están apagados hasta que los actives.
 - **Un aspecto nuevo para la lectura en voz alta**: la voz elegida con su propia cara, las voces en fichas, un volumen propio y pestañas en el lector para la voz, el sonido y los modelos.
 - *Ajustes → Acerca de* muestra las novedades de cada versión, cómo está hecho Biblion y cómo ayudar.
+- **Cada pantalla tiene su propia búsqueda.** Libros, cada colección, serie y formato, autores, series, temas y notas buscan solo en lo que muestran (<kbd>Ctrl</kbd>+<kbd>F</kbd> o <kbd>/</kbd>); toda la biblioteca, con <kbd>Ctrl</kbd>+<kbd>K</kbd>. Los nombres se encuentran por cualquier parte y sin tildes: *guin* encuentra *Le Guin* y *cortazar*, *Cortázar*.
+- La búsqueda de la biblioteca puede quedarse oculta hasta que la llames, en *Ajustes → Apariencia*.
+- Listas desplegables propias de Biblion, que muestran los nombres enteros y se manejan con el teclado.
+- Ventanas estrechas: la barra lateral se queda en iconos, y Ajustes, Catálogos y el reproductor de audiolibros se reorganizan para caber.
+- Las notas se iluminan despacio con su propio color al pasar el puntero.
 
 ### Fixed
 

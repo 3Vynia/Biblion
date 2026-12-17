@@ -18,6 +18,8 @@ export interface UiSettings {
   accent: AccentId
   animations: boolean
   sidebarCollapsed: boolean
+  /** The library-wide search always on top; otherwise it waits for Ctrl+K. */
+  searchAlways: boolean
   coverSize: CoverSize
   showCaptions: boolean
   /** How audiobooks are drawn. */
@@ -49,6 +51,7 @@ export const DEFAULT_UI: UiSettings = {
   accent: 'amber',
   animations: true,
   sidebarCollapsed: false,
+  searchAlways: true,
   coverSize: 'medium',
   showCaptions: true,
   audioLook: 'disc',
@@ -89,6 +92,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     accent: pick(r.accent, Object.keys(ACCENTS) as AccentId[], d.accent),
     animations: bool(r.animations, d.animations),
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
+    searchAlways: bool(r.searchAlways, d.searchAlways),
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),
     showCaptions: bool(r.showCaptions, d.showCaptions),
     audioLook: pick(r.audioLook, ['disc', 'cassette', 'classic'] as const, d.audioLook),

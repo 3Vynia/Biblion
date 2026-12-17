@@ -1,7 +1,7 @@
 <script lang="ts">
   import { layout } from './lib/layout.svelte'
   import { tr, trn } from './lib/i18n.svelte'
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
   import BookDetail from './components/BookDetail.svelte'
   import ScanPanel from './components/ScanPanel.svelte'
@@ -52,6 +52,25 @@
 
   let roots = $state<string[]>([])
   let searchInput = $state('')
+  /** Called up with Ctrl+K while the bar is hidden. */
+  let searchOpen = $state(false)
+  let searchField = $state<HTMLInputElement>()
+  const searchShown = $derived(ui.value.searchAlways || searchOpen || !!searchInput)
+
+  let searchCalls = layout.searchCalls
+  $effect(() => {
+    if (layout.searchCalls !== searchCalls) {
+      searchCalls = layout.searchCalls
+      untrack(openSearch)
+    }
+  })
+
+  async function openSearch() {
+    searchOpen = true
+    await tick()
+    searchField?.focus()
+    searchField?.select()
+  }
   let search = $state('')
   let selectedId = $state<number | null>(null)
   let reading = $state<Book | null>(null)
@@ -77,6 +96,7 @@
     untrack(() => {
       searchInput = ''
       search = ''
+      searchOpen = false
     })
   })
   $effect(() => {
@@ -225,18 +245,24 @@
       e.preventDefault()
       selectedId = null
       nav.jump(SECTION_KEYS[e.key]())
-    } else if (e.key === '/' && plain(e) && !inField) {
+    } else if ((e.key === '/' && plain(e) && !inField) || (ctrl && !e.shiftKey && e.key === 'f')) {
+      // The screen's own search first; the whole library when it has none.
       e.preventDefault()
-      // In Settings, "/" searches the settings instead of the library.
-      ;(document.getElementById('settings-search') ?? document.getElementById('search'))?.focus()
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+      // Pressed again from there, it goes on to the whole library.
+      const own = document.querySelector<HTMLInputElement>('main [data-view-search]')
+      if (own && !search && document.activeElement !== own) own.focus()
+      else openSearch()
+    } else if (ctrl && (e.key === 'k' || (e.shiftKey && e.key.toLowerCase() === 'f'))) {
+      e.preventDefault()
+      openSearch()
+    } else if (ctrl && e.key === 'b') {
       e.preventDefault()
       layout.toggleSidebar()
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-      e.preventDefault()
-      document.getElementById('search')?.focus()
     } else if (e.key === 'Escape') {
-      if (searchInput) searchInput = ''
+      if (searchInput || searchOpen) {
+        searchInput = ''
+        searchOpen = false
+      }
       else if (selectedId !== null) selectedId = null
       else if (!inField && nav.canGoBack) nav.back()
     } else if (e.altKey && e.key === 'ArrowLeft' && nav.canGoBack) {
@@ -275,7 +301,7 @@
   <Sidebar />
 
   <div class="main">
-    <header class="topbar">
+    <header class="topbar" class:tucked={!searchShown} inert={!searchShown}>
       <div class="search" class:active={!!searchInput}>
         <Icon name="search" size={17} />
         <input
@@ -285,13 +311,17 @@
           autocomplete="off"
           spellcheck="false"
           bind:value={searchInput}
+          bind:this={searchField}
+          onblur={() => {
+            if (!searchInput) searchOpen = false
+          }}
         />
         {#if searchInput}
           <button class="ghost clear" onclick={() => (searchInput = '')} aria-label={tr('Clear search')}
             ><Icon name="close" size={14} /></button
           >
         {:else}
-          <kbd>Ctrl F</kbd>
+          <kbd>Ctrl K</kbd>
         {/if}
       </div>
     </header>
@@ -441,7 +471,22 @@
   .topbar {
     display: flex;
     align-items: center;
+    max-height: 64px;
     padding: 12px 28px 0;
+    transition:
+      max-height 460ms var(--calm),
+      padding 460ms var(--calm),
+      opacity 320ms var(--calm),
+      translate 460ms var(--calm);
+  }
+
+  /* Hidden until Ctrl+K: it folds away, and slides back down when called. */
+  .topbar.tucked {
+    max-height: 0;
+    padding-top: 0;
+    opacity: 0;
+    translate: 0 -10px;
+    overflow: hidden;
   }
 
   .search {

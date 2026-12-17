@@ -41,7 +41,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
   {
     title: msg('Library'),
     items: [
-      { keys: k('Ctrl+F', '/'), label: msg('Search') },
+      { keys: k('Ctrl+F', '/'), label: msg('Search this screen') },
+      { keys: k('Ctrl+K'), label: msg('Search the whole library') },
       { keys: k('Ctrl+B'), label: msg('Show or hide the sidebar') },
       { keys: k('Ctrl+1'), label: msg('Home') },
       { keys: k('Ctrl+2'), label: msg('Books') },

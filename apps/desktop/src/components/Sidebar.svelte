@@ -1,5 +1,6 @@
 <script lang="ts">
   import { layout } from '../lib/layout.svelte'
+  import { ui } from '../lib/uiSettings.svelte'
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import {
@@ -135,6 +136,18 @@
       <Icon name="panel" size={17} />
     </button>
   </div>
+
+  {#if !ui.value.searchAlways}
+    <button
+      class="item find"
+      onclick={() => layout.callSearch()}
+      aria-label={collapsed ? tr('Search the whole library') : undefined}
+      title={collapsed ? tr('Search the whole library') : undefined}
+    >
+      <Icon name="search" size={18} />
+      {#if !collapsed}<span class="label">{tr('Search')}</span><kbd>Ctrl K</kbd>{/if}
+    </button>
+  {/if}
 
   <nav bind:this={navEl} aria-label={tr('Sections')}>
     <div
@@ -350,6 +363,26 @@
     background: transparent;
     color: var(--muted);
     text-align: left;
+  }
+
+  /* The library search, when its bar is hidden: a quiet field-like row. */
+  .find {
+    width: auto;
+    margin: 0 10px 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .find .label {
+    flex: 1;
+  }
+
+  .find kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 10.5px;
   }
 
   /* Collapsed: square, centred icons. */
