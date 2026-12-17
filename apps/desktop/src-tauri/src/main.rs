@@ -9,6 +9,7 @@ mod media;
 mod music;
 mod downloads;
 mod free;
+mod opds;
 mod freedict;
 mod gutenberg;
 mod librivox;
@@ -133,6 +134,7 @@ fn main() {
                 songs: Default::default(),
                 online: Arc::new(online::Sources::default()),
                 free: Default::default(),
+                catalogs: Default::default(),
                 downloads: downloads.clone(),
                 freedict: Default::default(),
                 wiktionary: Default::default(),
@@ -242,6 +244,14 @@ fn main() {
             commands::get_online_comics,
             commands::set_online_comics,
             commands::get_free_sources,
+            commands::get_online_catalogs,
+            commands::set_online_catalogs,
+            commands::list_catalogs,
+            commands::add_catalog,
+            commands::remove_catalog,
+            commands::catalog_feed,
+            commands::catalog_cover,
+            commands::catalog_have,
             commands::set_free_source,
             commands::free_search,
             commands::free_details,

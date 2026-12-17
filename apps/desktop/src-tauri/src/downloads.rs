@@ -167,6 +167,7 @@ pub enum Kind {
     Librivox,
     Dictionary,
     Voice,
+    Catalog,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -483,7 +484,7 @@ fn clean(item: &Item) {
     let Some(dir) = &item.temp else { return };
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
     let ours = match item.kind {
-        Kind::Gutenberg | Kind::Librivox => name.starts_with('.') && name.ends_with(".part"),
+        Kind::Gutenberg | Kind::Librivox | Kind::Catalog => name.starts_with('.') && name.ends_with(".part"),
         Kind::Dictionary => dir.parent().is_some_and(|p| p.ends_with(".download")),
         Kind::Voice => dir.parent().is_some_and(|p| p.ends_with("voices")),
     };

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ureq::config::RedirectAuthHeaders;
 
 use crate::downloads::{Answer, Ask};
 use crate::{anilist, gcd, openlibrary};
@@ -139,12 +140,20 @@ impl Http {
     }
 
     fn ask(&self, url: &str, query: &[(&str, &str)], accept: &str, limit: u64) -> Result<Vec<u8>, NetError> {
+        self.ask_as(url, query, accept, limit, None)
+    }
+
+    /// With the user's own login, for a server of theirs.
+    pub fn ask_as(&self, url: &str, query: &[(&str, &str)], accept: &str, limit: u64, login: Option<&str>) -> Result<Vec<u8>, NetError> {
         self.pace();
         let mut req = self.agent.get(url).header("Accept", accept);
+        if let Some(login) = login {
+            req = req.header("Authorization", login);
+        }
         for (k, v) in query {
             req = req.query(*k, *v);
         }
-        let mut res = req.call().map_err(|e| self.fail(e))?;
+        let mut res = req.config().redirect_auth_headers(RedirectAuthHeaders::SameHost).build().call().map_err(|e| self.fail(e))?;
         res.body_mut().with_config().limit(limit).read_to_vec().map_err(|e| NetError::Offline(self.name, e.to_string()))
     }
 
@@ -157,9 +166,17 @@ impl Http {
     /// in parts is asked again often, so that a connection that went silent is
     /// noticed; one that cannot gets all the time it needs.
     pub fn open(&self, ask: &Ask) -> Result<Answer, NetError> {
+        self.open_as(ask, None, true)
+    }
+
+    /// `secure`: only over https. A login is only sent on within the same server.
+    pub fn open_as(&self, ask: &Ask, login: Option<&str>, secure: bool) -> Result<Answer, NetError> {
         self.pace();
         // As it is kept: sizes and positions mean nothing if it is compressed.
         let mut req = self.agent.get(ask.url).header("Accept-Encoding", "identity");
+        if let Some(login) = login {
+            req = req.header("Authorization", login);
+        }
         if ask.from > 0 {
             req = req.header("Range", format!("bytes={}-", ask.from));
             if let Some(tag) = ask.tag {
@@ -168,7 +185,8 @@ impl Http {
         }
         let res = req
             .config()
-            .https_only(true)
+            .https_only(secure)
+            .redirect_auth_headers(RedirectAuthHeaders::SameHost)
             .timeout_global(None)
             .timeout_connect(Some(Duration::from_secs(20)))
             .timeout_recv_response(Some(Duration::from_secs(60)))

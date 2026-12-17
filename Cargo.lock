@@ -366,6 +366,7 @@ dependencies = [
 name = "biblion-desktop"
 version = "0.2.1"
 dependencies = [
+ "base64 0.22.1",
  "biblion-core",
  "biblion-voice",
  "notify",
@@ -383,6 +384,7 @@ dependencies = [
  "tracing-subscriber",
  "trash",
  "ureq",
+ "url",
  "walkdir",
 ]
 

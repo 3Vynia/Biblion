@@ -28,6 +28,7 @@ use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::downloads::{Downloads, Item, Kind, Stop, Work};
 use crate::freedict;
+use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
 use crate::voice;
 use crate::wiktionary;
 use crate::music::{self, MusicLibrary};
@@ -52,6 +53,7 @@ pub struct AppState {
     pub songs: Arc<crate::sound::Songs>,
     pub online: Arc<Sources>,
     pub free: Arc<FreeSources>,
+    pub catalogs: Arc<opds::Catalogs>,
     pub downloads: Arc<Downloads>,
     pub freedict: Arc<freedict::Client>,
     pub wiktionary: Arc<wiktionary::Client>,
@@ -1382,6 +1384,7 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             Kind::Librivox => s.free_sources.contains(&Source::Librivox),
             Kind::Dictionary => s.online_dictionaries.unwrap_or(false),
             Kind::Voice => s.online_voices.unwrap_or(false),
+            Kind::Catalog => s.online_catalogs.unwrap_or(false),
         }
     };
     if !allowed {
@@ -1397,7 +1400,127 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             pack.download(state.data_dir(), work.cancel, work.progress)?;
             Ok(None)
         }
+        Kind::Catalog => download_from_catalog(state, &item.id, work),
     }
+}
+
+// ── OPDS catalogues ──────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn get_online_catalogs(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_catalogs.unwrap_or(false)
+}
+
+/// Turning it off also stops their downloads.
+#[tauri::command]
+pub fn set_online_catalogs(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_catalogs = Some(on);
+        Ok(())
+    })?;
+    if !on {
+        state.downloads.pause_kind(Kind::Catalog);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_catalogs(state: State<'_, AppState>) -> Vec<CatalogInfo> {
+    state.settings.lock().unwrap().catalogs.iter().map(CatalogInfo::from).collect()
+}
+
+fn catalog(state: &AppState, id: &str) -> CmdResult<Catalog> {
+    let s = state.settings.lock().unwrap();
+    if !s.online_catalogs.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Catalogs are turned off in Settings"));
+    }
+    s.catalogs.iter().find(|c| c.id == id).cloned().ok_or_else(|| CmdError::new("not_found", "This catalog is no longer here"))
+}
+
+async fn in_background<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+/// Adds a catalogue once its first page has been read: an address that is
+/// not one is said at once, not later.
+#[tauri::command]
+pub async fn add_catalog(state: State<'_, AppState>, name: String, url: String, user: Option<String>, password: Option<String>) -> CmdResult<CatalogInfo> {
+    if !state.settings.lock().unwrap().online_catalogs.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Catalogs are turned off in Settings"));
+    }
+    let url = opds::address(&url).map_err(|m| CmdError::new("invalid", m))?.to_string();
+    let user = user.map(|u| u.trim().to_owned()).filter(|u| !u.is_empty());
+    let password = password.filter(|p| !p.is_empty() && user.is_some());
+    let id = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
+    let mut c = Catalog { id, name: name.trim().chars().take(60).collect(), url, user, password };
+    let (catalogs, probe) = (state.catalogs.clone(), c.clone());
+    let feed = in_background(move || Ok(catalogs.feed(&probe, "")?)).await?;
+    if c.name.is_empty() {
+        c.name = if feed.title.is_empty() { "Catalog".into() } else { feed.title.chars().take(60).collect() };
+    }
+    let info = CatalogInfo::from(&c);
+    update_settings(&state, |s| {
+        s.catalogs.push(c);
+        Ok(())
+    })?;
+    Ok(info)
+}
+
+/// Forgets a catalogue and its login; the books taken from it stay.
+#[tauri::command]
+pub fn remove_catalog(state: State<'_, AppState>, id: String) -> CmdResult<Vec<CatalogInfo>> {
+    update_settings(&state, |s| {
+        s.catalogs.retain(|c| c.id != id);
+        Ok(())
+    })?;
+    Ok(list_catalogs(state))
+}
+
+#[tauri::command]
+pub async fn catalog_feed(state: State<'_, AppState>, id: String, url: String) -> CmdResult<Feed> {
+    let (c, catalogs) = (catalog(&state, &id)?, state.catalogs.clone());
+    in_background(move || Ok(catalogs.feed(&c, &url)?)).await
+}
+
+#[tauri::command]
+pub async fn catalog_cover(state: State<'_, AppState>, id: String, url: String) -> CmdResult<tauri::ipc::Response> {
+    let (c, catalogs) = (catalog(&state, &id)?, state.catalogs.clone());
+    Ok(tauri::ipc::Response::new(in_background(move || Ok(catalogs.cover(&c, &url)?)).await?))
+}
+
+/// The books of the list already in the library, by their place in it.
+#[tauri::command]
+pub fn catalog_have(state: State<'_, AppState>, wanted: Vec<Wanted>) -> Vec<Option<BookId>> {
+    let root = state.settings.lock().unwrap().roots.first().cloned();
+    let catalogs = state.settings.lock().unwrap().catalogs.clone();
+    wanted
+        .iter()
+        .map(|w| {
+            let c = catalogs.iter().find(|c| c.id == w.catalog)?;
+            let path = opds::target(root.as_ref()?, c, w);
+            if path.exists() { state.lib.book_at(&path).ok().flatten() } else { None }
+        })
+        .collect()
+}
+
+fn download_from_catalog(state: &AppState, id: &str, work: &Work) -> Result<Option<BookId>, Stop> {
+    let w: Wanted = serde_json::from_str(id).map_err(|_| Stop::Failed("This download cannot be read".into()))?;
+    let c = catalog(state, &w.catalog).map_err(|e| Stop::Failed(e.message))?;
+    if Format::from_extension(&w.format).is_none() {
+        return Err(Stop::Failed("Biblion cannot open this kind of file".into()));
+    }
+    let root = state.settings.lock().unwrap().roots.first().cloned().ok_or_else(|| Stop::Failed("Add a library folder for it in Settings first".into()))?;
+    if !root.is_dir() {
+        return Err(Stop::Failed(format!("The folder {} is not available", root.display())));
+    }
+    let path = opds::target(&root, &c, &w);
+    (work.plan)(free::gathering(&path), 0);
+    state.catalogs.download(&c, &w, &path, work.cancel, work.progress)?;
+    let folder = path.parent().map(PathBuf::from).into_iter().collect();
+    if let Err(e) = state.lib.scan(&ScanOptions { roots: folder, light: true, ..Default::default() }, &|_| {}) {
+        tracing::info!("downloaded book waits for the next scan: {e}");
+    }
+    Ok(state.lib.book_at(&path).ok().flatten())
 }
 
 /// The book's id, or nothing when another scan was running: that book shows up
