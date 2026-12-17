@@ -430,6 +430,7 @@
     align-items: center;
     gap: clamp(12px, 2.2vh, 22px);
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     padding: 12px;
   }
@@ -454,6 +455,7 @@
     display: grid;
     grid-template-rows: 100%;
     place-items: center;
+    container-type: size;
     height: clamp(120px, 40vh, 420px);
     transition: height 320ms var(--ease);
   }
@@ -463,10 +465,10 @@
     height: clamp(90px, 26vh, 420px);
   }
 
+  /* As big as the room allows in both directions, never cut: the width
+     follows the height until the deck gets narrow, then the other way. */
   .object {
-    min-height: 0;
-    height: 92%;
-    max-width: 100%;
+    width: min(100cqw, 92cqh * var(--audio-ratio));
     aspect-ratio: var(--audio-ratio);
   }
 
