@@ -1,0 +1,430 @@
+//! The manga engine: Suwayomi-Server (MPL-2.0), which runs the extensions
+//! made for Mihon. Biblion downloads it when asked, with a Java of its own
+//! (Eclipse Temurin), keeps them in its data folder, starts it hidden only
+//! while it is used, listening on this computer alone, and stops it after.
+//! Both downloads are pinned and checked against their SHA-256.
+
+use std::fs;
+use std::io::{self, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::downloads::{fetch, len, Want};
+use crate::free::FreeError;
+use crate::online::{Http, NetError};
+
+pub const NAME: &str = "Suwayomi";
+const JAVA_NAME: &str = "Eclipse Temurin";
+
+/// A file Biblion was tested with, and how to know it.
+struct Pinned {
+    name: &'static str,
+    url: &'static str,
+    size: u64,
+    sha256: &'static str,
+}
+
+pub const VERSION: &str = "v2.4.2373";
+
+const SERVER: Pinned = Pinned {
+    name: "server.jar",
+    url: "https://github.com/Suwayomi/Suwayomi-Server/releases/download/v2.4.2373/Suwayomi-Server-v2.4.2373.jar",
+    size: 182_957_524,
+    sha256: "dd05d523cc785b7acf90c9feac0bc84c53d5fb3af5ab2a33653646e2076e5217",
+};
+
+/// Java 25 (the engine needs 21 or later), for this system.
+fn java() -> Option<Pinned> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => Some(Pinned {
+            name: "java.tar.gz",
+            url: "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+            size: 61_751_939,
+            sha256: "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf",
+        }),
+        ("linux", "aarch64") => Some(Pinned {
+            name: "java.tar.gz",
+            url: "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5.1_2.tar.gz",
+            size: 60_526_698,
+            sha256: "c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b",
+        }),
+        ("windows", "x86_64") => Some(Pinned {
+            name: "java.zip",
+            url: "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+            size: 58_599_439,
+            sha256: "3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25",
+        }),
+        _ => None,
+    }
+}
+
+pub fn dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("suwayomi")
+}
+
+/// Bytes of the whole download on this system.
+pub fn size() -> u64 {
+    SERVER.size + java().map_or(0, |j| j.size)
+}
+
+fn java_bin(dir: &Path) -> PathBuf {
+    dir.join("java").join("bin").join(if cfg!(windows) { "java.exe" } else { "java" })
+}
+
+fn installed(dir: &Path) -> bool {
+    fs::read_to_string(dir.join("installed")).is_ok_and(|v| v.trim() == VERSION) && java_bin(dir).is_file() && dir.join(SERVER.name).is_file()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Run {
+    Stopped,
+    Starting,
+    Running,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Status {
+    /// This system has a Java to download (Linux and Windows on x64).
+    pub offered: bool,
+    pub installed: bool,
+    pub version: &'static str,
+    pub size: u64,
+    pub run: Run,
+    /// Why the last start failed, if it did.
+    pub error: Option<String>,
+}
+
+// ── Download ─────────────────────────────────────────────────────────────
+
+/// Downloads what is missing, checks it and puts Java in place. Goes on from
+/// where a stopped download was.
+pub fn install(data_dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
+    let dir = dir(data_dir);
+    if installed(&dir) {
+        progress(size());
+        return Ok(());
+    }
+    let java = java().ok_or_else(|| NetError::Invalid(NAME, "there is no Java for this system".into()))?;
+    let files = dir.join("download");
+    fs::create_dir_all(&files)?;
+    let http = Http::new(NAME, Duration::ZERO);
+    let mut before = 0;
+    for (f, source) in [(&SERVER, NAME), (&java, JAVA_NAME)] {
+        if !(f.name == SERVER.name && dir.join(SERVER.name).is_file() || f.name != SERVER.name && java_bin(&dir).is_file()) {
+            get(&files, f, source, &|ask| http.open(ask), cancel, &|n| progress(before + n))?;
+        }
+        before += f.size;
+        progress(before);
+    }
+    if !dir.join(SERVER.name).is_file() {
+        fs::rename(files.join(SERVER.name), dir.join(SERVER.name))?;
+    }
+    if !java_bin(&dir).is_file() {
+        unpack(&files.join(java.name), &dir.join("java"))?;
+    }
+    let _ = fs::remove_dir_all(&files);
+    fs::write(dir.join("installed"), VERSION)?;
+    Ok(())
+}
+
+fn get(files: &Path, f: &Pinned, source: &'static str, open: crate::downloads::Open, cancel: &AtomicBool, progress: &dyn Fn(u64)) -> Result<(), FreeError> {
+    let path = files.join(f.name);
+    fetch(open, &Want { source, url: f.url, magic: b"", checked: true }, &path, cancel, progress)?;
+    let mut hash = Sha256::new();
+    io::copy(&mut fs::File::open(&path)?, &mut hash)?;
+    if len(&path) != f.size || format!("{:x}", hash.finalize()) != f.sha256 {
+        let _ = fs::remove_file(&path);
+        return Err(NetError::Invalid(source, "the file is damaged".into()).into());
+    }
+    Ok(())
+}
+
+/// Opens Java's archive into `to`, without the folder it comes in.
+fn unpack(archive: &Path, to: &Path) -> io::Result<()> {
+    let tmp = to.with_extension("new");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&tmp)?;
+    if archive.extension().is_some_and(|e| e == "zip") {
+        zip::ZipArchive::new(fs::File::open(archive)?).map_err(io::Error::other)?.extract(&tmp).map_err(io::Error::other)?;
+    } else {
+        // `unpack` keeps every file inside `tmp`, whatever its name says.
+        tar::Archive::new(flate2::read::GzDecoder::new(fs::File::open(archive)?)).unpack(&tmp)?;
+    }
+    let mut inside = fs::read_dir(&tmp)?.filter_map(Result::ok).filter(|e| e.path().is_dir());
+    let top = inside.next().map(|e| e.path()).ok_or_else(|| io::Error::other("the Java archive is empty"))?;
+    let _ = fs::remove_dir_all(to);
+    fs::rename(top, to)?;
+    let _ = fs::remove_dir_all(&tmp);
+    Ok(())
+}
+
+pub fn remove(data_dir: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(dir(data_dir)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+// ── Running ──────────────────────────────────────────────────────────────
+
+/// The settings Biblion keeps for the engine: on this computer only, no
+/// browser, no tray icon, no web interface or Chromium to download, its own
+/// backups off (Biblion makes its own), chapters kept as CBZ.
+fn settings(port: u16) -> String {
+    format!(
+        "\n# Set by Biblion each time it starts the engine.\n\
+         server.ip = \"127.0.0.1\"\n\
+         server.port = {port}\n\
+         server.webUIEnabled = false\n\
+         server.initialOpenInBrowserEnabled = false\n\
+         server.systemTrayEnabled = false\n\
+         server.kcefEnabled = false\n\
+         server.webUIUpdateCheckInterval = 0\n\
+         server.backupInterval = 0\n\
+         server.downloadAsCbz = true\n"
+    )
+}
+
+/// Writes Biblion's settings at the end of the engine's, where they win.
+fn write_settings(root: &Path, port: u16) -> io::Result<()> {
+    fs::create_dir_all(root)?;
+    let path = root.join("server.conf");
+    let before = fs::read_to_string(&path).unwrap_or_default();
+    let mine = settings(port);
+    // Only the last block of Biblion's is kept.
+    let kept = before.split("\n# Set by Biblion").next().unwrap_or_default().trim_end().to_string();
+    let mut f = fs::File::create(&path)?;
+    f.write_all(kept.as_bytes())?;
+    f.write_all(mine.as_bytes())
+}
+
+fn free_port() -> io::Result<u16> {
+    Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
+}
+
+struct Process {
+    child: Child,
+    port: u16,
+    ready: bool,
+}
+
+#[derive(Default)]
+pub struct Engine {
+    process: Mutex<Option<Process>>,
+    error: Mutex<Option<String>>,
+}
+
+impl Engine {
+    pub fn status(&self, data_dir: &Path) -> Status {
+        let mut process = self.process.lock().unwrap();
+        // Gone on its own (it crashed, or was ended from outside).
+        if process.as_mut().is_some_and(|p| !matches!(p.child.try_wait(), Ok(None))) {
+            *process = None;
+        }
+        let run = match process.as_ref() {
+            None => Run::Stopped,
+            Some(p) if p.ready => Run::Running,
+            Some(_) => Run::Starting,
+        };
+        Status {
+            offered: java().is_some(),
+            installed: installed(&dir(data_dir)),
+            version: VERSION,
+            size: size(),
+            run,
+            error: self.error.lock().unwrap().clone(),
+        }
+    }
+
+    /// The engine's address once it answers, starting it if needed. Waits
+    /// until it is ready, or says why not.
+    pub fn start(&self, data_dir: &Path) -> Result<u16, String> {
+        let dir = dir(data_dir);
+        if !installed(&dir) {
+            return Err("The manga engine is not downloaded yet".into());
+        }
+        let port = {
+            let mut process = self.process.lock().unwrap();
+            if let Some(p) = process.as_mut() {
+                if matches!(p.child.try_wait(), Ok(None)) {
+                    if p.ready {
+                        return Ok(p.port);
+                    }
+                    p.port
+                } else {
+                    *process = None;
+                    self.spawn(&dir, &mut process)?
+                }
+            } else {
+                self.spawn(&dir, &mut process)?
+            }
+        };
+        self.wait(port)
+    }
+
+    fn spawn(&self, dir: &Path, slot: &mut Option<Process>) -> Result<u16, String> {
+        let fail = |e: io::Error| format!("The manga engine could not start: {e}");
+        let root = dir.join("data");
+        let port = free_port().map_err(fail)?;
+        write_settings(&root, port).map_err(fail)?;
+        let log = fs::File::create(dir.join("engine.log")).map_err(fail)?;
+        let mut cmd = Command::new(java_bin(dir));
+        cmd.args([
+            // Little memory, and given back when idle.
+            "-Xms32m",
+            "-Xmx768m",
+            "-XX:+UseSerialGC",
+            "-Djava.awt.headless=true",
+        ])
+        .arg(format!("-Dsuwayomi.tachidesk.config.server.rootDir={}", root.display()))
+        .arg(format!("-Djava.io.tmpdir={}", dir.join("tmp").display()))
+        .arg("-jar")
+        .arg(dir.join(SERVER.name))
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(log.try_clone().map_err(fail)?)
+        .stderr(log);
+        let _ = fs::create_dir_all(dir.join("tmp"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let child = cmd.spawn().map_err(fail)?;
+        *self.error.lock().unwrap() = None;
+        *slot = Some(Process { child, port, ready: false });
+        Ok(port)
+    }
+
+    /// Asks the engine who it is until it answers.
+    fn wait(&self, port: u16) -> Result<u16, String> {
+        let agent: ureq::Agent = ureq::Agent::config_builder().proxy(None).timeout_global(Some(Duration::from_secs(5))).build().into();
+        let url = format!("http://127.0.0.1:{port}/api/graphql");
+        let started = Instant::now();
+        loop {
+            let answer = agent.post(&url).header("Content-Type", "application/json").send(r#"{"query":"{ aboutServer { version } }"}"#);
+            if answer.is_ok_and(|r| r.status() == 200) {
+                if let Some(p) = self.process.lock().unwrap().as_mut().filter(|p| p.port == port) {
+                    p.ready = true;
+                }
+                return Ok(port);
+            }
+            {
+                let mut process = self.process.lock().unwrap();
+                let Some(p) = process.as_mut().filter(|p| p.port == port) else {
+                    return Err("The manga engine was stopped".into());
+                };
+                if !matches!(p.child.try_wait(), Ok(None)) {
+                    *process = None;
+                    let e = "The manga engine stopped while starting; its log is in Biblion's data folder".to_string();
+                    *self.error.lock().unwrap() = Some(e.clone());
+                    return Err(e);
+                }
+            }
+            if started.elapsed() > Duration::from_secs(180) {
+                self.stop();
+                let e = "The manga engine took too long to start".to_string();
+                *self.error.lock().unwrap() = Some(e.clone());
+                return Err(e);
+            }
+            std::thread::sleep(Duration::from_millis(400));
+        }
+    }
+
+    /// Asks the engine to close (so its database is left in order), and ends
+    /// it if it has not after a few seconds.
+    pub fn stop(&self) {
+        let Some(mut p) = self.process.lock().unwrap().take() else { return };
+        #[cfg(unix)]
+        {
+            let _ = Command::new("kill").args(["-TERM", &p.child.id().to_string()]).status();
+            let until = Instant::now() + Duration::from_secs(8);
+            while Instant::now() < until && matches!(p.child.try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        let _ = p.child.kill();
+        let _ = p.child.wait();
+    }
+
+    /// Answers the engine's GraphQL, once it is running.
+    #[allow(dead_code)]
+    pub fn port(&self) -> Option<u16> {
+        self.process.lock().unwrap().as_ref().filter(|p| p.ready).map(|p| p.port)
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn biblions_settings_win_and_do_not_pile_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("server.conf"), "server.port = 4567\nserver.extensionRepos = [\"x\"]\n").unwrap();
+        write_settings(tmp.path(), 5000).unwrap();
+        write_settings(tmp.path(), 5001).unwrap();
+        let conf = fs::read_to_string(tmp.path().join("server.conf")).unwrap();
+        assert!(conf.starts_with("server.port = 4567\nserver.extensionRepos = [\"x\"]"));
+        assert_eq!(conf.matches("# Set by Biblion").count(), 1);
+        assert!(conf.trim_end().ends_with("server.downloadAsCbz = true"));
+        assert!(conf.contains("server.port = 5001") && conf.contains("server.ip = \"127.0.0.1\""));
+    }
+
+    #[test]
+    fn java_is_taken_out_of_its_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let archive = tmp.path().join("java.tar.gz");
+        let mut b = tar::Builder::new(flate2::write::GzEncoder::new(fs::File::create(&archive).unwrap(), flate2::Compression::fast()));
+        let mut h = tar::Header::new_gnu();
+        h.set_size(2);
+        h.set_mode(0o755);
+        b.append_data(&mut h, "jdk-25-jre/bin/java", &b"hi"[..]).unwrap();
+        b.into_inner().unwrap().finish().unwrap();
+        unpack(&archive, &tmp.path().join("java")).unwrap();
+        assert_eq!(fs::read(tmp.path().join("java/bin/java")).unwrap(), b"hi");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(tmp.path().join("java/bin/java")).unwrap().permissions().mode() & 0o111, 0o111);
+        }
+    }
+
+    #[test]
+    fn nothing_runs_before_it_is_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let e = Engine::default();
+        assert!(e.start(tmp.path()).is_err());
+        let s = e.status(tmp.path());
+        assert_eq!((s.installed, s.run), (false, Run::Stopped));
+    }
+
+    /// Downloads ~245 MB and starts the real engine.
+    #[test]
+    #[ignore]
+    fn live_engine() {
+        let tmp = tempfile::tempdir().unwrap();
+        install(tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap();
+        let e = Engine::default();
+        let port = e.start(tmp.path()).unwrap();
+        assert_eq!(e.status(tmp.path()).run, Run::Running);
+        assert_eq!(e.port(), Some(port));
+        e.stop();
+        assert_eq!(e.status(tmp.path()).run, Run::Stopped);
+    }
+}

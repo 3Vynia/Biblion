@@ -18,6 +18,7 @@ mod online;
 mod openlibrary;
 mod protocols;
 mod sound;
+mod suwayomi;
 mod settings;
 mod voice;
 mod watcher;
@@ -136,6 +137,7 @@ fn main() {
                 online: Arc::new(online::Sources::default()),
                 free: Default::default(),
                 catalogs: Default::default(),
+                engine: Default::default(),
                 downloads: downloads.clone(),
                 freedict: Default::default(),
                 wiktionary: Default::default(),
@@ -249,6 +251,12 @@ fn main() {
             commands::set_online_catalogs,
             commands::list_catalogs,
             commands::download_folders,
+            commands::get_online_manga,
+            commands::set_online_manga,
+            commands::manga_engine,
+            commands::start_manga_engine,
+            commands::stop_manga_engine,
+            commands::remove_manga_engine,
             commands::set_download_folder,
             commands::add_catalog,
             commands::remove_catalog,
@@ -267,6 +275,13 @@ fn main() {
             commands::embed_details,
             commands::cancel_embed,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Biblion");
+        .build(tauri::generate_context!())
+        .expect("error while running Biblion")
+        .run(|app, event| {
+            // The manga engine never outlives Biblion.
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<commands::AppState>().engine.stop();
+            }
+        });
 }

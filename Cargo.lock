@@ -369,12 +369,14 @@ dependencies = [
  "base64 0.22.1",
  "biblion-core",
  "biblion-voice",
+ "flate2",
  "notify",
  "roxmltree",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "symphonia",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -386,6 +388,7 @@ dependencies = [
  "ureq",
  "url",
  "walkdir",
+ "zip",
 ]
 
 [[package]]

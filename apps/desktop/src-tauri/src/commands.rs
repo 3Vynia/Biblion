@@ -31,6 +31,7 @@ use crate::folders::{self, FolderInfo, Service};
 use crate::freedict;
 use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
 use crate::voice;
+use crate::suwayomi;
 use crate::wiktionary;
 use crate::music::{self, MusicLibrary};
 use crate::online::{Details, NetError, SourceResults, Sources};
@@ -55,6 +56,7 @@ pub struct AppState {
     pub online: Arc<Sources>,
     pub free: Arc<FreeSources>,
     pub catalogs: Arc<opds::Catalogs>,
+    pub engine: Arc<suwayomi::Engine>,
     pub downloads: Arc<Downloads>,
     pub freedict: Arc<freedict::Client>,
     pub wiktionary: Arc<wiktionary::Client>,
@@ -1425,6 +1427,7 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             Kind::Dictionary => s.online_dictionaries.unwrap_or(false),
             Kind::Voice => s.online_voices.unwrap_or(false),
             Kind::Catalog => s.online_catalogs.unwrap_or(false),
+            Kind::Suwayomi => s.online_manga.unwrap_or(false),
         }
     };
     if !allowed {
@@ -1441,7 +1444,81 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             Ok(None)
         }
         Kind::Catalog => download_from_catalog(state, &item.id, work),
+        Kind::Suwayomi => {
+            (work.plan)(suwayomi::dir(state.data_dir()).join("download"), suwayomi::size());
+            suwayomi::install(state.data_dir(), work.cancel, work.progress)?;
+            Ok(None)
+        }
     }
+}
+
+// ── Manga engine ─────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn get_online_manga(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_manga.unwrap_or(false)
+}
+
+/// Turning it off stops the engine and its download.
+#[tauri::command]
+pub fn set_online_manga(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_manga = Some(on);
+        Ok(())
+    })?;
+    if !on {
+        state.downloads.pause_kind(Kind::Suwayomi);
+        let engine = state.engine.clone();
+        std::thread::spawn(move || engine.stop());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn manga_engine(state: State<'_, AppState>) -> suwayomi::Status {
+    state.engine.status(state.data_dir())
+}
+
+/// Starts the engine and waits until it answers.
+#[tauri::command]
+pub async fn start_manga_engine(state: State<'_, AppState>) -> CmdResult<suwayomi::Status> {
+    if !state.settings.lock().unwrap().online_manga.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Manga is turned off in Settings"));
+    }
+    let (engine, data) = (state.engine.clone(), state.data_dir().to_path_buf());
+    let started = {
+        let data = data.clone();
+        tauri::async_runtime::spawn_blocking(move || engine.start(&data)).await
+    };
+    match started {
+        Ok(Ok(_)) => Ok(state.engine.status(&data)),
+        Ok(Err(e)) => Err(CmdError::new("engine", e)),
+        Err(e) => Err(CmdError::new("internal", format!("background task failed: {e}"))),
+    }
+}
+
+#[tauri::command]
+pub async fn stop_manga_engine(state: State<'_, AppState>) -> CmdResult<suwayomi::Status> {
+    let (engine, data) = (state.engine.clone(), state.data_dir().to_path_buf());
+    let e = engine.clone();
+    tauri::async_runtime::spawn_blocking(move || e.stop()).await.map_err(|e| CmdError::new("internal", e.to_string()))?;
+    Ok(engine.status(&data))
+}
+
+/// Removes the engine with everything it kept (its extensions and library).
+#[tauri::command]
+pub async fn remove_manga_engine(state: State<'_, AppState>) -> CmdResult<suwayomi::Status> {
+    let (engine, data) = (state.engine.clone(), state.data_dir().to_path_buf());
+    let d = data.clone();
+    let e = engine.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        e.stop();
+        suwayomi::remove(&d)
+    })
+    .await
+    .map_err(|e| CmdError::new("internal", e.to_string()))?
+    .map_err(|e| CmdError::new("io", format!("Cannot remove the manga engine: {e}")))?;
+    Ok(engine.status(&data))
 }
 
 // ── OPDS catalogues ──────────────────────────────────────────────────────

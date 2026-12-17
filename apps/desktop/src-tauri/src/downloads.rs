@@ -168,6 +168,8 @@ pub enum Kind {
     Dictionary,
     Voice,
     Catalog,
+    /// The manga engine.
+    Suwayomi,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -487,6 +489,7 @@ fn clean(item: &Item) {
         Kind::Gutenberg | Kind::Librivox | Kind::Catalog => name.starts_with('.') && name.ends_with(".part"),
         Kind::Dictionary => dir.parent().is_some_and(|p| p.ends_with(".download")),
         Kind::Voice => dir.parent().is_some_and(|p| p.ends_with("voices")),
+        Kind::Suwayomi => dir.ends_with("suwayomi/download"),
     };
     if ours && item.state != State::Done {
         let _ = fs::remove_dir_all(dir);
