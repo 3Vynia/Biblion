@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   // The models that can read aloud, side by side: what each one is good at,
   // what it asks for, and its download.
   import { openUrl } from '@tauri-apps/plugin-opener'
@@ -98,9 +99,7 @@
       {:else if here || voices.enabled || e.packs.length > 1}
         <div class="get">
           {#if e.packs.length > 1}
-            <select aria-label={tr('Language')} value={pack.id} onchange={(ev) => (picked = ev.currentTarget.value)}>
-              {#each e.packs as p (p.id)}<option value={p.id}>{languageName(p.langs[0])}{voices.has(p.id) ? ' ✓' : ''}</option>{/each}
-            </select>
+            <Select compact label={tr('Language')} value={pack.id} options={e.packs.map((p) => ({ value: p.id, label: languageName(p.langs[0]), hint: voices.has(p.id) ? tr('Downloaded') : undefined }))} onchange={(v) => (picked = v)} />
           {/if}
           {#if here}
             <button class="quiet" aria-label={tr('Remove “{name}”', { name: titleOf(e, pack.id) })} onclick={() => remove(e, pack.id)}><Icon name="trash" size={14} /> {tr('Remove ({size})', { size: sizeOf(pack.id) })}</button>
@@ -338,10 +337,4 @@
     text-underline-offset: 2px;
   }
 
-  select {
-    border-color: var(--r-border);
-    background: var(--r-bg);
-    color: var(--r-fg);
-    font-size: 13px;
-  }
 </style>

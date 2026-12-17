@@ -1,5 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test'
-import { openPanel } from './settings'
+import { openPanel, choose } from './settings'
 
 type Call = { cmd: string; args: { say?: { text: string; lang: string; voice: string; speed: number; steps: number } } }
 const said = (page: Page) =>
@@ -140,7 +140,7 @@ test('it starts where the reader asks, in the language and style chosen', async 
   const panel = page.getByRole('complementary', { name: 'Read aloud' })
   await panel.getByRole('button', { name: 'Mystery' }).click()
   await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('6')
-  await panel.getByLabel('Language of this book').selectOption('fr')
+  await choose(panel.getByRole('combobox', { name: 'Language of this book' }), 'French')
   await expect.poll(async () => (await said(page)).at(-1)?.lang).toBe('fr')
   await expect(bar(page)).toBeVisible()
 })

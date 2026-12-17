@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openPanel } from './settings'
+import { openPanel, choose } from './settings'
 
 const calls = (page: Page, cmd: string) =>
   page.evaluate((c) => (window as unknown as { __calls: { cmd: string }[] }).__calls.filter((x) => x.cmd === c).length, cmd)
@@ -13,7 +13,7 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
   await panel.getByRole('button', { name: 'Turn on downloads' }).click()
 
   // Every language is there, with the reader's own first.
-  await expect(panel.getByLabel('Explained in')).toHaveValue('')
+  await expect(panel.getByRole('combobox', { name: 'Explained in' })).toHaveText('Any language')
   await expect(panel.locator('li')).toHaveCount(13)
   await expect(panel.locator('li').first()).toContainText('English')
   await expect(panel.locator('li').first()).toContainText('812,474 words')
@@ -22,9 +22,9 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
   await expect(panel.getByText('Old Galician-Portuguese → English')).toBeVisible()
   await expect(panel.getByText('English → Simple English')).toBeVisible()
   // Both sources in one list, whatever codes they use.
-  await panel.getByLabel('Words in').selectOption('fr')
+  await choose(panel.getByRole('combobox', { name: 'Words in' }), 'French')
   await expect(panel.locator('li')).toHaveCount(3)
-  await panel.getByLabel('Words in').selectOption('de')
+  await choose(panel.getByRole('combobox', { name: 'Words in' }), 'German')
   await expect(panel.locator('li')).toHaveCount(1)
   await expect(panel.locator('li')).toContainText('517,534 words')
   await expect(panel.locator('li')).toContainText('GNU GPL')
@@ -54,7 +54,7 @@ test('a newer edition replaces the old one after asking', async ({ page }) => {
   await openPanel(page, 'Dictionaries')
   const panel = page.locator('#dictionaries')
   await panel.getByRole('button', { name: 'Turn on downloads' }).click()
-  await panel.getByLabel('Explained in').selectOption('es')
+  await choose(panel.getByRole('combobox', { name: 'Explained in' }), 'Spanish')
   await panel.getByRole('button', { name: 'Update' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('2026.12.07')

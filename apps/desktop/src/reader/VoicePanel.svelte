@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   // Reading aloud: the download of the voices, and how they sound. In the
   // reader it comes in tabs; in Settings, side by side.
   import { onDestroy, onMount } from 'svelte'
@@ -157,13 +158,15 @@
 
     {#if book}
       <Group title={tr('This book')}>
-        <label class="field">
+        <div class="field">
           <span>{tr('Language of this book')}</span>
-          <select value={v.languages[book.id] ?? ''} onchange={(e) => setLanguage(e.currentTarget.value)}>
-            <option value="">{bookLanguage ? tr('Automatic ({language})', { language: languageName(bookLanguage) }) : tr('Automatic')}</option>
-            {#each languages as l (l.code)}<option value={l.code}>{l.name}</option>{/each}
-          </select>
-        </label>
+          <Select
+            label={tr('Language of this book')}
+            value={v.languages[book.id] ?? ''}
+            options={[{ value: '', label: bookLanguage ? tr('Automatic ({language})', { language: languageName(bookLanguage) }) : tr('Automatic') }, ...languages.map((l) => ({ value: l.code, label: l.name }))]}
+            onchange={setLanguage}
+          />
+        </div>
       </Group>
     {/if}
   {/if}
@@ -582,11 +585,8 @@
     color: var(--r-muted);
   }
 
-  select {
+  .field :global(.select) {
     width: 100%;
-    border-color: var(--r-border);
-    background: var(--r-bg);
-    color: var(--r-fg);
   }
 
   .off {

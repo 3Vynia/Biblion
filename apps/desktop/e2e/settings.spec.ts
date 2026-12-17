@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openPanel } from './settings'
+import { openPanel, choose } from './settings'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
@@ -197,7 +197,7 @@ test('comics, audiobooks and the goal are set under Reading', async ({ page }) =
   await reading.getByRole('tab', { name: /Comics and manga/ }).click()
   await reading.getByRole('button', { name: 'Manga (right to left)' }).click()
   await reading.getByRole('tab', { name: /Audiobooks/ }).click()
-  await reading.getByRole('combobox', { name: 'Speed' }).selectOption('1.5')
+  await choose(reading.getByRole('combobox', { name: 'Speed' }), '1.5×')
   await reading.getByRole('spinbutton', { name: 'Books to finish each year' }).fill('40')
   await page.keyboard.press('Tab')
   const saved = (cmd: string) =>

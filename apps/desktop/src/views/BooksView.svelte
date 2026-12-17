@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   // Any list of books: a section (reading now, favourites…), an author, a
   // series, a collection, a format, or search results.
   import { msg, tr, trn } from '../lib/i18n.svelte'
@@ -238,26 +239,18 @@
         >
       {/if}
       <FilterBar base={filter} value={extra} onchange={(v) => (extra = v)} />
-      <label class="sort">
-        <span class="muted">{tr('Sort')}</span>
-        {#if text.trim()}
-          <select
-            value={useRelevance ? 'relevance' : sort}
-            onchange={(e) => {
-              const v = e.currentTarget.value as SortBy
-              useRelevance = v === 'relevance'
-              if (!useRelevance) sort = v
-            }}
-          >
-            <option value="relevance">{tr('Relevance')}</option>
-            {#each SORTS as s (s.value)}<option value={s.value}>{tr(s.label)}</option>{/each}
-          </select>
-        {:else}
-          <select bind:value={sort}>
-            {#each SORTS as s (s.value)}<option value={s.value}>{tr(s.label)}</option>{/each}
-          </select>
-        {/if}
-      </label>
+      <div class="sort">
+        <Select
+          label={tr('Sort')}
+          inline
+          value={text.trim() && useRelevance ? 'relevance' : sort}
+          options={[...(text.trim() ? [{ value: 'relevance' as const, label: tr('Relevance') }] : []), ...SORTS.map((s) => ({ value: s.value, label: tr(s.label) }))]}
+          onchange={(v) => {
+            useRelevance = v === 'relevance'
+            if (v !== 'relevance') sort = v
+          }}
+        />
+      </div>
     </div>
   </header>
 
@@ -406,10 +399,6 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-  }
-
-  .sort select {
-    max-width: 170px;
   }
 
   .subtitle {

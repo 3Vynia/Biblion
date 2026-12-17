@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   import { formatList, formatNumber, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
@@ -442,10 +443,7 @@
       {@render head('appearance', tr('Appearance'))}
       <div class="card">
         <SettingRow label={tr('Language')} description={tr('Menus, buttons and messages. Your books stay as they are.')}>
-          <select id="language" aria-label={tr('Language')} value={ui.value.language} onchange={(e) => ui.update({ language: e.currentTarget.value })}>
-            <option value="system">{tr('Same as the system')}</option>
-            {#each LANGUAGES as l (l.code)}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
-          </select>
+          <Select id="language" label={tr('Language')} value={ui.value.language} options={[{ value: 'system', label: tr('Same as the system') }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.name, lang: l.code }))]} onchange={(language) => ui.update({ language })} />
         </SettingRow>
         <SettingRow label={tr('Theme')} description={tr('Follow the system, or keep Biblion light or dark.')} wide>
           <div class="themes" role="radiogroup" aria-label={tr('Theme')}>
@@ -1079,7 +1077,7 @@
     background: var(--surface);
   }
 
-  .card :is(button:not(.swatch, .theme-card), select, input) {
+  .card :is(button:not(.swatch, .theme-card, .select), input) {
     border-radius: 9px;
   }
 

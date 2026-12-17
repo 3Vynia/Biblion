@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './Select.svelte'
   // Free dictionaries to download from Wiktionary and FreeDict, by language.
   import { i18n, msg, tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
@@ -90,21 +91,15 @@
   </div>
 {:else}
   <div class="filters">
-    <label>
+    <div class="pick">
       <span>{tr('Words in')}</span>
-      <select bind:value={store.from}>
-        <option value="">{tr('Any language')}</option>
-        {#each froms as l (l.code)}<option value={l.code}>{l.name}</option>{/each}
-      </select>
-    </label>
+      <Select label={tr('Words in')} value={store.from} options={[{ value: '', label: tr('Any language') }, ...froms.map((l) => ({ value: l.code, label: l.name }))]} onchange={(v) => (store.from = v)} />
+    </div>
     <span class="arrow" aria-hidden="true"><Icon name="arrowRight" size={16} /></span>
-    <label>
+    <div class="pick">
       <span>{tr('Explained in')}</span>
-      <select bind:value={store.to}>
-        <option value="">{tr('Any language')}</option>
-        {#each tos as l (l.code)}<option value={l.code}>{l.name}</option>{/each}
-      </select>
-    </label>
+      <Select label={tr('Explained in')} value={store.to} options={[{ value: '', label: tr('Any language') }, ...tos.map((l) => ({ value: l.code, label: l.name }))]} onchange={(v) => (store.to = v)} />
+    </div>
     <span class="count">{trn(shown.length, '{n} dictionary', '{n} dictionaries')}</span>
   </div>
   <ul>
@@ -222,7 +217,7 @@
     padding: 16px 0 14px;
   }
 
-  .filters label {
+  .pick {
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -230,10 +225,8 @@
     color: var(--muted);
   }
 
-  .filters select {
-    width: 190px;
-    color: var(--text);
-    font-size: 14px;
+  .pick :global(.select) {
+    width: 200px;
   }
 
   .arrow {

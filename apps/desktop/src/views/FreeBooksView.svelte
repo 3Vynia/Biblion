@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   // Finds free books (Project Gutenberg) and audiobooks (LibriVox) and adds
   // them to the library. Nothing is asked for until a source is turned on and
   // the user searches; covers are only fetched for the book being looked at.
@@ -125,10 +126,15 @@
         <Icon name="search" size={16} />
         <input bind:this={field} bind:value={free.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
       </label>
-      <select bind:value={free.language} aria-label={tr('Language')} onchange={() => free.shown && search()}>
-        <option value="">{tr('Any language')}</option>
-        {#each LANGUAGES as l (l)}<option value={l}>{languageName(l)}</option>{/each}
-      </select>
+      <Select
+        label={tr('Language')}
+        value={free.language}
+        options={[{ value: '', label: tr('Any language') }, ...LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))]}
+        onchange={(v) => {
+          free.language = v
+          if (free.shown) search()
+        }}
+      />
       <button class="primary" type="submit" disabled={free.searching}>{free.text.trim() ? tr('Search') : tr('Most popular')}</button>
     </form>
 

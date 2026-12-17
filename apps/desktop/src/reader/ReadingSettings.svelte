@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   // Settings → Reading: one tab for each kind of book, its settings next to
   // a page that shows them as they change.
   import Icon, { type IconName } from '../components/Icon.svelte'
@@ -81,11 +82,7 @@
         <Group title={tr('Listening')}>
           <label class="row">
             <span>{tr('Speed')}<small>{tr('How fast audiobooks are read to you.')}</small></span>
-            <select aria-label={tr('Speed')} value={player.speed} onchange={(e) => player.setSpeed(Number(e.currentTarget.value))}>
-              {#each [...new Set([...SPEEDS, player.speed])].sort((a, b) => a - b) as speed (speed)}
-                <option value={speed}>{formatNumber(speed)}×</option>
-              {/each}
-            </select>
+            <Select compact label={tr('Speed')} value={player.speed} options={[...new Set([...SPEEDS, player.speed])].sort((a, b) => a - b).map((speed) => ({ value: speed, label: `${formatNumber(speed)}×` }))} onchange={(v) => player.setSpeed(v)} />
           </label>
           <Slider label={tr('Going back')} value={ui.value.listenBack} min={5} max={120} step={5} initial={15} shown={tr('{n} s', { n: ui.value.listenBack })} onchange={(listenBack) => ui.update({ listenBack })} />
           <Slider label={tr('Going forward')} value={ui.value.listenForward} min={10} max={300} step={5} initial={30} shown={tr('{n} s', { n: ui.value.listenForward })} onchange={(listenForward) => ui.update({ listenForward })} />

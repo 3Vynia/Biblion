@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './settings'
 
 const sortsSent = (page: Page) =>
   page.evaluate(() =>
@@ -19,13 +20,37 @@ test('changing the sort order reloads the list', async ({ page }) => {
   const firstTitle = page.locator('.cell .caption .title').first()
   await expect(firstTitle).toHaveText('Abyss of the abyss 1')
 
-  await page.selectOption('.sort select', 'added_desc')
+  await choose(page.getByRole('combobox', { name: 'Sort' }), 'Recently added')
   await expect.poll(async () => (await sortsSent(page)).at(-1)).toBe('added_desc')
   await expect(page.locator('.cell .caption .title').nth(1)).toHaveText('Silence of the river 2')
 
-  await page.selectOption('.sort select', 'author')
+  await choose(page.getByRole('combobox', { name: 'Sort' }), 'Author')
   await expect.poll(async () => (await sortsSent(page)).at(-1)).toBe('author')
   await expect(page.locator('.cell').first()).toBeVisible()
+})
+
+test('the drop-down lists work with the keyboard and show whole names', async ({ page }) => {
+  await page.getByRole('button', { name: /^Books/ }).click()
+  const sort = page.getByRole('combobox', { name: 'Sort' })
+  await sort.focus()
+  await page.keyboard.press('ArrowDown')
+  const list = page.getByRole('listbox', { name: 'Sort' })
+  await expect(list).toBeVisible()
+  await expect(list.getByRole('option', { selected: true })).toHaveText('Title')
+  await page.keyboard.type('se') // jumps to Series
+  await page.keyboard.press('Enter')
+  await expect(list).toHaveCount(0)
+  await expect(sort).toBeFocused()
+  await expect.poll(async () => (await sortsSent(page)).at(-1)).toBe('series')
+  // Escape closes it without a change; a click away too.
+  await sort.click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(sort).toContainText('Series')
+  await sort.click()
+  await page.mouse.click(5, 400)
+  await expect(list).toHaveCount(0)
 })
 
 test('sidebar sections filter the books', async ({ page }) => {
