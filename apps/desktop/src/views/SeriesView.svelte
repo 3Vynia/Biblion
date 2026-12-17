@@ -3,18 +3,39 @@
   import { untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
+  import ViewSearch from '../components/ViewSearch.svelte'
   import { api } from '../lib/api'
   import { formatCount, placeholderHue } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import { nav, seriesRoute } from '../lib/nav.svelte'
-  import { PageCache } from '../lib/pageCache'
+  import { PageCache, type Fetcher } from '../lib/pageCache'
 
   type Entry = [string, number]
 
+  let filter = $state('')
   let version = $state(0)
-  const cache = new PageCache<Entry>((offset, limit) => api.listSeries(offset, limit), () => untrack(() => version++), 100)
+  let list = $state<VirtualList<Entry>>()
+
+  const fetcher = (text: string): Fetcher<Entry> => (offset, limit) => api.listSeries(text.trim() || null, offset, limit)
+  const cache = new PageCache<Entry>(fetcher(''), () => untrack(() => version++), 100)
   const total = $derived.by(() => (void version, cache.total))
+
+  let first = true
+  $effect(() => {
+    const f = fetcher(filter)
+    if (first) {
+      first = false
+      return
+    }
+    const t = setTimeout(() => {
+      untrack(() => {
+        cache.reset(f)
+        list?.scrollToTop()
+      })
+    }, 150)
+    return () => clearTimeout(t)
+  })
 
   let lastRevision = untrack(() => library.revision)
   $effect(() => {
@@ -32,13 +53,14 @@
       <h1>{tr('Series')}</h1>
     </div>
     <span class="count">{total !== null ? trn(total, '{n} series||one', '{n} series') : ''}</span>
+    <ViewSearch bind:value={filter} label={tr('Search series')} />
   </header>
 
   <div class="content">
     {#if total === 0}
-      <p class="empty">{tr('No series yet. Books with series information (EPUB, comics) appear here.')}</p>
+      <p class="empty">{filter.trim() ? tr('No series match “{text}”.', { text: filter.trim() }) : tr('No series yet. Books with series information (EPUB, comics) appear here.')}</p>
     {:else}
-      <VirtualList {cache} {version} rowHeight={64}>
+      <VirtualList bind:this={list} {cache} {version} rowHeight={64}>
         {#snippet row([name, count]: Entry)}
           <button class="entry" onclick={() => nav.go(seriesRoute(name))}>
             <span class="stack" style:--hue={placeholderHue(name)} aria-hidden="true">

@@ -124,7 +124,7 @@
     <form onsubmit={search} in:rise={{ y: 6, delay: 40 }}>
       <label class="field">
         <Icon name="search" size={16} />
-        <input bind:this={field} bind:value={free.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
+        <input bind:this={field} data-view-search bind:value={free.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
       </label>
       <Select
         label={tr('Language')}

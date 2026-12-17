@@ -221,7 +221,7 @@
             {#if feed?.search}
               <form class="find" onsubmit={search} role="search">
                 <Icon name="search" size={15} />
-                <input type="search" bind:value={words} placeholder={tr('Search this catalog')} aria-label={tr('Search this catalog')} spellcheck="false" />
+                <input type="search" data-view-search bind:value={words} placeholder={tr('Search this catalog')} aria-label={tr('Search this catalog')} spellcheck="false" />
               </form>
             {/if}
           </div>

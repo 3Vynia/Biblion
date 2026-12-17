@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
+  import ViewSearch from '../components/ViewSearch.svelte'
   import { api } from '../lib/api'
   import { formatCount, placeholderHue } from '../lib/format'
   import { library } from '../lib/library.svelte'
@@ -57,15 +58,12 @@
       <h1>{tr('Authors')}</h1>
     </div>
     <span class="count">{total !== null ? trn(total, '{n} author', '{n} authors') : ''}</span>
-    <div class="filter">
-      <Icon name="search" size={16} />
-      <input placeholder={tr('Filter by name')} bind:value={filter} spellcheck="false" />
-    </div>
+    <ViewSearch bind:value={filter} label={tr('Search authors')} />
   </header>
 
   <div class="content">
     {#if total === 0}
-      <p class="empty">{filter.trim() ? tr('No authors starting with “{text}”.', { text: filter.trim() }) : tr('No authors.')}</p>
+      <p class="empty">{filter.trim() ? tr('No authors match “{text}”.', { text: filter.trim() }) : tr('No authors.')}</p>
     {:else}
       <VirtualList bind:this={list} {cache} {version} rowHeight={64}>
         {#snippet row(a: AuthorEntry)}
@@ -119,24 +117,7 @@
     padding-top: 14px;
   }
 
-  .filter {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: var(--surface);
-    color: var(--muted);
-  }
 
-  .filter input {
-    border: none;
-    background: transparent;
-    padding: 7px 2px;
-    width: 180px;
-    outline: none;
-  }
 
   .content {
     flex: 1;

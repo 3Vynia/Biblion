@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ViewSearch from '../components/ViewSearch.svelte'
   // Every highlight, note and bookmark in the library, newest first. Loads
   // more as you scroll; a click opens the book at that exact place.
   import { tr, trn } from '../lib/i18n.svelte'
@@ -111,10 +112,7 @@
       <h1>{tr('Notes')}</h1>
     </div>
     <span class="count">{total !== null ? trn(total, '{n} item', '{n} items') : ''}</span>
-    <div class="search">
-      <Icon name="search" size={15} />
-      <input placeholder={tr('Search quotes and notes')} bind:value={search} spellcheck="false" />
-    </div>
+    <ViewSearch bind:value={search} label={tr('Search quotes and notes')} />
   </header>
 
   <div class="filters" in:rise={{ y: 6, delay: 40 }}>
@@ -232,24 +230,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .search {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: var(--surface);
-    color: var(--muted);
-  }
 
-  .search input {
-    width: 220px;
-    border: none;
-    background: transparent;
-    padding: 7px 2px;
-    outline: none;
-  }
 
   .filters {
     display: flex;

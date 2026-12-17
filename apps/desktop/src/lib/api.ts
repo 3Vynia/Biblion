@@ -120,7 +120,7 @@ export const api = {
   stats: () => invoke<LibraryStats>('stats'),
   listAuthors: (prefix: string | null, offset: number, limit: number) =>
     invoke<Page<AuthorEntry>>('list_authors', { prefix, offset, limit }),
-  listSeries: (offset: number, limit: number) => invoke<Page<[string, number]>>('list_series', { offset, limit }),
+  listSeries: (text: string | null, offset: number, limit: number) => invoke<Page<[string, number]>>('list_series', { text, offset, limit }),
 
   setFavorite: (id: BookId, favorite: boolean) => invoke<void>('set_favorite', { id, favorite }),
   listShelves: () => invoke<Shelf[]>('list_shelves'),

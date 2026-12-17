@@ -89,7 +89,7 @@ test('in a narrow window the book panel floats and the grid keeps its columns', 
 
 test('going to another section ends the search', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  const box = page.getByRole('searchbox')
+  const box = page.locator('#search')
   const sidebar = page.locator('.sidebar')
   await box.fill('abyss')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/abyss|Search/i)

@@ -22,6 +22,11 @@ const FORMATS: Format[] = ['epub', 'epub', 'epub', 'pdf', 'mobi', 'azw3', 'cbz',
 const WORDS = ['Abyss', 'Garden', 'Storm', 'River', 'Night', 'Island', 'Wolf', 'Silence', 'Border', 'Mirror', 'Labyrinth', 'Salt']
 
 // `?showcase` fills the library with well-known books, for screenshots.
+/** As the real library: any case, accents aside, anywhere in the name. */
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const named = (name: string, text: string | null) => fold(name).includes(fold((text ?? '').trim()))
+const starts = (name: string, text: string | null) => fold(name).startsWith(fold((text ?? '').trim()))
+
 export const SHOWCASE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('showcase')
 type Pick = [title: string, author: string, series: string | null, index: number | null, tags: string[], format: Format]
 const CLASSICS: Pick[] = [
@@ -760,14 +765,13 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
         by_format: (['epub', 'pdf', 'mobi', 'azw3', 'cbz', 'cbr', 'fb2', 'docx', 'djvu', 'audio'] as Format[]).map((f) => [f, count((r) => r.format === f)]),
       }
     case 'list_authors': {
-      const prefix = ((args.prefix as string | null) ?? '').toLowerCase()
       const items = AUTHORS.map((name, i) => ({ id: i + 1, name, book_count: count((r) => r.authors[0] === name) })).filter((a) =>
-        a.name.toLowerCase().startsWith(prefix),
-      )
+        named(a.name, args.prefix as string | null),
+      ).sort((a, b) => Number(starts(b.name, args.prefix as string | null)) - Number(starts(a.name, args.prefix as string | null)))
       return { items: items.slice(args.offset as number, (args.offset as number) + (args.limit as number)), total: items.length, offset: args.offset }
     }
     case 'list_series': {
-      const names = [...new Set(rows.map((r) => r.series).filter((s): s is string => !!s))].sort()
+      const names = [...new Set(rows.map((r) => r.series).filter((s): s is string => !!s))].filter((s) => named(s, args.text as string | null)).sort()
       const items = names.map((n) => [n, count((r) => r.series === n)])
       return { items: items.slice(args.offset as number, (args.offset as number) + (args.limit as number)), total: items.length, offset: args.offset }
     }
@@ -811,9 +815,9 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return null
     }
     case 'list_tags': {
-      const prefix = ((args.prefix as string | null) ?? '').toLowerCase()
-      const items = SUBJECTS.filter((s) => s.toLowerCase().startsWith(prefix))
+      const items = SUBJECTS.filter((s) => named(s, args.prefix as string | null))
         .sort()
+        .sort((a, b) => Number(starts(b, args.prefix as string | null)) - Number(starts(a, args.prefix as string | null)))
         .map((name, i) => ({ id: i + 1, name, book_count: count((r) => r.tags.includes(name)) }))
       return { items: items.slice(args.offset as number, (args.offset as number) + (args.limit as number)), total: items.length, offset: args.offset }
     }

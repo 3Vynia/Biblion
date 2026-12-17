@@ -405,6 +405,7 @@
       <Icon name="search" size={15} />
       <input
         id="settings-search"
+        data-view-search
         type="search"
         placeholder={tr('Search settings')}
         aria-label={tr('Search settings')}
@@ -527,6 +528,12 @@
           description={tr('Show only icons in the sidebar. Toggle it any time with Ctrl+B.')}
           checked={ui.value.sidebarCollapsed}
           onchange={(v) => ui.update({ sidebarCollapsed: v })}
+        />
+        <Switch
+          label={tr('Library search always visible')}
+          description={tr('Off, the bar stays out of the way and opens with Ctrl+K. Each screen keeps its own search, with Ctrl+F.')}
+          checked={ui.value.searchAlways}
+          onchange={(v) => ui.update({ searchAlways: v })}
         />
         <Switch
           label={tr('Animations')}

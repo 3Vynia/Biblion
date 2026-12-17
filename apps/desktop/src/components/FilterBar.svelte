@@ -172,7 +172,7 @@
               <span>{t.name}</span><span class="n">{formatCount(t.book_count)}</span>
             </button>
           {:else}
-            <p class="empty">{subjectQuery.trim() ? tr('No subjects starting with “{text}”.', { text: subjectQuery.trim() }) : tr('No subjects in this library yet.')}</p>
+            <p class="empty">{subjectQuery.trim() ? tr('No subjects match “{text}”.', { text: subjectQuery.trim() }) : tr('No subjects in this library yet.')}</p>
           {/each}
           {#if subjectsTotal > subjects.length}
             <p class="empty">{tr('{n} more — keep typing to narrow down.', { n: formatCount(subjectsTotal - subjects.length) })}</p>

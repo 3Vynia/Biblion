@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from '../components/Select.svelte'
+  import ViewSearch from '../components/ViewSearch.svelte'
   // Any list of books: a section (reading now, favourites…), an author, a
   // series, a collection, a format, or search results.
   import { msg, tr, trn } from '../lib/i18n.svelte'
@@ -59,7 +60,7 @@
   const onlyAudio = $derived(filter.media === 'audiobooks' || media === 'audiobooks')
 
   const nothing = $derived.by(() => {
-    const searched = text.trim()
+    const searched = typed
     if (searched) return onlyAudio ? tr('No audiobooks match “{text}”.', { text: searched }) : tr('No books match “{text}”.', { text: searched })
     if (Object.keys(extra).length) return onlyAudio ? tr('No audiobooks match these filters.') : tr('No books match these filters.')
     return tr('Nothing here yet.')
@@ -140,7 +141,16 @@
   const FEW = 5
   let correction = $state<{ from: string; text: string; total: number; replaces: boolean } | null>(null)
   let checked = $state('')
-  const typed = $derived(text.trim())
+  // The screen's own search, when the library-wide one is not what is shown.
+  const global = untrack(() => !!text.trim())
+  let mine = $state('')
+  let mineSoon = $state('')
+  $effect(() => {
+    const v = mine.trim()
+    const t = setTimeout(() => (mineSoon = v), 180)
+    return () => clearTimeout(t)
+  })
+  const typed = $derived(text.trim() || mineSoon)
   const fixed = $derived(correction?.from === typed ? correction : null)
   /** What is really searched: the corrected words when the typed ones find nothing. */
   const searched = $derived(fixed?.replaces ? fixed.text : typed)
@@ -211,7 +221,7 @@
     <div class="heading">
       <div class="titles">
         {#if subtitle}<span class="subtitle">{subtitle}</span>{/if}
-        <h1>{searched ? tr('Results for “{searched}”', { searched }) : title}</h1>
+        <h1>{searched && global ? tr('Results for “{searched}”', { searched }) : title}</h1>
       </div>
       <span class="count">
         {#if total !== null}{onlyAudio ? trn(total, '{n} audiobook', '{n} audiobooks') : trn(total, '{n} book', '{n} books')}{/if}
@@ -238,13 +248,14 @@
           ><Icon name="trash" size={16} /></button
         >
       {/if}
+      {#if !global}<ViewSearch bind:value={mine} label={tr('Search in {name}', { name: title })} />{/if}
       <FilterBar base={filter} value={extra} onchange={(v) => (extra = v)} />
       <div class="sort">
         <Select
           label={tr('Sort')}
           inline
-          value={text.trim() && useRelevance ? 'relevance' : sort}
-          options={[...(text.trim() ? [{ value: 'relevance' as const, label: tr('Relevance') }] : []), ...SORTS.map((s) => ({ value: s.value, label: tr(s.label) }))]}
+          value={typed && useRelevance ? 'relevance' : sort}
+          options={[...(typed ? [{ value: 'relevance' as const, label: tr('Relevance') }] : []), ...SORTS.map((s) => ({ value: s.value, label: tr(s.label) }))]}
           onchange={(v) => {
             useRelevance = v === 'relevance'
             if (v !== 'relevance') sort = v
@@ -259,7 +270,7 @@
       {#if fixed.replaces}
         {tr('Nothing matches “{from}”. These are the results for', { from: fixed.from })} <strong>{fixed.text}</strong>.
       {:else}
-        {tr('Did you mean')} <button class="link" onclick={() => onsearch?.(fixed.text)}>{fixed.text}</button>? ({trn(fixed.total, '{n} book', '{n} books')})
+        {tr('Did you mean')} <button class="link" onclick={() => (global ? onsearch?.(fixed.text) : (mine = fixed.text))}>{fixed.text}</button>? ({trn(fixed.total, '{n} book', '{n} books')})
       {/if}
     </p>
   {/if}
@@ -271,7 +282,7 @@
       <!-- Checking the spelling before saying there is nothing. -->
     {:else if total === 0}
       <div class="empty" in:rise>
-        <Icon name={text.trim() ? 'search' : onlyAudio ? 'headphones' : 'books'} size={34} strokeWidth={1.4} />
+        <Icon name={typed ? 'search' : onlyAudio ? 'headphones' : 'books'} size={34} strokeWidth={1.4} />
         <p>
           {nothing}
         </p>
