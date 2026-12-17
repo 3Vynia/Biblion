@@ -465,6 +465,18 @@ export interface VoiceSay {
 
 export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog'
 
+/** A download service with a folder of its own. */
+export type FolderService = 'gutenberg' | 'librivox' | 'catalog'
+
+export interface FolderInfo {
+  service: FolderService
+  folder: string | null
+  /** There and reachable (a drive can be unplugged). */
+  available: boolean
+  /** Where earlier downloads already are, or a new folder. */
+  suggested: string
+}
+
 /** An OPDS catalog the user added. Its password never comes back. */
 export interface CatalogInfo {
   id: string

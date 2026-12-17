@@ -54,6 +54,8 @@ import type {
   SourceResults,
   VoiceSay,
   VoiceStatus,
+  FolderInfo,
+  FolderService,
 } from './types'
 
 export const api = {
@@ -63,6 +65,8 @@ export const api = {
 
   /** Folders with audiobooks; audio anywhere else is not a book. */
   getAudioRoots: () => invoke<string[]>('get_audio_roots'),
+  downloadFolders: () => invoke<FolderInfo[]>('download_folders'),
+  setDownloadFolder: (service: FolderService, path: string) => invoke<FolderInfo[]>('set_download_folder', { service, path }),
   addAudioRoot: (path: string) => invoke<string[]>('add_audio_root', { path }),
   removeAudioRoot: (path: string) => invoke<string[]>('remove_audio_root', { path }),
   audioBook: (id: BookId) => invoke<AudioBookInfo>('audio_book', { id }),
@@ -250,6 +254,9 @@ const BACKEND = [
   msg('Cannot save the file: {reason}'),
   msg('Cannot save the book: {reason}'),
   msg('The folder {path} is not available'),
+  msg('Choose where these downloads go, in Settings → Library'),
+  msg('Biblion keeps its own data there; choose another folder'),
+  msg('Cannot make the folder {path}: {reason}'),
   msg('Could not reach {site}: {reason}'),
   msg('{site} has nothing for this book'),
   msg('{site} asks to slow down. Try again in a minute.'),

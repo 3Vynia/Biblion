@@ -2,6 +2,7 @@
 // cut, and after closing Biblion.
 
 import { api } from './api'
+import { folders, isFolderService } from './folders.svelte'
 import { confirm } from './dialog.svelte'
 import { tr } from './i18n.svelte'
 import type { DownloadItem, DownloadKind } from './types'
@@ -70,7 +71,9 @@ class Downloads {
     return this.speed[keyOf(d)] ?? 0
   }
 
-  add(kind: DownloadKind, id: string, title: string, total: number) {
+  /** Asks where its service keeps things first, the first time. */
+  async add(kind: DownloadKind, id: string, title: string, total: number) {
+    if (isFolderService(kind) && !(await folders.ensure(kind))) return
     return api.addDownload(kind, id, title, total)
   }
 

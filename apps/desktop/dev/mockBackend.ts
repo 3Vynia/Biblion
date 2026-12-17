@@ -519,6 +519,18 @@ async function instrumentMock(name: string) {
   })
 }
 let audioRoots: string[] = []
+// Chosen already, unless the page asks to start without (?nofolders).
+const downloadFolders: Record<string, string> =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofolders')
+    ? {}
+    : { gutenberg: '/books/Project Gutenberg', librivox: '/audio/LibriVox', catalog: '/books/Catalogs' }
+const folderInfo = () =>
+  (['gutenberg', 'librivox', 'catalog'] as const).map((service) => ({
+    service,
+    folder: downloadFolders[service] ?? null,
+    available: true,
+    suggested: { gutenberg: '/books/Project Gutenberg', librivox: '/home/ana/Biblion/LibriVox', catalog: '/books/Catalogs' }[service],
+  }))
 const MOCK_TRACKS = ['Morning light', 'Slow river', 'Reading by the window', 'Night garden'].map((title, index) => ({
   index,
   url: `/dev/fixtures/music.wav?track=${index}`,
@@ -729,6 +741,12 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'add_root':
     case 'remove_root':
       return ['/books']
+    case 'download_folders':
+      return folderInfo()
+    case 'set_download_folder':
+      downloadFolders[args.service as string] = args.path as string
+      if (args.service === 'librivox' && !audioRoots.some((r) => (args.path as string).startsWith(r))) audioRoots = [...audioRoots, args.path as string]
+      return folderInfo()
     case 'get_audio_roots':
       return audioRoots
     case 'add_audio_root':

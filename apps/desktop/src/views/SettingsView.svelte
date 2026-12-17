@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { folders, SERVICES } from '../lib/folders.svelte'
   import Select from '../components/Select.svelte'
   import { formatList, formatNumber, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
@@ -24,7 +25,7 @@
   import { engineOf } from '../lib/narrator/catalog'
   import { STYLES } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
-  import type { AutoBackup, DictionaryInfo } from '../lib/types'
+  import type { AutoBackup, DictionaryInfo, FolderInfo } from '../lib/types'
   import { backUpNow, describe, exportNotes, pickBackupFile, restoreFrom } from '../lib/backup'
   import { sceneName } from '../lib/ambience/settings'
   import { ambience } from '../lib/ambience/store.svelte'
@@ -251,6 +252,7 @@
     api.getAutoBackup().then((v) => (autoBackup = v)).catch(() => {})
     api.listAutoBackups().then((v) => (autoBackups = v)).catch(() => {})
     api.getAudioRoots().then((v) => (audioRoots = v)).catch(() => {})
+    folders.load().catch(() => {})
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     dictionaries.load()
     voices.load()
@@ -295,6 +297,30 @@
       onrootschange(await api.removeRoot(path))
     } catch (e) {
       folderError = errorMessage(e)
+    }
+  }
+
+  let folderServiceError = $state<string | null>(null)
+
+  /** Changing a service's folder: asked first, nothing already there moves. */
+  async function chooseDownloadFolder(f: FolderInfo, path?: string) {
+    folderServiceError = null
+    const name = tr(SERVICES[f.service].name)
+    const picked = path ?? (await open({ directory: true, multiple: false, title: tr('Where should {service} go?', { service: name }) }))
+    if (typeof picked !== 'string') return
+    if (f.folder) {
+      const ok = await confirm({
+        title: tr('Change the folder of {service}?', { service: name }),
+        message: tr('New downloads go to {path}. What was downloaded before stays where it is, and stays in your library.', { path: picked }),
+        confirmLabel: tr('Change folder'),
+      })
+      if (!ok) return
+    }
+    try {
+      await folders.set(f.service, picked)
+      audioRoots = await api.getAudioRoots()
+    } catch (e) {
+      folderServiceError = errorMessage(e)
     }
   }
 
@@ -583,6 +609,29 @@
         <div class="buttons">
           <button onclick={addAudioFolder} disabled={scan.running}><Icon name="plus" size={15} /> {tr('Add audiobook folder…')}</button>
         </div>
+      </div>
+
+      <h3>{tr('Download folders')}</h3>
+      <div class="card">
+        <p class="hint">{tr('Each service that downloads keeps what it brings in a folder of its own, and Biblion names everything inside. A folder outside your library joins it.')}</p>
+        {#each folders.list as f (f.service)}
+          {@const s = SERVICES[f.service]}
+          <div class="folder service">
+            <span class="chip"><Icon name={s.icon} size={16} /></span>
+            <span class="where">
+              <strong>{tr(s.name)}</strong>
+              {#if f.folder}
+                <span class="path" title={f.folder}>{f.folder}</span>
+                {#if !f.available}<small class="error">{tr('Not available now: is the drive connected?')}</small>{:else}<small>{tr(s.layout)}</small>{/if}
+              {:else}
+                <small>{tr('Not chosen yet. Suggested: {path}', { path: f.suggested })}</small>
+              {/if}
+            </span>
+            {#if !f.folder}<button class="ghost" onclick={() => chooseDownloadFolder(f, f.suggested)}>{tr('Use the suggested one')}</button>{/if}
+            <button onclick={() => chooseDownloadFolder(f)}>{f.folder ? tr('Change…') : tr('Choose…')}</button>
+          </div>
+        {/each}
+        {#if folderServiceError}<p class="error">{folderServiceError}</p>{/if}
       </div>
 
       <h3>{tr('Keeping up to date')}</h3>
@@ -1284,6 +1333,28 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
     color: var(--muted);
+  }
+
+  .service .where {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .service strong {
+    color: var(--text);
+    font-size: 13.5px;
+  }
+
+  .service .path {
+    flex: none;
+  }
+
+  .service small {
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
   }
 
   .chip {

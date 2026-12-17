@@ -34,6 +34,8 @@
   import EmbedStatus from './components/EmbedStatus.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
+  import FolderAsk from './components/FolderAsk.svelte'
+  import { folders } from './lib/folders.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
   import { api, errorMessage } from './lib/api'
@@ -56,6 +58,14 @@
   let searchOpen = $state(false)
   let searchField = $state<HTMLInputElement>()
   const searchShown = $derived(ui.value.searchAlways || searchOpen || !!searchInput)
+
+  // A download folder can join the library: show the folders again.
+  let rootsSeen = folders.rootsChanged
+  $effect(() => {
+    if (folders.rootsChanged === rootsSeen) return
+    rootsSeen = folders.rootsChanged
+    api.getRoots().then((r) => (roots = r)).catch(() => {})
+  })
 
   let searchCalls = layout.searchCalls
   $effect(() => {
@@ -409,6 +419,7 @@
 {/if}
 
 <ConfirmDialog />
+<FolderAsk />
 <ShortcutsHelp />
 
 <EmbedStatus />

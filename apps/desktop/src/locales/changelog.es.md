@@ -30,6 +30,7 @@
 - Listas desplegables propias de Biblion, que muestran los nombres enteros y se manejan con el teclado.
 - Ventanas estrechas: la barra lateral se queda en iconos, y Ajustes, Catálogos y el reproductor de audiolibros se reorganizan para caber.
 - Las notas se iluminan despacio con su propio color al pasar el puntero.
+- **Una carpeta para cada servicio de descarga.** Antes de la primera descarga de Project Gutenberg, LibriVox o un catálogo, Biblion pregunta dónde guardarla y recomienda una carpeta (la de las descargas anteriores, si las hay). Dentro, pone nombre a todo por autor y título. *Ajustes → Biblioteca* las muestra y permite cambiarlas; lo descargado antes se queda donde está.
 
 ### Fixed
 
