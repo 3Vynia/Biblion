@@ -7,6 +7,7 @@
 //! - FTS5 with `remove_diacritics 2`: "garcia" matches "García".
 //! - One index per UI sort order, so pagination costs O(page).
 
+use rusqlite::functions::FunctionFlags;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row, ToSql, Transaction};
 
 use crate::formats::util::{author_sort_key, sort_key};
@@ -339,7 +340,22 @@ pub fn configure(conn: &Connection) -> Result<()> {
          PRAGMA cache_size = -32768;
          PRAGMA mmap_size = 134217728;",
     )?;
+    // fold('Cortázar') = 'cortazar': names are found however they are typed.
+    conn.create_scalar_function("fold", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx| {
+        Ok(ctx.get::<Option<String>>(0)?.map(|s| fold(&s)))
+    })?;
     Ok(())
+}
+
+/// Lower case without accents, to compare names: `fold("Cortázar") == "cortazar"`.
+pub fn fold(s: &str) -> String {
+    crate::formats::util::fold_diacritics(&s.to_lowercase())
+}
+
+/// A LIKE pattern finding `text` anywhere, folded; `%` and `_` are taken as
+/// they are typed, not as wildcards.
+fn anywhere(text: Option<&str>) -> String {
+    format!("%{}%", fold(text.unwrap_or("").trim()).replace(['%', '_'], ""))
 }
 
 pub fn migrate(conn: &mut Connection) -> Result<()> {
@@ -772,12 +788,14 @@ pub fn set_progress(conn: &Connection, id: BookId, locator: &str, percent: f64, 
     Ok(())
 }
 
-pub fn list_authors(conn: &Connection, prefix: Option<&str>, offset: u32, limit: u32) -> Result<Page<AuthorEntry>> {
-    let pattern = format!("{}%", prefix.unwrap_or("").replace(['%', '_'], ""));
-    let total: i64 = conn.query_row("SELECT COUNT(*) FROM authors WHERE name LIKE ?1", [&pattern], |r| r.get(0))?;
+/// Authors whose name holds `text` anywhere, those starting with it first.
+pub fn list_authors(conn: &Connection, text: Option<&str>, offset: u32, limit: u32) -> Result<Page<AuthorEntry>> {
+    let pattern = anywhere(text);
+    let total: i64 = conn.query_row("SELECT COUNT(*) FROM authors WHERE fold(name) LIKE ?1", [&pattern], |r| r.get(0))?;
     let mut stmt = conn.prepare_cached(
         "SELECT a.id, a.name, (SELECT COUNT(*) FROM book_authors ba WHERE ba.author_id = a.id)
-         FROM authors a WHERE a.name LIKE ?1 ORDER BY a.sort_name LIMIT ?2 OFFSET ?3",
+         FROM authors a WHERE fold(a.name) LIKE ?1
+         ORDER BY fold(a.name) LIKE substr(?1, 2) DESC, a.sort_name LIMIT ?2 OFFSET ?3",
     )?;
     let items = stmt
         .query_map(params![pattern, limit.clamp(1, 1000), offset], |r| {
@@ -787,14 +805,20 @@ pub fn list_authors(conn: &Connection, prefix: Option<&str>, offset: u32, limit:
     Ok(Page { items, total: total as u64, offset })
 }
 
-pub fn list_series(conn: &Connection, offset: u32, limit: u32) -> Result<Page<(String, u64)>> {
-    let total: i64 = conn.query_row("SELECT COUNT(DISTINCT series COLLATE NOCASE) FROM books WHERE series IS NOT NULL AND missing = 0", [], |r| r.get(0))?;
+/// Series whose name holds `text` anywhere.
+pub fn list_series(conn: &Connection, text: Option<&str>, offset: u32, limit: u32) -> Result<Page<(String, u64)>> {
+    let pattern = anywhere(text);
+    let total: i64 = conn.query_row(
+        "SELECT COUNT(DISTINCT series COLLATE NOCASE) FROM books WHERE series IS NOT NULL AND missing = 0 AND fold(series) LIKE ?1",
+        [&pattern],
+        |r| r.get(0),
+    )?;
     let mut stmt = conn.prepare_cached(
-        "SELECT series, COUNT(*) FROM books WHERE series IS NOT NULL AND missing = 0
-         GROUP BY series COLLATE NOCASE ORDER BY series COLLATE NOCASE LIMIT ?1 OFFSET ?2",
+        "SELECT series, COUNT(*) FROM books WHERE series IS NOT NULL AND missing = 0 AND fold(series) LIKE ?1
+         GROUP BY series COLLATE NOCASE ORDER BY series COLLATE NOCASE LIMIT ?2 OFFSET ?3",
     )?;
     let items = stmt
-        .query_map(params![limit.clamp(1, 1000), offset], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
+        .query_map(params![pattern, limit.clamp(1, 1000), offset], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?
         .collect::<std::result::Result<_, _>>()?;
     Ok(Page { items, total: total as u64, offset })
 }
@@ -972,10 +996,11 @@ pub fn book_shelves(conn: &Connection, book: BookId) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
-pub fn list_tags(conn: &Connection, prefix: Option<&str>, offset: u32, limit: u32) -> Result<Page<crate::TagEntry>> {
-    let pattern = format!("{}%", prefix.unwrap_or("").replace(['%', '_'], ""));
+/// Subjects whose name holds `text` anywhere, those starting with it first.
+pub fn list_tags(conn: &Connection, text: Option<&str>, offset: u32, limit: u32) -> Result<Page<crate::TagEntry>> {
+    let pattern = anywhere(text);
     let total: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM tags t WHERE t.name LIKE ?1
+        "SELECT COUNT(*) FROM tags t WHERE fold(t.name) LIKE ?1
            AND EXISTS (SELECT 1 FROM book_tags bt JOIN books b ON b.id = bt.book_id WHERE bt.tag_id = t.id AND b.missing = 0)",
         [&pattern],
         |r| r.get(0),
@@ -983,7 +1008,8 @@ pub fn list_tags(conn: &Connection, prefix: Option<&str>, offset: u32, limit: u3
     let mut stmt = conn.prepare_cached(
         "SELECT t.id, t.name, COUNT(*) FROM tags t
            JOIN book_tags bt ON bt.tag_id = t.id JOIN books b ON b.id = bt.book_id AND b.missing = 0
-         WHERE t.name LIKE ?1 GROUP BY t.id ORDER BY t.name COLLATE NOCASE LIMIT ?2 OFFSET ?3",
+         WHERE fold(t.name) LIKE ?1 GROUP BY t.id
+         ORDER BY fold(t.name) LIKE substr(?1, 2) DESC, t.name COLLATE NOCASE LIMIT ?2 OFFSET ?3",
     )?;
     let items = stmt
         .query_map(params![pattern, limit.clamp(1, 1000), offset], |r| {
@@ -1119,4 +1145,23 @@ pub fn stats(conn: &Connection) -> Result<LibraryStats> {
         .query_map([], |r| Ok((parse_format(r.get(0)?), r.get::<_, i64>(1)? as u64)))?
         .collect::<std::result::Result<_, _>>()?;
     Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_found_however_they_are_typed() {
+        let conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        let hit = |name: &str, typed: &str| -> bool {
+            conn.query_row("SELECT fold(?1) LIKE ?2", params![name, anywhere(Some(typed))], |r| r.get(0)).unwrap()
+        };
+        assert!(hit("Julio Cortázar", "cortazar"));
+        assert!(hit("ÉMILE ZOLA", "émile"));
+        assert!(hit("Ursula K. Le Guin", "guin"));
+        assert!(!hit("Ursula K. Le Guin", "gwin"));
+        assert!(hit("100% Pure", "100%"));
+    }
 }

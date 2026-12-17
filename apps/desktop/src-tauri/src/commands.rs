@@ -342,10 +342,10 @@ pub async fn list_authors(
 }
 
 #[tauri::command]
-pub async fn list_series(state: State<'_, AppState>, offset: u32, limit: u32) -> CmdResult<Page<(String, u64)>> {
+pub async fn list_series(state: State<'_, AppState>, text: Option<String>, offset: u32, limit: u32) -> CmdResult<Page<(String, u64)>> {
     let lib = state.lib.clone();
     let limit = limit.clamp(1, MAX_PAGE);
-    blocking(move || lib.list_series(offset, limit)).await
+    blocking(move || lib.list_series(text.as_deref().filter(|t| !t.trim().is_empty()), offset, limit)).await
 }
 
 #[tauri::command]

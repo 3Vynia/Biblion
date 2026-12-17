@@ -174,8 +174,8 @@ impl Library {
         self.read(|c| db::list_authors(c, prefix, offset, limit))
     }
 
-    pub fn list_series(&self, offset: u32, limit: u32) -> Result<Page<(String, u64)>> {
-        self.read(|c| db::list_series(c, offset, limit))
+    pub fn list_series(&self, text: Option<&str>, offset: u32, limit: u32) -> Result<Page<(String, u64)>> {
+        self.read(|c| db::list_series(c, text, offset, limit))
     }
 
     pub fn stats(&self) -> Result<LibraryStats> {

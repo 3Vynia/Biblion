@@ -363,6 +363,10 @@ fn subjects_languages_and_collection_edits() {
     let names: Vec<(&str, u64)> = tags.items.iter().map(|t| (t.name.as_str(), t.book_count)).collect();
     assert_eq!(names, [("History", 1), ("Science Fiction", 2), ("Space", 1)]);
     assert_eq!(lib.list_tags(Some("sc"), 0, 10).unwrap().total, 1);
+    // Anywhere in the name, any case, those starting with it first.
+    assert_eq!(lib.list_tags(Some("FICTION"), 0, 10).unwrap().total, 1);
+    let s: Vec<String> = lib.list_tags(Some("s"), 0, 10).unwrap().items.into_iter().map(|t| t.name).collect();
+    assert_eq!(s, ["Science Fiction", "Space", "History"]);
     let sf = lib.list_books(&BookQuery { tag: Some("science fiction".into()), limit: 10, ..Default::default() }).unwrap();
     assert_eq!(sf.total, 2);
 
@@ -770,6 +774,8 @@ fn a_backup_restores_into_another_library() {
     assert_eq!(new.reading_stats("2026-01-01", "2026-12-31", 0, i64::MAX).unwrap().days[0].seconds, 600);
     let emma = new.get_book(ids[1]).unwrap();
     assert_eq!((emma.metadata.series.as_deref(), emma.metadata.series_index), (Some("Austen Collection"), Some(4.0)));
+    assert_eq!(new.list_series(Some("collec"), 0, 10).unwrap().items, [("Austen Collection".to_string(), 1)]);
+    assert_eq!(new.list_series(Some("tolstoy"), 0, 10).unwrap().total, 0);
     let dune = new.get_book(ids[0]).unwrap();
     // The picked cover comes back (from its thumbnail, so under a key of its own).
     let restored = dune.cover_key.unwrap();
