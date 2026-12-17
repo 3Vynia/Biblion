@@ -507,4 +507,18 @@ mod tests {
         let w = Wanted { catalog: "1".into(), url: String::new(), format: "epub".into(), title: "A/B: tale".into(), author: Some("Ana".into()) };
         assert_eq!(target(Path::new("/books"), &c, &w), Path::new("/books/Catalogs/Home/A B tale - Ana.epub"));
     }
+
+    /// Reads a real public catalog: `cargo test live_opds -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_opds() {
+        let c = Catalog { id: "g".into(), name: "Gutenberg".into(), url: "https://www.gutenberg.org/ebooks.opds/".into(), user: None, password: None };
+        let cs = Catalogs::default();
+        let root = cs.feed(&c, "").unwrap();
+        println!("{} — {} entries, search {:?}", root.title, root.entries.len(), root.search);
+        let shelf = root.entries.iter().find_map(|e| e.link.clone()).unwrap();
+        let page = cs.feed(&c, &shelf).unwrap();
+        let book = page.entries.iter().find(|e| !e.files.is_empty() || e.link.is_some()).unwrap();
+        println!("{} — {} entries; first: {:?}", page.title, page.entries.len(), book);
+    }
 }

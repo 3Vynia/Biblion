@@ -92,6 +92,7 @@ impl std::fmt::Display for NetError {
             NetError::Http(s, 404) => write!(f, "{s} has nothing for this book"),
             NetError::Http(s @ gcd::NAME, 429) => write!(f, "{s} answers only 30 searches an hour. Try again later."),
             NetError::Http(s, 429) => write!(f, "{s} asks to slow down. Try again in a minute."),
+            NetError::Http(s, 401 | 403) => write!(f, "{s} did not accept the user or password"),
             NetError::Http(s, code) => write!(f, "{s} answered with an error ({code})"),
             NetError::Invalid(s, e) => write!(f, "{s} sent something unexpected: {e}"),
         }
