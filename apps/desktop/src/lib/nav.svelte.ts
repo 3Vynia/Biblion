@@ -30,6 +30,7 @@ export type Route =
   | { name: 'formats' }
   | { name: 'health' }
   | { name: 'free' }
+  | { name: 'catalogs' }
   | { name: 'downloads' }
   | { name: 'settings'; panel?: SettingsPanelId }
 
@@ -56,6 +57,7 @@ export type Section =
   | 'formats'
   | 'health'
   | 'free'
+  | 'catalogs'
   | 'downloads'
   | 'settings'
 

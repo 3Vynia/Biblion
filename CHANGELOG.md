@@ -22,6 +22,7 @@
 - PDF files, comics and scanned books have contrast besides brightness.
 - *Settings → Reading* has a tab for each kind of book, next to a page that shows what you change as you change it.
 - Audiobooks: choose how far back and forward the buttons and arrows go.
+- **Catalogs.** Add the OPDS catalog of a server you use, such as Calibre-Web, Komga, Kavita or Suwayomi, with its login if it asks. Browse its shelves, search it and add its books to your library; they go to *Downloads* like the rest. Biblion brings no catalogs, and they stay off until you turn them on.
 - **A new look for read aloud**: the chosen voice with its own face, voices as tiles, a volume of its own, and tabs in the reader for the voice, the sound and the models.
 - *Settings → About* shows what is new in each version, how Biblion is made and how to help.
 

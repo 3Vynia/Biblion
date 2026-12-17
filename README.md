@@ -87,6 +87,14 @@ country's law.
 Downloads can be paused, and go on from where they were if the connection is
 cut or Biblion is closed.
 
+### Your own catalogs
+
+Add the OPDS catalog of a server you use (Calibre-Web, Komga, Kavita,
+Suwayomi…) or of any site that offers one. Browse its shelves, search it and
+add its books to your library. Biblion brings no catalogs: you add them, with
+their login, and only those servers are contacted. Plain http is only allowed
+for a server on your own network.
+
 ### Book details, when you ask
 
 Comics are named from their files ("Superman 012.cbr" is issue 12 of
@@ -165,7 +173,8 @@ things can reach the internet, and all stay off until you turn them on in
   (CC BY 4.0);
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask;
-- searching and downloading LibriVox audiobooks, kept at archive.org.
+- searching and downloading LibriVox audiobooks, kept at archive.org;
+- browsing and downloading from the OPDS catalogs you add, and only those.
 
 Biblion is not affiliated with any of these services.
 

@@ -463,7 +463,54 @@ export interface VoiceSay {
   speed: number
 }
 
-export type DownloadKind = FreeSource | 'dictionary' | 'voice'
+export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog'
+
+/** An OPDS catalog the user added. Its password never comes back. */
+export interface CatalogInfo {
+  id: string
+  name: string
+  url: string
+  user: string | null
+}
+
+export interface CatalogFile {
+  url: string
+  /** "epub", "pdf", "cbz"… */
+  format: string
+  size: number | null
+}
+
+export interface CatalogEntry {
+  title: string
+  authors: string[]
+  summary: string | null
+  language: string | null
+  published: string | null
+  /** Another page of the catalog: a shelf, an author, a series. */
+  link: string | null
+  cover: string | null
+  files: CatalogFile[]
+  /** Formats offered that Biblion cannot open. */
+  others: number
+}
+
+export interface CatalogFeed {
+  url: string
+  title: string
+  entries: CatalogEntry[]
+  next: string | null
+  /** Where to search, with {searchTerms} for the words. */
+  search: string | null
+}
+
+/** One book of a catalog to download; its id in the list of downloads. */
+export interface CatalogWanted {
+  catalog: string
+  url: string
+  format: string
+  title: string
+  author: string | null
+}
 
 /** One of the list of downloads. */
 export interface DownloadItem {

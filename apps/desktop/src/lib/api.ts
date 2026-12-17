@@ -4,6 +4,9 @@ import { msg, tr } from './i18n.svelte'
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type {
+  CatalogFeed,
+  CatalogInfo,
+  CatalogWanted,
   Annotation,
   AnnotationEntry,
   AnnotationQuery,
@@ -150,6 +153,14 @@ export const api = {
   define: (word: string) => invoke<Definition[]>('define', { word }),
   installDictionary: (path: string) => invoke<DictionaryInfo[]>('install_dictionary', { path }),
   getOnlineDictionaries: () => invoke<boolean>('get_online_dictionaries'),
+  getOnlineCatalogs: () => invoke<boolean>('get_online_catalogs'),
+  setOnlineCatalogs: (on: boolean) => invoke<void>('set_online_catalogs', { on }),
+  listCatalogs: () => invoke<CatalogInfo[]>('list_catalogs'),
+  addCatalog: (name: string, url: string, user: string | null, password: string | null) => invoke<CatalogInfo>('add_catalog', { name, url, user, password }),
+  removeCatalog: (id: string) => invoke<CatalogInfo[]>('remove_catalog', { id }),
+  catalogFeed: (id: string, url: string) => invoke<CatalogFeed>('catalog_feed', { id, url }),
+  catalogCover: (id: string, url: string) => invoke<ArrayBuffer>('catalog_cover', { id, url }),
+  catalogHave: (wanted: CatalogWanted[]) => invoke<(BookId | null)[]>('catalog_have', { wanted }),
   getOnlineVoices: () => invoke<boolean>('get_online_voices'),
   setOnlineVoices: (on: boolean) => invoke<void>('set_online_voices', { on }),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
@@ -218,6 +229,16 @@ export const comicPageUrl = (id: BookId, page: number, attempt = 0) => convertFi
 /** URL of a book file, served by the `book://` scheme. */
 export const bookUrl = (id: BookId) => convertFileSrc(String(id), 'book')
 
+// Parts of messages of the backend: the name of a place, a reason.
+export const BACKEND_PARTS = [
+  msg('The catalog'),
+  msg('it speaks OPDS 2, which Biblion cannot read yet'),
+  msg('this address is a web page, not an OPDS catalog'),
+  msg('this is not an OPDS catalog'),
+  msg('a page on another server'),
+  msg('not a web address'),
+]
+
 // Messages of the backend that carry a name, a path or a system error.
 const BACKEND = [
   msg('Cannot open folder {path}: {reason}'),
@@ -250,6 +271,13 @@ const BACKEND = [
   msg('This file is too big to be a Biblion backup.'),
   msg('This is not a Biblion backup.'),
   msg('This backup comes from a newer Biblion. Update the app to restore it.'),
+  msg('{site} did not accept the user or password'),
+  msg('Catalogs are turned off in Settings'),
+  msg('This catalog is no longer here'),
+  msg('This is not a web address'),
+  msg('Use https: plain http is only allowed for a server on your own network'),
+  msg('Put the user and password in their own fields'),
+  msg('Biblion cannot open this kind of file'),
 ].map((text) => ({
   text,
   pattern: new RegExp(`^${text.replace(/[.()]/g, '\\$&').replace(/\{(\w+)\}/g, '(?<$1>.+?)')}$`, 's'),
@@ -259,7 +287,8 @@ const BACKEND = [
 export function backendText(message: string): string {
   for (const { text, pattern } of BACKEND) {
     const found = pattern.exec(message)
-    if (found) return tr(text, { ...found.groups })
+    // Names and reasons the backend gives in English, when they are known.
+    if (found) return tr(text, Object.fromEntries(Object.entries(found.groups ?? {}).map(([k, v]) => [k, k === 'site' || k === 'reason' ? tr(v) : v])))
   }
   return tr(message)
 }

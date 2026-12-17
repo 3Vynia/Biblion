@@ -627,6 +627,41 @@ window.__calls = []
 const VOICE_PACKS: Record<string, number> = { 'supertonic-3': 145_310_775, kokoro: 104_727_982, 'pocket-es': 387_154_789, 'pocket-en': 387_153_249, 'pocket-de': 387_153_728, 'pocket-it': 387_153_972, 'pocket-pt': 387_154_895 }
 const voicePacks = new Set<string>((typeof location !== 'undefined' && new URLSearchParams(location.search).get('voices')?.split(',').map((v) => v || 'supertonic-3')) || [])
 let onlineVoices = false
+
+// OPDS catalogs: one imitation server, with shelves, books and a search.
+let onlineCatalogs = false
+let catalogList: { id: string; name: string; url: string; user: string | null; password?: string | null }[] = []
+const CAT = 'https://books.example/opds'
+const catBook = (n: number, title: string, author: string, formats: string[]) => ({
+  title,
+  authors: [author],
+  summary: `A book of the imitation catalog, number ${n}.`,
+  language: 'en',
+  published: `19${10 + n}`,
+  link: null,
+  cover: `${CAT}/cover/${n}`,
+  files: formats.map((format) => ({ url: `${CAT}/get/${n}.${format}`, format, size: 200_000 * n })),
+  others: 0,
+})
+function catalogFeed(url: string) {
+  const search = `${CAT}/search?q={searchTerms}`
+  if (url.startsWith(`${CAT}/search`)) {
+    const q = decodeURIComponent(url.split('q=')[1] ?? '').toLowerCase()
+    const all = [catBook(1, 'The Lighthouse', 'Mara Quill', ['epub', 'pdf']), catBook(2, 'Salt Roads', 'Ivo Brenn', ['epub'])]
+    return { url, title: `Search: ${q}`, entries: all.filter((b) => b.title.toLowerCase().includes(q)), next: null, search }
+  }
+  if (url === `${CAT}/new`) {
+    return {
+      url,
+      title: 'Recently added',
+      entries: [catBook(1, 'The Lighthouse', 'Mara Quill', ['epub', 'pdf']), catBook(2, 'Salt Roads', 'Ivo Brenn', ['epub']), catBook(3, 'Paper Moons', 'Ana Ruiz', ['cbz'])],
+      next: null,
+      search,
+    }
+  }
+  const shelf = (title: string, link: string) => ({ title, authors: [], summary: null, language: null, published: null, link, cover: null, files: [], others: 0 })
+  return { url: CAT, title: 'Home library', entries: [shelf('Recently added', `${CAT}/new`), shelf('Authors', `${CAT}/authors`)], next: null, search }
+}
 const voiceStatus = () => Object.entries(VOICE_PACKS).map(([id, size]) => ({ id, size, installed: voicePacks.has(id), done: voicePacks.has(id) ? size : 0 }))
 // The list of downloads: one step every 150 ms, one at a time. The network
 // is "cut" while `window.__offline` is true.
@@ -1022,6 +1057,31 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       downloadList = downloadList.filter((d) => d.state !== 'done')
       tellDownloads()
       return null
+    case 'get_online_catalogs':
+      return onlineCatalogs
+    case 'set_online_catalogs':
+      onlineCatalogs = args.on as boolean
+      return null
+    case 'list_catalogs':
+      return catalogList.map(({ password: _, ...c }) => c)
+    case 'add_catalog': {
+      if (!onlineCatalogs) throw { code: 'disabled', message: 'Catalogs are turned off in Settings' }
+      const url = String(args.url).trim()
+      if (!url.startsWith(CAT)) throw { code: 'not_found', message: 'Could not reach The catalog: no such server' }
+      const c = { id: String(catalogList.length + 1), name: String(args.name).trim() || 'Home library', url, user: (args.user as string) ?? null, password: args.password as string }
+      catalogList.push(c)
+      return { id: c.id, name: c.name, url: c.url, user: c.user }
+    }
+    case 'remove_catalog':
+      catalogList = catalogList.filter((c) => c.id !== args.id)
+      return catalogList.map(({ password: _, ...c }) => c)
+    case 'catalog_feed':
+      if (!onlineCatalogs) throw { code: 'disabled', message: 'Catalogs are turned off in Settings' }
+      return catalogFeed((args.url as string) || CAT)
+    case 'catalog_cover':
+      return mockCover(Number(String(args.url).split('/').pop()))
+    case 'catalog_have':
+      return (args.wanted as unknown[]).map(() => null)
     case 'get_online_voices':
       return onlineVoices
     case 'set_online_voices':

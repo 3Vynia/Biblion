@@ -15,6 +15,7 @@
     librivox: { icon: 'headphones', label: 'LibriVox' },
     dictionary: { icon: 'define', label: msg('Dictionary') },
     voice: { icon: 'sound', label: msg('Voices') },
+    catalog: { icon: 'globe', label: msg('Catalog') },
   }
 
   // The one moving first, then the line as the backend keeps it.

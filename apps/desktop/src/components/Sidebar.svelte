@@ -41,6 +41,7 @@
         { section: 'all', label: tr('Books'), icon: 'books', route: allBooks, count: library.stats && library.books },
         { section: 'audiobooks', label: tr('Audiobooks'), icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
         { section: 'free', label: tr('Free books'), icon: 'sparkle', route: () => ({ name: 'free' }) },
+        { section: 'catalogs', label: tr('Catalogs'), icon: 'globe', route: () => ({ name: 'catalogs' }) },
       ],
     },
     {

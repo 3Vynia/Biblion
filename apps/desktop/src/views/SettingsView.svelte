@@ -34,6 +34,7 @@
   import ShortcutList from '../components/ShortcutList.svelte'
   import { FONTS, themeOf } from '../reader/readerSettings'
   import ReadingSettings from '../reader/ReadingSettings.svelte'
+  import { catalogs } from '../lib/catalogs.svelte'
   import { readerSettings } from '../reader/settingsStore.svelte'
   import { api, errorMessage } from '../lib/api'
   import { formatBytes, formatCount, formatDate, formatDuration } from '../lib/format'
@@ -252,6 +253,7 @@
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     dictionaries.load()
     voices.load()
+    void catalogs.load()
     onlineMetadata.load()
     onlineComics.load()
     free.load()
@@ -388,7 +390,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     keyboard: tr('Press ? anywhere to see them'),
     about: `Biblion ${version}`,
   })
@@ -799,6 +801,16 @@
           description={tr('Shows the free dictionaries of Wiktionary and FreeDict and installs the ones you choose. Only the name of the dictionary is asked for.')}
           checked={dictionaries.enabled}
           onchange={(v) => dictionaries.set(v).catch(() => {})}
+        />
+      </div>
+
+      <h3>{tr('Catalogs')}</h3>
+      <div class="card">
+        <Switch
+          label={tr('Open book catalogs')}
+          description={tr('Lets you browse and download from the OPDS catalogs you add, such as your own Calibre-Web, Komga, Kavita or Suwayomi. Only those servers are contacted, with the login you give them.')}
+          checked={catalogs.enabled}
+          onchange={(v) => catalogs.set(v).catch(() => {})}
         />
       </div>
 

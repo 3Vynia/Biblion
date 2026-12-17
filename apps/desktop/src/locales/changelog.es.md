@@ -22,6 +22,7 @@
 - Los PDF, los cómics y los libros escaneados tienen contraste además de brillo.
 - *Ajustes → Lectura* tiene una pestaña para cada tipo de libro, junto a una página que muestra lo que cambias mientras lo cambias.
 - Audiolibros: elige cuánto retroceden y avanzan los botones y las flechas.
+- **Catálogos.** Añade el catálogo OPDS de un servidor que uses, como Calibre-Web, Komga, Kavita o Suwayomi, con su acceso si lo pide. Recorre sus estanterías, busca en él y añade sus libros a tu biblioteca; van a *Descargas* como lo demás. Biblion no trae ningún catálogo, y están apagados hasta que los actives.
 - **Un aspecto nuevo para la lectura en voz alta**: la voz elegida con su propia cara, las voces en fichas, un volumen propio y pestañas en el lector para la voz, el sonido y los modelos.
 - *Ajustes → Acerca de* muestra las novedades de cada versión, cómo está hecho Biblion y cómo ayudar.
 
