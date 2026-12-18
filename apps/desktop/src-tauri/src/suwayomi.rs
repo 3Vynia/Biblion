@@ -402,9 +402,40 @@ pub fn query(port: u16, body: &serde_json::Value) -> Result<serde_json::Value, S
     let text = res.body_mut().with_config().limit(32 << 20).read_to_string().map_err(|e| format!("The manga engine did not answer: {e}"))?;
     let answer: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("The manga engine did not answer: {e}"))?;
     if let Some(message) = answer.pointer("/errors/0/message").and_then(|m| m.as_str()) {
-        return Err(message.to_string());
+        return Err(plain(message));
     }
     Ok(answer.get("data").cloned().unwrap_or_default())
+}
+
+/// The engine's errors come with Java's whole trace: only what a person
+/// can act on is kept.
+pub fn plain(message: &str) -> String {
+    let first = message.lines().next().unwrap_or_default();
+    let text = match first.find(") : ") {
+        Some(i) if first.starts_with("Exception while fetching data") => &first[i + 4..],
+        _ => first,
+    };
+    // "Cloudflare bypass currently disabled  java.io.IOException: …"
+    let cut = [text.find("  "), text.find(" java."), text.find(" kotlin."), text.find(" eu.kanade.")].into_iter().flatten().min();
+    let text = cut.map_or(text, |i| &text[..i]).trim();
+    let text = text.rsplit_once("Exception: ").map_or(text, |(_, rest)| rest).trim();
+    let lower = text.to_lowercase();
+    if lower.contains("cloudflare") {
+        return "This site checks for robots (Cloudflare), and the manga engine cannot pass that check".into();
+    }
+    if let Some(code) = lower.strip_prefix("http error ") {
+        return format!("The site answered with an error ({})", code.trim());
+    }
+    if lower.contains("url is not valid") {
+        return "That address is not a list of extensions".into();
+    }
+    if lower.contains("timeout") || lower.contains("timed out") {
+        return "The site took too long to answer".into();
+    }
+    if lower.contains("unknownhost") || lower.contains("unable to resolve host") {
+        return "The site could not be reached".into();
+    }
+    if text.is_empty() { "The manga engine could not do that".into() } else { text.to_string() }
 }
 
 /// A picture the engine serves (a cover, an icon): only its own addresses.
@@ -428,6 +459,15 @@ impl Drop for Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn errors_are_said_plainly() {
+        let trace = "Exception while fetching data (/fetchSourceManga) : Cloudflare bypass currently disabled  java.io.IOException: Cloudflare bypass currently disabled\n\tat keiyoushi.b.v.a(Unknown Source)";
+        assert_eq!(plain(trace), "This site checks for robots (Cloudflare), and the manga engine cannot pass that check");
+        assert_eq!(plain("Exception while fetching data (/addExtensionStore) : HTTP error 404\r\n\r\neu.kanade.tachiyomi.network.HttpException: HTTP error 404"), "The site answered with an error (404)");
+        assert_eq!(plain("Exception while fetching data (/x) : java.lang.IllegalArgumentException: Provided legacy store url is not valid\n\tat"), "That address is not a list of extensions");
+        assert_eq!(plain("Exception while fetching data (/x) : java.lang.IllegalStateException: Source is gone\n\tat"), "Source is gone");
+    }
 
     #[test]
     fn biblions_settings_win_and_do_not_pile_up() {

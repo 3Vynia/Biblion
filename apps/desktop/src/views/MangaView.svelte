@@ -238,7 +238,7 @@
                 <small>{shelf.source.lang === 'all' ? tr('Several languages') : languageName(shelf.source.lang)}</small>
               </h3>
               {#if shelf.state === 'error'}
-                <p class="hint">{shelf.error}</p>
+                <p class="trouble"><Icon name="info" size={15} /> {shelf.error}</p>
               {:else}
                 <div class="row">
                   {#if shelf.state === 'loading'}
@@ -265,7 +265,7 @@
             </section>
           {/if}
         {/each}
-        {#if manga.shelves.length && manga.shelves.every((s) => s.state !== 'loading' && !s.items.length)}
+        {#if manga.shelves.length && manga.shelves.every((s) => s.state === 'done' && !s.items.length)}
           <p class="hint none">{tr('Nothing found in your sources.')}</p>
         {/if}
       </div>
@@ -797,6 +797,27 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .trouble {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 640px;
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .trouble :global(svg) {
+    flex: none;
+    margin-top: 2px;
+    color: var(--accent);
   }
 
   .error {
