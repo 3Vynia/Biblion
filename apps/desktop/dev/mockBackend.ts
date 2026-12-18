@@ -520,6 +520,9 @@ async function instrumentMock(name: string) {
 }
 let audioRoots: string[] = []
 let mangaOn = false
+// Chosen already, unless the page asks for a first start (?firstrun).
+let biblionFolder: string | null =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('firstrun') ? (sessionStorage.getItem('biblion-folder') ?? null) : '/home/ana/Biblion'
 const mangaSaved = new Set<string>()
 // The manga engine's world: a list once added, a few extensions, and what
 // their sources find. Nothing is offered before a list is added.
@@ -841,6 +844,15 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return Object.fromEntries((args.ids as string[]).filter((id) => mangaSaved.has(id)).map((id) => [id, 1]))
     case 'manga_image':
       return mockCover(Number(String(args.path).replace(/\D/g, '').slice(-3)) || 5)
+    case 'biblion_folder':
+      return { folder: biblionFolder, suggested: '/home/ana/Biblion', data: '/home/ana/.local/share/biblion', trouble: null }
+    case 'choose_biblion_folder':
+      if (!String(args.path).startsWith('/')) throw { code: 'invalid_argument', message: 'Choose a whole folder path' }
+      biblionFolder = args.path as string
+      sessionStorage.setItem('biblion-folder', biblionFolder)
+      // The real app starts again here; the page reloads as it would.
+      setTimeout(() => location.reload(), 50)
+      return null
     case 'download_folders':
       return folderInfo()
     case 'set_download_folder':

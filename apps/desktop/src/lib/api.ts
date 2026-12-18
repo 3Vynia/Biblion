@@ -56,8 +56,7 @@ import type {
   VoiceStatus,
   FolderInfo,
   FolderService,
-  MangaEngine,
-} from './types'
+  MangaEngine, BiblionFolder } from './types'
 
 export const api = {
   getRoots: () => invoke<string[]>('get_roots'),
@@ -74,6 +73,8 @@ export const api = {
   removeMangaEngine: () => invoke<MangaEngine>('remove_manga_engine'),
   mangaQuery: <T>(query: string, variables?: Record<string, unknown>) => invoke<T>('manga_query', { query, variables }),
   mangaImage: (path: string) => invoke<ArrayBuffer>('manga_image', { path }),
+  biblionFolder: () => invoke<BiblionFolder>('biblion_folder'),
+  chooseBiblionFolder: (path: string) => invoke<void>('choose_biblion_folder', { path }),
   mangaSaved: (ids: string[]) => invoke<Record<string, BookId | null>>('manga_saved', { ids }),
   downloadFolders: () => invoke<FolderInfo[]>('download_folders'),
   setDownloadFolder: (service: FolderService, path: string) => invoke<FolderInfo[]>('set_download_folder', { service, path }),
@@ -271,6 +272,10 @@ const BACKEND = [
   msg('The manga engine took too long to start'),
   msg('The manga engine was stopped'),
   msg('Manga is turned off in Settings'),
+  msg('Choose a whole folder path'),
+  msg('Choose or make a folder of its own for Biblion, not the whole drive or your home folder'),
+  msg('Biblion cannot write in {path}: {reason}'),
+  msg("Biblion's data could not be moved to {path}: {reason}"),
   msg('This site checks for robots (Cloudflare), and the manga engine cannot pass that check'),
   msg('The site answered with an error ({reason})'),
   msg('The site took too long to answer'),

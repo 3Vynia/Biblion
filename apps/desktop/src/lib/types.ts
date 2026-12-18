@@ -525,6 +525,14 @@ export interface MangaChapter {
   uploadDate: string
 }
 
+/** The folder Biblion keeps everything in, once chosen. */
+export interface BiblionFolder {
+  folder: string | null
+  suggested: string
+  data: string
+  trouble: string | null
+}
+
 /** A download service with a folder of its own. */
 export type FolderService = 'gutenberg' | 'librivox' | 'catalog' | 'manga'
 

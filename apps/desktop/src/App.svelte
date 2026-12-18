@@ -36,6 +36,7 @@
   import MiniPlayer from './components/MiniPlayer.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import FolderAsk from './components/FolderAsk.svelte'
+  import Welcome from './components/Welcome.svelte'
   import { folders } from './lib/folders.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
@@ -423,6 +424,7 @@
 
 <ConfirmDialog />
 <FolderAsk />
+<Welcome />
 <ShortcutsHelp />
 
 <EmbedStatus />
