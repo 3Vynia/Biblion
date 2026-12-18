@@ -300,6 +300,7 @@ impl Engine {
     fn spawn(&self, dir: &Path, slot: &mut Option<Process>) -> Result<u16, String> {
         let fail = |e: io::Error| format!("The manga engine could not start: {e}");
         let root = dir.join("data");
+        end_leftover(dir);
         let port = free_port().map_err(fail)?;
         write_settings(&root, port).map_err(fail)?;
         let log = fs::File::create(dir.join("engine.log")).map_err(fail)?;
@@ -327,6 +328,7 @@ impl Engine {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
         let child = cmd.spawn().map_err(fail)?;
+        let _ = fs::write(dir.join(PID_FILE), child.id().to_string());
         *self.error.lock().unwrap() = None;
         *slot = Some(Process { child, port, ready: false });
         Ok(port)
@@ -371,6 +373,7 @@ impl Engine {
     /// it if it has not after a few seconds.
     pub fn stop(&self) {
         let Some(mut p) = self.process.lock().unwrap().take() else { return };
+        let pid = p.child.id();
         #[cfg(unix)]
         {
             let _ = Command::new("kill").args(["-TERM", &p.child.id().to_string()]).status();
@@ -381,6 +384,7 @@ impl Engine {
         }
         let _ = p.child.kill();
         let _ = p.child.wait();
+        forget_pid(pid);
     }
 
     /// Answers the engine's GraphQL, once it is running.
@@ -454,6 +458,77 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+
+/// Where the running engine's process number is kept, so one left behind
+/// (Biblion ended without closing it) is found and closed next time.
+const PID_FILE: &str = "engine.pid";
+
+fn forget_pid(_pid: u32) {
+    if let Some(dir) = LAST_DIR.lock().unwrap().as_ref() {
+        let _ = fs::remove_file(dir.join(PID_FILE));
+    }
+}
+
+static LAST_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Closes an engine an earlier Biblion left running: it holds the engine's
+/// database, and a new one cannot start while it does. Only ours is touched:
+/// the process must be running our own server file.
+fn end_leftover(dir: &Path) {
+    *LAST_DIR.lock().unwrap() = Some(dir.to_path_buf());
+    let Some(pid) = fs::read_to_string(dir.join(PID_FILE)).ok().and_then(|s| s.trim().parse::<u32>().ok()) else { return };
+    let _ = fs::remove_file(dir.join(PID_FILE));
+    if !is_our_engine(pid, dir) {
+        return;
+    }
+    tracing::info!(pid, "closing a manga engine left running");
+    #[cfg(unix)]
+    {
+        let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+        let until = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < until && is_our_engine(pid, dir) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if is_our_engine(pid, dir) {
+            let _ = Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+            std::thread::sleep(Duration::from_millis(300));
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000).status();
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn is_our_engine(pid: u32, dir: &Path) -> bool {
+    fs::read(format!("/proc/{pid}/cmdline"))
+        .map(|c| String::from_utf8_lossy(&c).contains(&dir.join(SERVER.name).to_string_lossy().to_string()))
+        .unwrap_or(false)
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn is_our_engine(pid: u32, dir: &Path) -> bool {
+    Command::new("ps")
+        .args(["-o", "command=", "-p", &pid.to_string()])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains(&dir.join(SERVER.name).to_string_lossy().to_string()))
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
+fn is_our_engine(pid: u32, _dir: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .creation_flags(0x0800_0000)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("java"))
+        .unwrap_or(false)
 }
 
 #[cfg(test)]
