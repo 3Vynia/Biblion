@@ -56,3 +56,40 @@ test('manga: one switch, then a list, sources and a search across them', async (
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByRole('button', { name: 'Add “Inkwell Comics”' })).toBeVisible()
 })
+
+test('a source on its own: popular, latest, its search and its filters', async ({ page }) => {
+  await page.goto('/dev/mock.html')
+  await page.getByRole('button', { name: 'Manga', exact: true }).click()
+  await page.getByRole('button', { name: 'Turn on manga' }).click()
+  const lists = page.getByRole('region', { name: 'Extension lists' })
+  await lists.getByLabel('Address of the list').fill('https://example.org/index.json', { timeout: 15_000 })
+  await lists.getByRole('button', { name: 'Add list' }).click()
+  await page.getByRole('button', { name: 'Add “Inkwell Comics”' }).click()
+  await page.getByRole('region', { name: 'Your sources' }).getByRole('button', { name: /Inkwell Comics/ }).click()
+
+  await expect(page.getByRole('heading', { name: 'Inkwell Comics' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moonlit Blade', exact: true })).toBeVisible()
+  // More pages come while scrolling.
+  await page.getByRole('button', { name: 'Moonlit Blade 2' }).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('button', { name: 'Moonlit Blade 2' })).toBeVisible()
+  await page.getByRole('radio', { name: 'Latest' }).click()
+  await expect(page.getByRole('radio', { name: 'Latest' })).toBeChecked()
+
+  // Its own filters: a genre asked for, one left out.
+  await page.getByRole('button', { name: 'Filters' }).click()
+  const panel = page.getByRole('complementary', { name: 'Filters' })
+  await panel.getByRole('button', { name: 'Fantasy' }).click()
+  await panel.getByRole('button', { name: 'Romance' }).click()
+  await panel.getByRole('button', { name: 'Romance: only these' }).click()
+  await panel.getByRole('button', { name: 'Apply' }).click()
+  await expect(page.getByRole('button', { name: /Filters/ })).toContainText('2')
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __mangaFilters: unknown }).__mangaFilters))
+    .toEqual([
+      { position: 3, groupChange: { position: 3, triState: 'INCLUDE' } },
+      { position: 3, groupChange: { position: 4, triState: 'EXCLUDE' } },
+    ])
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('region', { name: 'Your sources' })).toBeVisible()
+})
+

@@ -500,6 +500,7 @@ export interface MangaSource {
   displayName: string
   iconUrl: string
   isNsfw: boolean
+  supportsLatest?: boolean
 }
 
 export interface MangaFound {
@@ -524,6 +525,18 @@ export interface MangaChapter {
   scanlator: string | null
   uploadDate: string
 }
+
+/** A source's own filter, as its extension describes it. */
+export type MangaFilter =
+  | { kind: 'header' | 'separator'; name: string }
+  | { kind: 'select'; name: string; values: string[]; default: number }
+  | { kind: 'text'; name: string; default: string }
+  | { kind: 'check'; name: string; default: boolean }
+  | { kind: 'tri'; name: string; default: TriState }
+  | { kind: 'sort'; name: string; values: string[]; default: { index: number; ascending: boolean } | null }
+  | { kind: 'group'; name: string; filters: MangaFilter[] }
+
+export type TriState = 'IGNORE' | 'INCLUDE' | 'EXCLUDE'
 
 /** The folder Biblion keeps everything in, once chosen. */
 export interface BiblionFolder {

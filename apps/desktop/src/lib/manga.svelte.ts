@@ -2,6 +2,8 @@ import { api, errorMessage } from './api'
 import { downloads } from './downloads.svelte'
 import { folders } from './folders.svelte'
 import { msg } from './i18n.svelte'
+import { changes, defaults, FILTERS_QUERY, readFilters, type FilterValue } from './mangaFilters'
+import type { MangaFilter } from './types'
 import type { BookId, MangaChapter, MangaDetails, MangaEngine, MangaExtension, MangaFound, MangaList, MangaSource } from './types'
 import { ui } from './uiSettings.svelte'
 
@@ -12,7 +14,7 @@ import { ui } from './uiSettings.svelte'
  */
 
 const EXTENSION = 'pkgName name lang isNsfw isInstalled hasUpdate iconUrl versionName'
-const SOURCE = 'id name lang displayName iconUrl isNsfw'
+const SOURCE = 'id name lang displayName iconUrl isNsfw supportsLatest'
 const COVERS_AT_ONCE = 6
 const MAX_COVERS = 400
 const SEARCHES_AT_ONCE = 5
@@ -30,6 +32,20 @@ export interface Opened {
 /** "Chapter 12", or the chapter's own name when it says more. */
 export function chapterLabel(c: MangaChapter): string {
   return c.name?.trim() || (c.chapterNumber >= 0 ? `${c.chapterNumber}` : '')
+}
+
+/** One source, browsed on its own: what it shows, searches and filters. */
+export interface Browse {
+  source: MangaSource
+  mode: 'POPULAR' | 'LATEST' | 'SEARCH'
+  query: string
+  filters: MangaFilter[] | null
+  values: FilterValue[]
+  items: MangaFound[]
+  page: number
+  more: boolean
+  loading: boolean
+  error: string | null
 }
 
 export interface Shelf {
@@ -58,6 +74,10 @@ class Manga {
   shelves = $state<Shelf[]>([])
 
   opened = $state<Opened | null>(null)
+  browsing = $state<Browse | null>(null)
+  /** Languages the search asks in; empty: every one. */
+  languages = $state<string[]>([])
+  #browseRound = 0
 
   covers = $state<Record<string, string | null>>({})
   #wanted: string[] = []
@@ -177,12 +197,63 @@ class Manga {
     }
   }
 
+  /** Opens one source: its popular list first, and its own filters. */
+  async browse(source: MangaSource) {
+    this.opened = null
+    this.browsing = { source, mode: 'POPULAR', query: '', filters: null, values: [], items: [], page: 0, more: true, loading: false, error: null }
+    void this.#ask<{ source: { filters: Parameters<typeof readFilters>[0] } }>(FILTERS_QUERY, { id: source.id })
+      .then((d) => {
+        if (this.browsing?.source.id !== source.id) return
+        const filters = readFilters(d.source.filters)
+        this.browsing = { ...this.browsing, filters, values: defaults(filters) }
+      })
+      .catch(() => {
+        if (this.browsing?.source.id === source.id) this.browsing = { ...this.browsing, filters: [] }
+      })
+    await this.page(true)
+  }
+
+  stopBrowsing() {
+    this.#browseRound++
+    this.browsing = null
+  }
+
+  /** What the source shows now: popular, latest, or a search with filters. */
+  show(mode: Browse['mode'], query = '', values?: FilterValue[]) {
+    const b = this.browsing
+    if (!b) return
+    this.browsing = { ...b, mode, query, values: values ?? b.values, items: [], page: 0, more: true, error: null }
+    void this.page(true)
+  }
+
+  /** The next page (or the first, again). */
+  async page(fresh = false) {
+    const b = this.browsing
+    if (!b || (!fresh && (b.loading || !b.more))) return
+    const round = fresh ? ++this.#browseRound : this.#browseRound
+    const page = fresh ? 1 : b.page + 1
+    this.browsing = { ...b, loading: true, error: null }
+    const filters = b.mode === 'SEARCH' && b.filters ? changes(b.filters, b.values) : []
+    try {
+      const d = await this.#ask<{ fetchSourceManga: { mangas: MangaFound[]; hasNextPage: boolean } }>(
+        `mutation ($s: LongString!, $t: FetchSourceMangaType!, $p: Int!, $q: String, $f: [FilterChangeInput!]) { fetchSourceManga(input: { source: $s, type: $t, page: $p, query: $q, filters: $f }) { mangas { id title thumbnailUrl author } hasNextPage } }`,
+        { s: b.source.id, t: b.mode, p: page, q: b.mode === 'SEARCH' && b.query ? b.query : null, f: filters.length ? filters : null },
+      )
+      if (round !== this.#browseRound || !this.browsing) return
+      const seen = new Set(fresh ? [] : this.browsing.items.map((m) => m.id))
+      const items = (fresh ? [] : this.browsing.items).concat(d.fetchSourceManga.mangas.filter((m) => !seen.has(m.id)))
+      this.browsing = { ...this.browsing, items, page, more: d.fetchSourceManga.hasNextPage, loading: false }
+    } catch (e) {
+      if (round === this.#browseRound && this.browsing) this.browsing = { ...this.browsing, loading: false, error: errorMessage(e) }
+    }
+  }
+
   /** Asks every source at once (a few at a time); empty text: what is popular. */
   async search(text: string) {
     const round = ++this.#round
     const query = text.trim()
     this.searched = query
-    const sources = this.shownSources
+    const sources = this.shownSources.filter((s) => !this.languages.length || this.languages.includes(s.lang))
     this.shelves = sources.map((source) => ({ source, state: 'loading', items: [], error: null }))
     let next = 0
     const work = async () => {

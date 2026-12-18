@@ -5,6 +5,7 @@
   import DownloadProgress from '../components/DownloadProgress.svelte'
   import Icon from '../components/Icon.svelte'
   import MangaSeries from '../components/MangaSeries.svelte'
+  import MangaSource from '../components/MangaSource.svelte'
   import Select from '../components/Select.svelte'
   import { errorMessage } from '../lib/api'
   import { confirm } from '../lib/dialog.svelte'
@@ -106,6 +107,13 @@
     await manga.change(ext, how).catch((e) => (changeError = errorMessage(e)))
   }
 
+  const searchLanguages = $derived([...new Set(manga.shownSources.map((s) => s.lang))].sort())
+
+  function pickLanguage(l: string | null) {
+    manga.languages = l === null ? [] : manga.languages.includes(l) ? manga.languages.filter((x) => x !== l) : [...manga.languages, l]
+    void manga.search(manga.searched ?? '')
+  }
+
   async function openSearch() {
     tab = 'search'
     await tick()
@@ -166,8 +174,8 @@
     </div>
     {#if manga.enabled && manga.ready}
       <div class="segmented" role="tablist" aria-label={tr('Manga')}>
-        <button role="tab" aria-selected={tab === 'search' && !manga.opened} class:on={tab === 'search' && !manga.opened} onclick={() => (manga.close(), openSearch())}><Icon name="search" size={14} /> {tr('Search')}</button>
-        <button role="tab" aria-selected={tab === 'sources' && !manga.opened} class:on={tab === 'sources' && !manga.opened} onclick={() => (manga.close(), (tab = 'sources'))}>
+        <button role="tab" aria-selected={tab === 'search' && !manga.opened && !manga.browsing} class:on={tab === 'search' && !manga.opened && !manga.browsing} onclick={() => (manga.close(), manga.stopBrowsing(), openSearch())}><Icon name="search" size={14} /> {tr('Search')}</button>
+        <button role="tab" aria-selected={tab === 'sources' && !manga.opened && !manga.browsing} class:on={tab === 'sources' && !manga.opened && !manga.browsing} onclick={() => (manga.close(), manga.stopBrowsing(), (tab = 'sources'))}>
           <Icon name="panels" size={14} />
           {tr('Sources')}
           {#if added}<span class="count">{added}</span>{/if}
@@ -209,6 +217,8 @@
     </div>
   {:else if manga.opened}
     <MangaSeries {onopen} />
+  {:else if manga.browsing}
+    <MangaSource {inSight} />
   {:else if tab === 'search'}
     <form class="bar" onsubmit={search} in:rise={{ y: 6 }}>
       <label class="field">
@@ -217,6 +227,16 @@
       </label>
       <button class="primary" type="submit" disabled={!manga.shownSources.length}>{tr('Search')}</button>
     </form>
+    {#if searchLanguages.length > 1}
+      <div class="langs" role="group" aria-label={tr('Languages')}>
+        <button class="lang" class:on={!manga.languages.length} aria-pressed={!manga.languages.length} onclick={() => pickLanguage(null)}>{tr('Every language')}</button>
+        {#each searchLanguages as l (l)}
+          <button class="lang" class:on={manga.languages.includes(l)} aria-pressed={manga.languages.includes(l)} onclick={() => pickLanguage(l)}>
+            {l === 'all' ? tr('Several languages') : languageName(l)}
+          </button>
+        {/each}
+      </div>
+    {/if}
 
     {#if manga.loading && !manga.known}
       <div class="center"><span class="spinner"></span><p class="hint">{tr('Waking up the manga engine…')}</p></div>
@@ -241,6 +261,7 @@
                 </span>
                 {shelf.source.name}
                 <small>{shelf.source.lang === 'all' ? tr('Several languages') : languageName(shelf.source.lang)}</small>
+                <button class="ghost see" onclick={() => manga.browse(shelf.source)}>{tr('Open source')} <Icon name="chevron-right" size={14} /></button>
               </h3>
               {#if shelf.state === 'error'}
                 <p class="trouble"><Icon name="info" size={15} /> {shelf.error}</p>
@@ -277,6 +298,23 @@
     {/if}
   {:else}
     <div class="sources" in:rise={{ y: 6 }}>
+      {#if manga.shownSources.length}
+        <section class="mine" aria-label={tr('Your sources')}>
+          <h2>{tr('Your sources')}</h2>
+          <div class="tiles">
+            {#each manga.shownSources as s (s.id)}
+              <button class="tile" onclick={() => manga.browse(s)}>
+                <span class="mark" use:inSight={s.iconUrl}>
+                  {#if manga.covers[s.iconUrl]}<img src={manga.covers[s.iconUrl]} alt="" />{:else}{s.name.slice(0, 1)}{/if}
+                </span>
+                <span class="what"><strong>{s.name}</strong><small>{s.lang === 'all' ? tr('Several languages') : languageName(s.lang)}</small></span>
+                <Icon name="chevron-right" size={15} />
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
       <section class="lists" aria-label={tr('Extension lists')}>
         <div>
           <h2>{manga.lists.length ? tr('Your extension lists') : tr('First, a list of extensions')}</h2>
@@ -809,6 +847,90 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .langs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 28px 0;
+  }
+
+  .lang {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .lang.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text);
+  }
+
+  .see {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .mine h2 {
+    margin: 0 0 10px;
+    font-family: var(--serif);
+    font-size: 19px;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+
+  .tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--muted);
+    text-align: left;
+    transition: border-color 0.25s var(--calm, ease);
+  }
+
+  .tile:hover {
+    border-color: var(--accent);
+  }
+
+  .tile .mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .tile .what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .tile strong {
+    overflow: hidden;
+    color: var(--text);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tile small {
+    font-size: 12px;
   }
 
   .trouble {

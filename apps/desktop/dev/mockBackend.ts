@@ -547,7 +547,7 @@ const mangaExtensions = [
 function mangaSources() {
   return mangaExtensions
     .filter((e) => e.isInstalled)
-    .map((e, i) => ({ id: String(9000 + Number(e.pkgName.slice(4))), name: e.name, lang: e.lang, displayName: `${e.name} (${e.lang})`, iconUrl: e.iconUrl, isNsfw: e.isNsfw, i }))
+    .map((e, i) => ({ id: String(9000 + Number(e.pkgName.slice(4))), name: e.name, lang: e.lang, displayName: `${e.name} (${e.lang})`, iconUrl: e.iconUrl, isNsfw: e.isNsfw, supportsLatest: true, i }))
 }
 async function mangaQuery(query: string, v: Record<string, unknown>) {
   if (!mangaOn) throw { code: 'disabled', message: 'Manga is turned off in Settings' }
@@ -580,15 +580,31 @@ async function mangaQuery(query: string, v: Record<string, unknown>) {
     const base = Number(v.id) * 100
     return { fetchChapters: { chapters: Array.from({ length: 12 }, (_, i) => ({ id: base + i + 1, name: `Chapter ${12 - i}`, chapterNumber: 12 - i, scanlator: 'Tide Team', uploadDate: String(Date.UTC(2026, 0, 1 + i * 7)) })) } }
   }
+  if (query.includes('source(id')) {
+    return {
+      source: {
+        filters: [
+          { __typename: 'SelectFilter', name: 'Type', values: ['All', 'Manga', 'Manhwa', 'Webtoon'], selectDefault: 0 },
+          { __typename: 'SortFilter', name: 'Order', values: ['Popular', 'Latest', 'Title'], sortDefault: { index: 0, ascending: false } },
+          { __typename: 'CheckBoxFilter', name: 'Completed only', checkDefault: false },
+          { __typename: 'GroupFilter', name: 'Genres', filters: ['Action', 'Comedy', 'Drama', 'Fantasy', 'Romance'].map((name) => ({ __typename: 'TriStateFilter', name, triDefault: 'IGNORE' })) },
+        ],
+      },
+    }
+  }
   if (query.includes('sources')) return { sources: { nodes: mangaSources() } }
   if (query.includes('fetchSourceManga')) {
     const source = mangaSources().find((s) => s.id === v.s)!
     const words = String(v.q ?? '').toLowerCase()
     const titles = ['Moonlit Blade', 'The Quiet Tide', 'Paper Lanterns', 'Iron Garden', 'Starfall Academy', 'A Thousand Cranes', 'Ember Road', 'Glass Fox']
+    ;(window as unknown as { __mangaFilters?: unknown }).__mangaFilters = v.f
+    const page = Number(v.p ?? 1)
     const mangas = titles
+      .map((t) => (page > 1 ? `${t} ${page}` : t))
       .filter((t) => !words || t.toLowerCase().includes(words))
-      .map((title, i) => ({ id: Number(source.id) * 10 + i, title: `${title}`, thumbnailUrl: `/api/v1/manga/${Number(source.id) * 10 + i}/thumbnail`, author: i % 3 ? 'Aki Moro' : null }))
-    return { fetchSourceManga: { mangas, hasNextPage: false } }
+      .filter((_, i) => !(v.f as { position: number }[] | null)?.length || i % 2 === 0)
+      .map((title, i) => ({ id: Number(source.id) * 1000 + page * 10 + i, title: `${title}`, thumbnailUrl: `/api/v1/manga/${Number(source.id) * 10 + i}/thumbnail`, author: i % 3 ? 'Aki Moro' : null }))
+    return { fetchSourceManga: { mangas, hasNextPage: page < 3 } }
   }
   throw { code: 'engine', message: `mock: no answer for ${query.slice(0, 40)}` }
 }
