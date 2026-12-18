@@ -18,6 +18,7 @@ mod online;
 mod openlibrary;
 mod protocols;
 mod sound;
+mod location;
 mod manga;
 mod suwayomi;
 mod settings;
@@ -25,6 +26,7 @@ mod voice;
 mod watcher;
 mod wiktionary;
 
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use biblion_core::Library;
@@ -99,14 +101,25 @@ fn main() {
         })
         .setup(|app| {
             // BIBLION_DATA_DIR lets development and testing use a separate library.
-            let data_dir = match std::env::var_os("BIBLION_DATA_DIR") {
-                Some(dir) => dir.into(),
-                None => app.path().app_data_dir()?,
+            let config_dir = app.path().app_config_dir()?;
+            let (data_dir, biblion, trouble) = match std::env::var_os("BIBLION_DATA_DIR") {
+                Some(dir) => (PathBuf::from(dir), None, None),
+                None => find_biblion(app, &config_dir)?,
             };
             tracing::info!("library data: {}", data_dir.display());
             let lib = Arc::new(Library::open(&data_dir)?);
             let settings_path = data_dir.join("settings.json");
-            let settings = Settings::load(&settings_path);
+            let mut settings = Settings::load(&settings_path);
+            if let Some(b) = &biblion {
+                settings.biblion_folder = Some(b.clone());
+                let before = settings.download_folders.clone();
+                folders::fill_defaults(&mut settings, b, &data_dir);
+                if settings.download_folders != before {
+                    if let Err(e) = settings.save(&settings_path) {
+                        tracing::warn!("settings were not saved: {e}");
+                    }
+                }
+            }
             let handle = app.handle().clone();
             let watcher = watcher::FolderWatcher::start(lib.clone(), move |report| {
                 let _ = handle.emit("library-changed", report);
@@ -144,6 +157,8 @@ fn main() {
                 wiktionary: Default::default(),
                 embedding: Default::default(),
                 voice: Default::default(),
+                config_dir,
+                location_trouble: Mutex::new(trouble),
             });
             let handle = app.handle().clone();
             downloads.start(Arc::new(move |item, work| commands::run_download(&handle.state::<AppState>(), item, work)));
@@ -259,6 +274,8 @@ fn main() {
             commands::manga_query,
             commands::manga_image,
             commands::manga_saved,
+            commands::biblion_folder,
+            commands::choose_biblion_folder,
             commands::stop_manga_engine,
             commands::remove_manga_engine,
             commands::set_download_folder,
@@ -288,4 +305,36 @@ fn main() {
                 app.state::<commands::AppState>().engine.stop();
             }
         });
+}
+
+/// Where this start's data is. An unplugged Biblion folder is asked about
+/// until it is back, found elsewhere, or the user gives up.
+fn find_biblion(app: &tauri::App, config_dir: &Path) -> Result<(PathBuf, Option<PathBuf>, Option<String>), Box<dyn std::error::Error>> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let legacy = app.path().app_data_dir()?;
+    let spanish = std::env::var("LANG").unwrap_or_default().starts_with("es");
+    loop {
+        let (found, trouble) = location::resolve(config_dir, &legacy);
+        match found {
+            location::Found::NotChosen { data } => return Ok((data, None, trouble)),
+            location::Found::Ready { home, data } => return Ok((data, Some(home), trouble)),
+            location::Found::Missing { home } => {
+                let (title, text, again, find) = if spanish {
+                    ("No se encuentra la carpeta de Biblion", format!("Biblion guarda tu biblioteca en {}, pero no está. Si está en un disco externo, conéctalo y pulsa «Reintentar».", home.display()), "Reintentar", "Buscarla…")
+                } else {
+                    ("Biblion's folder is missing", format!("Biblion keeps your library in {}, but it is not there. If it is on an external drive, plug it in and choose \u{201c}Try again\u{201d}.", home.display()), "Try again", "Find it…")
+                };
+                let retry = app.dialog().message(text).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(again.into(), find.into())).blocking_show();
+                if retry {
+                    continue;
+                }
+                let Some(picked) = app.dialog().file().set_title(find).blocking_pick_folder().and_then(|p| p.into_path().ok()) else {
+                    std::process::exit(0);
+                };
+                // Either the Biblion folder or its Data folder will do.
+                let home = if picked.join(location::DATA).is_dir() { picked } else if picked.ends_with(location::DATA) { picked.parent().map(Path::to_path_buf).unwrap_or(picked) } else { continue };
+                location::write_note(config_dir, &location::Note { home, move_from: None })?;
+            }
+        }
+    }
 }

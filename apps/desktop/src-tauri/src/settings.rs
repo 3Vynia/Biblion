@@ -50,6 +50,9 @@ pub struct Settings {
     pub online_manga: Option<bool>,
     /// The folder of each download service, chosen by the user.
     pub download_folders: std::collections::BTreeMap<crate::folders::Service, PathBuf>,
+    /// The Biblion folder of this start (from the location note, never saved).
+    #[serde(skip)]
+    pub biblion_folder: Option<PathBuf>,
 }
 
 impl Settings {
@@ -170,7 +173,7 @@ mod tests {
         let path = tmp.path().join("settings.json");
         assert_eq!(Settings::load(&path), Settings::default());
 
-        let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), online_comics: Some(true), online_dictionaries: Some(true), online_voices: Some(true), free_sources: [Source::Librivox].into(), online_catalogs: Some(true), catalogs: vec![crate::opds::Catalog { id: "1".into(), name: "Home".into(), url: "https://nas.example/opds".into(), user: Some("ana".into()), password: Some("pw".into()) }], ambience: Some(serde_json::json!({ "master": 0.5 })), online_manga: Some(true), download_folders: [(crate::folders::Service::Catalog, PathBuf::from("/books/Catalogs"))].into() };
+        let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), online_comics: Some(true), online_dictionaries: Some(true), online_voices: Some(true), free_sources: [Source::Librivox].into(), online_catalogs: Some(true), catalogs: vec![crate::opds::Catalog { id: "1".into(), name: "Home".into(), url: "https://nas.example/opds".into(), user: Some("ana".into()), password: Some("pw".into()) }], ambience: Some(serde_json::json!({ "master": 0.5 })), online_manga: Some(true), download_folders: [(crate::folders::Service::Catalog, PathBuf::from("/books/Catalogs"))].into(), biblion_folder: None };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);
 

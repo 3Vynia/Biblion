@@ -28,6 +28,7 @@ use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::downloads::{Downloads, Item, Kind, Stop, Work};
 use crate::folders::{self, FolderInfo, Service};
+use crate::location;
 use crate::manga;
 use crate::freedict;
 use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
@@ -65,6 +66,10 @@ pub struct AppState {
     pub embedding: Mutex<Option<Arc<AtomicBool>>>,
     /// Reads aloud, in a process of its own.
     pub voice: Arc<biblion_voice::Voice>,
+    /// The system's config folder, where the location note lives.
+    pub config_dir: PathBuf,
+    /// Why the Biblion folder could not be set up at this start, if so.
+    pub location_trouble: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -1761,4 +1766,74 @@ fn download_dictionary(state: &AppState, id: &str, work: &Work) -> Result<(), St
         lib.remove_dictionary(&d.id).map_err(failed)?;
     }
     Ok(())
+}
+
+// ── The Biblion folder ───────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct BiblionFolder {
+    /// None until the user chose it.
+    pub folder: Option<PathBuf>,
+    pub suggested: PathBuf,
+    /// Where the library's own data is now.
+    pub data: PathBuf,
+    /// A move that failed at this start.
+    pub trouble: Option<String>,
+}
+
+#[tauri::command]
+pub fn biblion_folder(app: tauri::AppHandle, state: State<'_, AppState>) -> BiblionFolder {
+    BiblionFolder {
+        folder: state.settings.lock().unwrap().biblion_folder.clone(),
+        suggested: location::suggested(&home(&app)),
+        data: state.data_dir().to_path_buf(),
+        trouble: state.location_trouble.lock().unwrap().clone(),
+    }
+}
+
+/// Why a folder cannot be the Biblion folder, if it cannot.
+pub fn unfit_for_biblion(path: &Path, home_dir: &Path, data: &Path) -> Option<String> {
+    if !path.is_absolute() {
+        return Some("Choose a whole folder path".into());
+    }
+    let bare = path.parent().is_none() || path.parent().is_some_and(|p| p.parent().is_none()) && cfg!(windows);
+    if bare || path == home_dir {
+        return Some("Choose or make a folder of its own for Biblion, not the whole drive or your home folder".into());
+    }
+    if path.starts_with(data) || (data.starts_with(path) && path.join(location::DATA) != data) {
+        return Some("Biblion keeps its own data there; choose another folder".into());
+    }
+    if let Err(e) = std::fs::create_dir_all(path) {
+        return Some(format!("Cannot make the folder {}: {e}", path.display()));
+    }
+    let probe = path.join(".biblion-write-test");
+    match std::fs::write(&probe, b"ok") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(probe);
+            None
+        }
+        Err(e) => Some(format!("Biblion cannot write in {}: {e}", path.display())),
+    }
+}
+
+/// Makes `path` the Biblion folder: its download folders are made, and the
+/// library's data moves there when Biblion starts again (now).
+#[tauri::command]
+pub fn choose_biblion_folder(app: tauri::AppHandle, state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+    let data = state.data_dir().to_path_buf();
+    if let Some(why) = unfit_for_biblion(&path, &home(&app), &data) {
+        return Err(CmdError::new("invalid_argument", why));
+    }
+    let path = path.canonicalize().map_err(|e| CmdError::new("io", e.to_string()))?;
+    let target = path.join(location::DATA);
+    // Downloads without a folder of their own go into the Biblion folder.
+    update_settings(&state, |s| {
+        s.biblion_folder = Some(path.clone());
+        folders::fill_defaults(s, &path, &target);
+        Ok(())
+    })?;
+    let note = location::Note { home: path, move_from: (target != data).then_some(data) };
+    location::write_note(&state.config_dir, &note).map_err(|e| CmdError::new("io", e.to_string()))?;
+    state.engine.stop();
+    app.restart();
 }

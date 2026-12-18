@@ -37,6 +37,28 @@ impl Service {
     }
 }
 
+impl Service {
+    /// Its folder inside the Biblion folder.
+    pub fn in_biblion(self) -> &'static str {
+        match self {
+            Service::Gutenberg | Service::Catalog => crate::location::BOOKS,
+            Service::Librivox => crate::location::AUDIOBOOKS,
+            Service::Manga => crate::location::MANGA,
+        }
+    }
+}
+
+/// Every service without a folder gets its own in the Biblion folder.
+pub fn fill_defaults(s: &mut Settings, biblion: &Path, data_dir: &Path) {
+    for service in Service::ALL {
+        if !s.download_folders.contains_key(&service) {
+            if let Err(e) = choose(s, service, &biblion.join(service.in_biblion()), data_dir) {
+                tracing::warn!("no folder for {service:?}: {e}");
+            }
+        }
+    }
+}
+
 /// A service's folder as the settings screen shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct FolderInfo {
@@ -50,6 +72,9 @@ pub struct FolderInfo {
 }
 
 pub fn suggested(service: Service, s: &Settings, home: &Path) -> PathBuf {
+    if let Some(b) = &s.biblion_folder {
+        return b.join(service.in_biblion());
+    }
     let first = if service.audio() { s.audio_roots.first() } else { s.roots.first() };
     match first {
         Some(root) => root.join(service.folder_name()),
@@ -119,6 +144,13 @@ mod tests {
         // Elsewhere: it becomes one, of audiobooks for LibriVox.
         let l = choose(&mut s, Service::Librivox, &tmp.path().join("listen"), &data).unwrap();
         assert_eq!(s.audio_roots, vec![l.clone()]);
+        assert_eq!(s.download_folders.get(&Service::Librivox), Some(&l));
+        // With a Biblion folder, the rest go inside it.
+        let b = tmp.path().join("Biblion");
+        s.biblion_folder = Some(b.clone());
+        fill_defaults(&mut s, &b, &b.join("Data"));
+        assert_eq!(s.download_folders.get(&Service::Manga), Some(&b.join("Manga").canonicalize().unwrap()));
+        assert_eq!(s.download_folders.get(&Service::Catalog), Some(&b.join("Books").canonicalize().unwrap()));
         assert_eq!(s.download_folders.get(&Service::Librivox), Some(&l));
         // Never Biblion's own data.
         assert!(choose(&mut s, Service::Catalog, &data.join("x"), &data).is_err());
