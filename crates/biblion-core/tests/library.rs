@@ -1168,3 +1168,45 @@ fn every_kind_of_book_is_found_and_read() {
         }
     }
 }
+
+#[test]
+fn many_books_at_once() {
+    let books = tempfile::tempdir().unwrap();
+    for i in 0..4 {
+        write_epub(&books.path().join(format!("Book {i}.epub")), &format!("Book {i}"), "Some Author", 1);
+    }
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open(data.path()).unwrap();
+    lib.scan(&ScanOptions { roots: vec![books.path().to_path_buf()], ..Default::default() }, &|_| {}).unwrap();
+    let ids: Vec<i64> = lib.list_books(&BookQuery { limit: 10, ..Default::default() }).unwrap().items.iter().map(|b| b.id).collect();
+    assert_eq!(ids.len(), 4);
+
+    let shelf = lib.create_shelf("Holidays").unwrap();
+    assert_eq!(lib.add_many_to_shelf(shelf, &ids[..3]).unwrap(), 3);
+    // Those already in it are not counted again.
+    assert_eq!(lib.add_many_to_shelf(shelf, &ids).unwrap(), 1);
+
+    assert_eq!(lib.set_many_favorite(&ids[..2], true).unwrap(), 2);
+    assert_eq!(lib.set_many_favorite(&ids[..3], true).unwrap(), 1);
+    assert_eq!(lib.set_many_favorite(&ids, false).unwrap(), 3);
+
+    // Finishing keeps the place of a book half read.
+    lib.set_progress(ids[0], "here", 0.4, false).unwrap();
+    assert_eq!(lib.set_many_finished(&ids[..2], true).unwrap(), 2);
+    let p = lib.get_book(ids[0]).unwrap().progress.unwrap();
+    assert!(p.finished && p.percent == 1.0 && p.locator == "here");
+    assert_eq!(lib.set_many_finished(&ids[..2], true).unwrap(), 0);
+    assert_eq!(lib.set_many_finished(&ids, false).unwrap(), 2);
+    assert!(lib.get_book(ids[0]).unwrap().progress.is_none());
+
+    // The same change in many: the rest of each stays, numbers go in order.
+    let edit = biblion_core::BulkEdit { series: Some("Sea".into()), number_from: Some(3.0), add_tags: vec!["Travel".into()], ..Default::default() };
+    let before = lib.get_book(ids[0]).unwrap().metadata;
+    assert_eq!(lib.edit_many(&[ids[2], ids[0]], &edit).unwrap(), 2);
+    let m = lib.get_book(ids[0]).unwrap().metadata;
+    assert_eq!((m.series.as_deref(), m.series_index, m.tags), (Some("Sea"), Some(4.0), [before.tags.clone(), vec!["Travel".to_string()]].concat()));
+    assert!(m.title.is_some());
+    assert_eq!(lib.edit_many(&ids, &biblion_core::BulkEdit { series: Some(String::new()), remove_tags: vec!["travel".into()], ..Default::default() }).unwrap(), 2);
+    let m = lib.get_book(ids[0]).unwrap().metadata;
+    assert!(m.series.is_none() && m.series_index.is_none() && m.tags == before.tags);
+}

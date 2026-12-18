@@ -377,6 +377,32 @@ impl Library {
         self.read(|c| db::book_shelves(c, id))
     }
 
+    /// Changes the same details in many books. Returns how many changed.
+    pub fn edit_many(&self, ids: &[BookId], edit: &crate::BulkEdit) -> Result<usize> {
+        let changed = self.user_write(|c| db::edit_many(c, ids, edit))?;
+        self.forget_words();
+        Ok(changed)
+    }
+
+    /// The book's file was moved or renamed by Biblion itself.
+    pub fn moved(&self, id: BookId, path: &Path) -> Result<()> {
+        let mtime = std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| scanner::mtime(&m));
+        self.user_write(|c| db::set_path(c, id, path, mtime))
+    }
+
+    pub fn add_many_to_shelf(&self, shelf: i64, books: &[BookId]) -> Result<usize> {
+        self.user_write(|c| db::add_many_to_shelf(c, shelf, books))
+    }
+
+    pub fn set_many_favorite(&self, books: &[BookId], favorite: bool) -> Result<usize> {
+        self.user_write(|c| db::set_many_favorite(c, books, favorite))
+    }
+
+    /// Marks books as finished, or as not read (their position is forgotten).
+    pub fn set_many_finished(&self, books: &[BookId], finished: bool) -> Result<usize> {
+        self.user_write(|c| db::set_many_finished(c, books, finished))
+    }
+
     /// Takes several books out of a collection (they stay in the library).
     pub fn remove_many_from_shelf(&self, shelf: i64, books: &[BookId]) -> Result<usize> {
         self.user_write(|c| db::remove_many_from_shelf(c, shelf, books))

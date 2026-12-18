@@ -129,7 +129,7 @@ pub struct Identifier {
 }
 
 /// Metadata extracted from a file (before it is stored in the DB).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Metadata {
     pub title: Option<String>,
@@ -152,6 +152,21 @@ pub struct Metadata {
     pub modified: Option<String>,
     /// e.g. "EPUB 3.0", "PDF 1.7", "MOBI 6".
     pub format_version: Option<String>,
+}
+
+/// A change for many books at once. What is None (or empty) stays as each
+/// book has it; an empty text clears it.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct BulkEdit {
+    pub authors: Option<Vec<String>>,
+    pub series: Option<String>,
+    /// Numbers the books in their series from here, in the order given.
+    pub number_from: Option<f64>,
+    pub language: Option<String>,
+    pub publisher: Option<String>,
+    pub add_tags: Vec<String>,
+    pub remove_tags: Vec<String>,
 }
 
 /// What the player needs to know about an audiobook.

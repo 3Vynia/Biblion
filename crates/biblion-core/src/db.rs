@@ -558,6 +558,21 @@ pub fn change_file(conn: &mut Connection, id: BookId, path: &std::path::Path, fo
     Ok(())
 }
 
+/// The book's file is somewhere else now; nothing else about it changes.
+pub fn set_path(conn: &mut Connection, id: BookId, path: &std::path::Path, mtime: Option<i64>) -> Result<()> {
+    let path = path.to_string_lossy();
+    let tx = conn.transaction()?;
+    // The watcher may have found it there already, as a book of its own.
+    let found: Option<BookId> = tx.query_row("SELECT id FROM books WHERE path = ?1 AND id <> ?2", params![path, id], |r| r.get(0)).optional()?;
+    if let Some(other) = found {
+        tx.execute("DELETE FROM books_fts WHERE rowid = ?1", [other])?;
+        tx.execute("DELETE FROM books WHERE id = ?1", [other])?;
+    }
+    tx.execute("UPDATE books SET path=?2, mtime=COALESCE(?3, mtime), missing=0 WHERE id=?1", params![id, path, mtime])?;
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn mark_missing(tx: &Transaction, ids: &[BookId]) -> Result<()> {
     let mut stmt = tx.prepare_cached("UPDATE books SET missing = 1 WHERE id = ?1")?;
     for id in ids {
@@ -581,6 +596,49 @@ pub fn update_metadata(conn: &mut Connection, id: BookId, m: &Metadata) -> Resul
     write_metadata(&tx, id, m)?;
     tx.commit()?;
     Ok(())
+}
+
+/// The same change in many books at once: only what is set here changes.
+pub fn edit_many(conn: &mut Connection, ids: &[BookId], edit: &crate::BulkEdit) -> Result<usize> {
+    let given = |v: &Option<String>| v.as_ref().map(|s| Some(s.trim().to_owned()).filter(|s| !s.is_empty()));
+    let tx = conn.transaction()?;
+    let mut changed = 0;
+    for (i, id) in ids.iter().enumerate() {
+        let before = get_book(&tx, *id)?.metadata;
+        let mut m = before.clone();
+        if let Some(a) = edit.authors.as_ref().filter(|a| !a.is_empty()) {
+            m.authors = a.clone();
+        }
+        if let Some(s) = given(&edit.series) {
+            if s.is_none() {
+                m.series_index = None;
+            }
+            m.series = s;
+        }
+        if let (Some(first), Some(_)) = (edit.number_from, &m.series) {
+            m.series_index = Some(first + i as f64);
+        }
+        if let Some(l) = given(&edit.language) {
+            m.language = l;
+        }
+        if let Some(p) = given(&edit.publisher) {
+            m.publisher = p;
+        }
+        let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+        m.tags.retain(|t| !edit.remove_tags.iter().any(|r| same(r, t)));
+        for t in &edit.add_tags {
+            if !m.tags.iter().any(|x| same(x, t)) {
+                m.tags.push(t.clone());
+            }
+        }
+        crate::formats::util::normalize_metadata(&mut m);
+        if m != before {
+            write_metadata(&tx, *id, &m)?;
+            changed += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(changed)
 }
 
 pub(crate) fn write_metadata(tx: &Transaction, id: BookId, m: &Metadata) -> Result<()> {
@@ -1055,6 +1113,63 @@ pub fn create_shelf(conn: &Connection, name: &str) -> Result<i64> {
 pub fn add_to_shelf(conn: &Connection, shelf: i64, book: BookId) -> Result<()> {
     conn.execute("INSERT OR IGNORE INTO shelf_books(shelf_id, book_id, added_at) VALUES (?1,?2,?3)", params![shelf, book, now()])?;
     Ok(())
+}
+
+/// Adds several books to a collection at once. Returns how many were new in it.
+pub fn add_many_to_shelf(conn: &mut Connection, shelf: i64, books: &[BookId]) -> Result<usize> {
+    let tx = conn.transaction()?;
+    let mut added = 0;
+    {
+        let at = now();
+        let mut stmt = tx.prepare_cached("INSERT OR IGNORE INTO shelf_books(shelf_id, book_id, added_at) VALUES (?1,?2,?3)")?;
+        for book in books {
+            added += stmt.execute(params![shelf, book, at])?;
+        }
+    }
+    tx.commit()?;
+    Ok(added)
+}
+
+/// Marks several books as favourites, or not. Returns how many changed.
+pub fn set_many_favorite(conn: &mut Connection, books: &[BookId], fav: bool) -> Result<usize> {
+    let tx = conn.transaction()?;
+    let mut changed = 0;
+    {
+        let mut stmt = tx.prepare_cached("UPDATE books SET favorite=?2 WHERE id=?1 AND favorite<>?2")?;
+        for book in books {
+            changed += stmt.execute(params![book, fav])?;
+        }
+    }
+    tx.commit()?;
+    Ok(changed)
+}
+
+/// Marks several books as finished, keeping where each was left and the day
+/// of those finished before; or as not read, which forgets both. Returns how
+/// many changed. Highlights and notes are never touched.
+pub fn set_many_finished(conn: &mut Connection, books: &[BookId], finished: bool) -> Result<usize> {
+    let tx = conn.transaction()?;
+    let mut changed = 0;
+    {
+        let at = now();
+        if finished {
+            let mut stmt = tx.prepare_cached(
+                "INSERT INTO progress(book_id, locator, percent, finished, updated_at, finished_at) VALUES (?1,'',1,1,?2,?2)
+                 ON CONFLICT(book_id) DO UPDATE SET percent=1, finished=1, updated_at=excluded.updated_at, finished_at=excluded.finished_at
+                 WHERE NOT progress.finished",
+            )?;
+            for book in books {
+                changed += stmt.execute(params![book, at])?;
+            }
+        } else {
+            let mut stmt = tx.prepare_cached("DELETE FROM progress WHERE book_id=?1")?;
+            for book in books {
+                changed += stmt.execute([book])?;
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(changed)
 }
 
 /// Removes several books from a collection at once. Returns how many were in it.
