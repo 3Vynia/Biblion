@@ -4,7 +4,7 @@
 
 ### New
 
-- **Trabaja con muchos libros a la vez.** Elígelos con el círculo de cada portada, <kbd>Ctrl</kbd>+clic, <kbd>Shift</kbd>+clic para un tramo entero o <kbd>Ctrl</kbd>+<kbd>A</kbd>. Después añádelos a una colección o a favoritos, márcalos como terminados o no leídos, o envíalos a la papelera.
+- **Trabaja con muchos libros a la vez.** Elígelos con el botón de seleccionar, <kbd>Ctrl</kbd>+clic, <kbd>Shift</kbd>+clic para un tramo entero o <kbd>Ctrl</kbd>+<kbd>A</kbd>. Después añádelos a una colección o a favoritos, márcalos como terminados o no leídos, o envíalos a la papelera.
 - **Edita muchos libros juntos**: autor, serie con sus números en orden, temas, idioma y editorial. Lo que dejes vacío se queda como estaba.
 - **Cuida los archivos**: copia libros a una carpeta o a un USB, muévelos dentro de tu biblioteca o dales nombres ordenados. Ves cada cambio antes de que ocurra, nada se sobrescribe, y puedes deshacer lo movido y lo renombrado.
 - **Un menú en el botón derecho** para libros, colecciones y secciones.

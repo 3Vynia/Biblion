@@ -216,9 +216,6 @@
               </div>
             {/if}
           </button>
-          {#if ontoggle && !selecting}
-            <button class="mark" tabindex="-1" onclick={(e) => ontoggle(book, cell.index, e.shiftKey)} title={tr('Select')} aria-label={tr('Select “{title}”', { title: book.title })}></button>
-          {/if}
         {:else}
           <div class="skeleton" style:height="{metrics.coverHeight}px"></div>
         {/if}
@@ -309,56 +306,6 @@
     transition:
       background 160ms ease,
       transform 220ms var(--ease);
-  }
-
-  /* Shows on the cover under the pointer: the first step to picking many. */
-  .mark {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    z-index: 3;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: none;
-    background: none;
-    opacity: 0;
-    transition: opacity 140ms ease;
-  }
-
-  .mark::after {
-    content: '';
-    box-sizing: border-box;
-    width: 24px;
-    height: 24px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 0.35);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-  }
-
-  .mark:hover:not(:disabled) {
-    background: none;
-  }
-
-  .mark:hover::after {
-    background: var(--accent);
-  }
-
-  .cell:hover .mark {
-    opacity: 1;
-  }
-
-  .cell:hover:has(.mark) .fav {
-    opacity: 0;
-  }
-
-  @media (hover: none) {
-    .mark {
-      display: none;
-    }
   }
 
   .tick svg {
