@@ -109,11 +109,16 @@ pub fn move_data(from: &Path, to: &Path) -> io::Result<()> {
         return Ok(());
     }
     fs::create_dir_all(to)?;
+    // What is only in `to` already came, in a move that was cut short: it is
+    // not looked at again. Something in both places is never overwritten.
     let names: Vec<&str> = OURS.iter().copied().filter(|n| from.join(n).exists()).collect();
     for n in &names {
         if to.join(n).exists() {
             return Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{} is there already", to.join(n).display())));
         }
+    }
+    for n in OURS {
+        let _ = remove_any(&to.join(format!("{n}.moving")));
     }
     let renamed: Vec<&str> = names.iter().copied().take_while(|n| fs::rename(from.join(n), to.join(n)).is_ok()).collect();
     let rest = &names[renamed.len()..];
@@ -226,6 +231,23 @@ mod tests {
         assert_eq!(fs::read(old.join("library.db")).unwrap(), b"db");
         assert_eq!(fs::read(data.join("library.db")).unwrap(), b"other");
         assert!(old.join("covers/ab/1.jpg").exists());
+    }
+
+    #[test]
+    fn a_move_cut_short_goes_on() {
+        let t = tempfile::tempdir().unwrap();
+        let (config, old, home) = (t.path().join("config"), t.path().join("old"), t.path().join("Biblion"));
+        fill(&old);
+        // The first start was stopped after the covers had gone.
+        fs::create_dir_all(home.join("Data")).unwrap();
+        fs::rename(old.join("covers"), home.join("Data/covers")).unwrap();
+        fs::create_dir_all(home.join("Data/library.db.moving")).unwrap();
+        write_note(&config, &Note { home: home.clone(), move_from: Some(old.clone()) }).unwrap();
+        let (found, trouble) = resolve(&config, &old);
+        assert!(trouble.is_none(), "{trouble:?}");
+        assert_eq!(found, Found::Ready { home: home.clone(), data: home.join(DATA) });
+        assert!(home.join("Data/covers/ab/1.jpg").exists());
+        assert_eq!(fs::read(home.join("Data/library.db")).unwrap(), b"db");
     }
 
     #[test]
