@@ -149,37 +149,69 @@ export const tagRoute = (tag: string): BooksRoute => ({
 /** Stable key so a screen re-renders (and re-animates) only when it changes. */
 export const routeKey = (r: Route) => JSON.stringify(r)
 
+/** A step of the history; `top` ones come from the menu. */
+interface Step {
+  route: Route
+  top: boolean
+}
+
+const MAX_STEPS = 60
+
 class Nav {
-  route = $state<Route>({ name: 'home' })
-  #stack: Route[] = []
-  canGoBack = $state(false)
+  #steps = $state.raw<Step[]>([{ route: { name: 'home' }, top: true }])
+  #at = $state(0)
   /** Counts every move, even to the screen already shown, so a search can end on any click. */
   moves = $state(0)
   /** True while search results replace the current screen. */
   searching = $state(false)
 
-  go(route: Route) {
-    this.moves++
-    if (routeKey(route) === routeKey(this.route)) return
-    this.#stack.push(this.route)
-    if (this.#stack.length > 50) this.#stack.shift()
-    this.route = route
-    this.canGoBack = true
+  get route(): Route {
+    return this.#steps[this.#at].route
   }
 
-  /** Top-level jump from the sidebar: resets the back stack. */
-  jump(route: Route) {
+  /** The screen was opened from another one, and has a way back to it. */
+  get canGoBack() {
+    return !this.#steps[this.#at].top && this.#at > 0
+  }
+
+  /** With the mouse or the touchpad, also between sections of the menu. */
+  get hasPast() {
+    return this.#at > 0
+  }
+
+  get hasFuture() {
+    return this.#at < this.#steps.length - 1
+  }
+
+  #push(route: Route, top: boolean) {
     this.moves++
-    this.#stack = []
-    this.canGoBack = false
-    this.route = route
+    const now = this.#steps[this.#at]
+    if (routeKey(route) === routeKey(now.route)) {
+      if (top && !now.top) this.#steps = this.#steps.map((s, i) => (i === this.#at ? { route, top } : s))
+      return
+    }
+    const steps = [...this.#steps.slice(0, this.#at + 1), { route, top }].slice(-MAX_STEPS)
+    this.#steps = steps
+    this.#at = steps.length - 1
+  }
+
+  go(route: Route) {
+    this.#push(route, false)
+  }
+
+  /** Top-level jump from the menu: the screen it opens has no way "back". */
+  jump(route: Route) {
+    this.#push(route, true)
   }
 
   back() {
     this.moves++
-    const prev = this.#stack.pop()
-    if (prev) this.route = prev
-    this.canGoBack = this.#stack.length > 0
+    if (this.#at > 0) this.#at--
+  }
+
+  forward() {
+    this.moves++
+    if (this.#at < this.#steps.length - 1) this.#at++
   }
 }
 
