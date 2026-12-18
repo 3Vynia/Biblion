@@ -59,7 +59,37 @@ pub fn number(n: f64) -> String {
     }
 }
 
-/// `folder/Series/Series 012 - Name.cbz`: the zeros keep them in order.
+/// "Chapter" in the source's language: the file says what it is.
+fn chapter_word(lang: &str) -> &'static str {
+    match lang.split(['-', '_']).next().unwrap_or_default() {
+        "es" | "pt" | "gl" => "Capítulo",
+        "fr" => "Chapitre",
+        "it" => "Capitolo",
+        "de" => "Kapitel",
+        "ca" => "Capítol",
+        _ => "Chapter",
+    }
+}
+
+/// The name often is only "Chapter 12" or "Cap. 12": the number says it all.
+fn says_only_number(name: &str, n: &str) -> bool {
+    let rest = name.trim_start_matches(|ch: char| ch.is_alphabetic() || ch == '.' || ch == ' ').trim();
+    name.is_empty() || rest == n || rest.trim_start_matches('0') == n
+}
+
+/// "Capítulo 12", or "Capítulo 12 - The Hawk": the same for every source.
+pub fn title(c: &Chapter) -> String {
+    let n = number(c.chapter_number);
+    let name = c.name.trim();
+    if n.is_empty() {
+        return name.to_string();
+    }
+    let word = chapter_word(c.manga.source.as_ref().map_or("", |s| s.lang.as_str()));
+    if says_only_number(name, &n) { format!("{word} {n}") } else { format!("{word} {n} - {name}") }
+}
+
+/// `folder/Series/Series - Chapter 012 - Name.cbz`: the series and the
+/// chapter at a glance, and the zeros keep them in order.
 pub fn target(folder: &Path, c: &Chapter) -> PathBuf {
     let series = file_name(&c.manga.title);
     let n = number(c.chapter_number);
@@ -68,13 +98,13 @@ pub fn target(folder: &Path, c: &Chapter) -> PathBuf {
         None if !n.is_empty() => format!("{n:0>3}"),
         None => String::new(),
     };
+    let word = chapter_word(c.manga.source.as_ref().map_or("", |s| s.lang.as_str()));
     let name = c.name.trim();
-    // The name often is only "Chapter 12": then the number says it all.
-    let says_only_number = name.is_empty() || name.to_lowercase().trim_start_matches(|c: char| c.is_alphabetic() || c == '.' || c == ' ').trim() == n;
-    let file = match (padded.is_empty(), says_only_number) {
+    let only_number = says_only_number(name, &n);
+    let file = match (padded.is_empty(), only_number) {
         (true, _) => format!("{series} - {name}"),
-        (false, true) => format!("{series} {padded}"),
-        (false, false) => format!("{series} {padded} - {name}"),
+        (false, true) => format!("{series} - {word} {padded}"),
+        (false, false) => format!("{series} - {word} {padded} - {name}"),
     };
     folder.join(&series).join(format!("{}.cbz", file_name(&file)))
 }
@@ -100,7 +130,7 @@ pub fn comic_info(c: &Chapter, pages: usize) -> String {
             x.push_str(&format!("  <{tag}>{}</{tag}>\n", escape(v)));
         }
     };
-    put("Title", Some(&c.name));
+    put("Title", Some(&title(c)));
     put("Series", Some(&m.title));
     put("Number", Some(&number(c.chapter_number)));
     put("Summary", m.description.as_deref());
@@ -225,10 +255,13 @@ mod tests {
     #[test]
     fn chapters_are_named_in_order() {
         let f = Path::new("/m");
-        assert_eq!(target(f, &chapter(12.0, "Chapter 12")), Path::new("/m/Berserk The Black/Berserk The Black 012.cbz"));
-        assert_eq!(target(f, &chapter(3.5, "The Hawk")).file_name().unwrap(), "Berserk The Black 003.5 - The Hawk.cbz");
+        assert_eq!(target(f, &chapter(12.0, "Chapter 12")), Path::new("/m/Berserk The Black/Berserk The Black - Chapter 012.cbz"));
+        assert_eq!(target(f, &chapter(3.5, "The Hawk")).file_name().unwrap(), "Berserk The Black - Chapter 003.5 - The Hawk.cbz");
         assert_eq!(target(f, &chapter(-1.0, "Extra")).file_name().unwrap(), "Berserk The Black - Extra.cbz");
         assert_eq!(target(f, &chapter(7.0, "")).parent().unwrap(), Path::new("/m/Berserk The Black"));
+        let mut es = chapter(1.0, "Cap. 01");
+        es.manga.source = Some(SourceName { display_name: "Tinta".into(), lang: "es".into() });
+        assert_eq!(target(f, &es).file_name().unwrap(), "Berserk The Black - Capítulo 001.cbz");
     }
 
     #[test]
@@ -236,6 +269,7 @@ mod tests {
         let x = comic_info(&chapter(3.5, "The Hawk"), 20);
         assert!(x.contains("<Series>Berserk: The Black</Series>"));
         assert!(x.contains("<Number>3.5</Number>"));
+        assert!(x.contains("<Title>Chapter 3.5 - The Hawk</Title>"));
         assert!(x.contains("<Translator>Team &lt;A&amp;B&gt;</Translator>"));
         assert!(x.contains("<Genre>Action, Dark</Genre>"));
         assert!(x.contains("<PageCount>20</PageCount>"));
