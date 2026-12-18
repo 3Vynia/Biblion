@@ -30,6 +30,7 @@ use crate::downloads::{Downloads, Item, Kind, Stop, Work};
 use crate::folders::{self, FolderInfo, Service};
 use crate::location;
 use crate::manga;
+use crate::relocate;
 use crate::freedict;
 use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
 use crate::voice;
@@ -1717,6 +1718,7 @@ fn download_from_catalog(state: &AppState, id: &str, work: &Work) -> Result<Opti
     let path = opds::target(&root, &c, &w);
     (work.plan)(free::gathering(&path), 0);
     state.catalogs.download(&c, &w, &path, work.cancel, work.progress)?;
+    relocate::remember(state.data_dir(), Service::Catalog, &path);
     let folder = path.parent().map(PathBuf::from).into_iter().collect();
     if let Err(e) = state.lib.scan(&ScanOptions { roots: folder, light: true, ..Default::default() }, &|_| {}) {
         tracing::info!("downloaded book waits for the next scan: {e}");
@@ -1732,6 +1734,7 @@ fn download_book(state: &AppState, source: Source, id: &str, work: &Work) -> Res
     let path = free::place(source, &root, &book);
     (work.plan)(free::gathering(&path), book.size);
     state.free.download(source, &book, &path, work.cancel, work.progress)?;
+    relocate::remember(state.data_dir(), service_of(source), &path);
     let folder = path.parent().map(PathBuf::from).into_iter().collect();
     let opts = match source {
         Source::Gutenberg => ScanOptions { roots: folder, light: true, ..Default::default() },
@@ -1819,21 +1822,102 @@ pub fn unfit_for_biblion(path: &Path, home_dir: &Path, data: &Path) -> Option<St
 /// Makes `path` the Biblion folder: its download folders are made, and the
 /// library's data moves there when Biblion starts again (now).
 #[tauri::command]
-pub fn choose_biblion_folder(app: tauri::AppHandle, state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+pub fn choose_biblion_folder(app: tauri::AppHandle, state: State<'_, AppState>, path: PathBuf, bring: Option<bool>) -> CmdResult<()> {
     let data = state.data_dir().to_path_buf();
     if let Some(why) = unfit_for_biblion(&path, &home(&app), &data) {
         return Err(CmdError::new("invalid_argument", why));
     }
     let path = path.canonicalize().map_err(|e| CmdError::new("io", e.to_string()))?;
     let target = path.join(location::DATA);
-    // Downloads without a folder of their own go into the Biblion folder.
+    // Services kept in the old Biblion folder follow it to the new one.
+    let old = state.settings.lock().unwrap().biblion_folder.clone();
+    let following: Vec<(Service, PathBuf)> = match &old {
+        Some(old) => state.settings.lock().unwrap().download_folders.iter().filter(|(_, f)| f.starts_with(old)).map(|(s, f)| (*s, f.clone())).collect(),
+        None => Vec::new(),
+    };
     update_settings(&state, |s| {
         s.biblion_folder = Some(path.clone());
+        for (service, _) in &following {
+            s.download_folders.remove(service);
+        }
+        // Downloads without a folder of their own go into the Biblion folder.
         folders::fill_defaults(s, &path, &target);
         Ok(())
     })?;
+    if bring.unwrap_or(true) {
+        for (service, from) in following {
+            if let Some(to) = folder_of(&state, service) {
+                if let Err(e) = relocate::bring(&data, service, &from, &to) {
+                    tracing::warn!("{service:?} downloads stay in {}: {e}", from.display());
+                }
+            }
+        }
+    }
     let note = location::Note { home: path, move_from: (target != data).then_some(data) };
     location::write_note(&state.config_dir, &note).map_err(|e| CmdError::new("io", e.to_string()))?;
     state.engine.stop();
     app.restart();
+}
+
+/// What would move with a service's folder.
+#[tauri::command]
+pub fn download_folder_plan(state: State<'_, AppState>, service: Service) -> relocate::Plan {
+    match folder_of(&state, service) {
+        Some(folder) => relocate::plan(state.data_dir(), service, &folder),
+        None => relocate::Plan::default(),
+    }
+}
+
+/// Gives a service a new folder; with `bring`, what it downloaded before
+/// moves there too (only that: never the user's own files).
+#[tauri::command]
+pub async fn change_download_folder(app: tauri::AppHandle, state: State<'_, AppState>, service: Service, path: PathBuf, bring: bool) -> CmdResult<relocate::Moved> {
+    let data = state.data_dir().to_path_buf();
+    if let Some(why) = unfit_for_downloads(&path, &home(&app), &data) {
+        return Err(CmdError::new("invalid_argument", why));
+    }
+    let old = folder_of(&state, service);
+    update_settings(&state, |s| folders::choose(s, service, &path, &data).map(|_| ()))?;
+    let new = folder_of(&state, service).unwrap_or(path);
+    let Some(old) = old.filter(|o| bring && *o != new) else { return Ok(relocate::Moved::default()) };
+    let lib = state.lib.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let moved = relocate::bring(&data, service, &old, &new).map_err(|e| CmdError::new("io", e.to_string()))?;
+        // The library follows the books it knows, with their progress and notes.
+        let opts = if service.audio() {
+            ScanOptions { audio_roots: vec![old, new], light: true, ..Default::default() }
+        } else {
+            ScanOptions { roots: vec![old, new], light: true, ..Default::default() }
+        };
+        if let Err(e) = lib.scan(&opts, &|_| {}) {
+            tracing::warn!("the moved books wait for the next scan: {e}");
+        }
+        Ok(moved)
+    })
+    .await
+    .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+/// Why a folder cannot receive downloads, if it cannot.
+pub fn unfit_for_downloads(path: &Path, home_dir: &Path, data: &Path) -> Option<String> {
+    if !path.is_absolute() {
+        return Some("Choose a whole folder path".into());
+    }
+    if path.parent().is_none() || path == home_dir {
+        return Some("Choose a folder of its own, not the whole drive or your home folder".into());
+    }
+    if path.starts_with(data) || data.starts_with(path) {
+        return Some("Biblion keeps its own data there; choose another folder".into());
+    }
+    if let Err(e) = std::fs::create_dir_all(path) {
+        return Some(format!("Cannot make the folder {}: {e}", path.display()));
+    }
+    let probe = path.join(".biblion-write-test");
+    match std::fs::write(&probe, b"ok") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(probe);
+            None
+        }
+        Err(e) => Some(format!("Biblion cannot write in {}: {e}", path.display())),
+    }
 }

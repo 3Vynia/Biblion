@@ -27,6 +27,7 @@ const OURS: &[&str] = &[
     "settings.json",
     "downloads.json",
     "manga-saved.json",
+    "downloaded.json",
     "covers",
     "dictionaries",
     "voices",

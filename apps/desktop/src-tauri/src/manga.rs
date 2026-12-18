@@ -239,9 +239,13 @@ pub fn saved(data_dir: &Path) -> BTreeMap<String, PathBuf> {
 pub fn remember(data_dir: &Path, chapter_id: &str, path: &Path) -> io::Result<()> {
     let mut all = saved(data_dir);
     all.insert(chapter_id.to_string(), path.to_path_buf());
+    write_saved(data_dir, &all)
+}
+
+pub fn write_saved(data_dir: &Path, all: &BTreeMap<String, PathBuf>) -> io::Result<()> {
     let file = data_dir.join("manga-saved.json");
     let tmp = file.with_extension("json.new");
-    fs::write(&tmp, serde_json::to_vec_pretty(&all).map_err(io::Error::other)?)?;
+    fs::write(&tmp, serde_json::to_vec_pretty(all).map_err(io::Error::other)?)?;
     fs::rename(tmp, file)
 }
 

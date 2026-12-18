@@ -20,6 +20,7 @@ mod protocols;
 mod sound;
 mod location;
 mod manga;
+mod relocate;
 mod suwayomi;
 mod settings;
 mod voice;
@@ -276,6 +277,8 @@ fn main() {
             commands::manga_saved,
             commands::biblion_folder,
             commands::choose_biblion_folder,
+            commands::download_folder_plan,
+            commands::change_download_folder,
             commands::stop_manga_engine,
             commands::remove_manga_engine,
             commands::set_download_folder,
