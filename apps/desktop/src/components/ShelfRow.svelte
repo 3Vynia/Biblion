@@ -3,6 +3,8 @@
   import { tr } from '../lib/i18n.svelte'
   import { isAudio } from '../lib/format'
   import { asObject } from '../lib/uiSettings.svelte'
+  import { oneEntries } from '../lib/bookActions.svelte'
+  import { contextMenu } from '../lib/contextMenu.svelte'
   import BookCover from './BookCover.svelte'
   import Icon from './Icon.svelte'
   import { rise } from '../lib/motion'
@@ -56,6 +58,7 @@
         in:rise={{ delay: Math.min(i, 10) * 35, y: 14 }}
         onclick={() => onselect(book)}
         ondblclick={() => onopen(book)}
+        oncontextmenu={(e) => contextMenu.open(e, book.title, oneEntries(book, { onopen, ondetails: onselect }))}
         title={book.title}
       >
         <div class="cover" class:audio-holder={asObject(isAudio(book.format))}>

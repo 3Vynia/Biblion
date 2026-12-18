@@ -4,6 +4,11 @@
 
 ### New
 
+- **Work with many books at once.** Pick them with the circle on each cover, <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click for a whole stretch or <kbd>Ctrl</kbd>+<kbd>A</kbd>. Then add them to a collection or to favourites, mark them as finished or not read, or send them to the trash.
+- **Edit many books together**: author, series with its numbers in order, subjects, language and publisher. What you leave empty stays as it was.
+- **Look after the files**: copy books to a folder or a USB drive, move them inside your library or give them tidy names. You see every change before it happens, nothing is overwritten, and moves and new names can be undone.
+- **A menu on the right button** for books, collections and sections.
+- Go back and forward with the side buttons of the mouse or two fingers on the touchpad.
 - **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. The voice is made on your computer, so your books are never sent anywhere, and the voices are only downloaded when you ask.
 - Three voice models to choose from, each with its clarity, speed and memory in sight: *Supertonic 3* (quick, 31 languages), *Kokoro* (Spanish and English) and *Pocket TTS* (Spanish, English, German, Italian and Portuguese). Each book is read by one that speaks its language.
 - Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.

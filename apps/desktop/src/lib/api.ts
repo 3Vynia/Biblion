@@ -47,6 +47,10 @@ import type {
   HealthCounts,
   ProblemKind,
   TrashReport,
+  BulkEdit,
+  FileOrder,
+  FilesPlan,
+  FilesReport,
   Shelf,
   TagEntry,
   Metadata,
@@ -149,6 +153,18 @@ export const api = {
     invoke<Page<TagEntry>>('list_tags', { prefix, offset, limit }),
   listLanguages: () => invoke<[string, number][]>('list_languages'),
   setInShelf: (shelf: number, book: BookId, member: boolean) => invoke<void>('set_in_shelf', { shelf, book, member }),
+  addToShelf: (shelf: number, books: BookId[]) => invoke<number>('add_to_shelf', { shelf, books }),
+  setFavorites: (books: BookId[], favorite: boolean) => invoke<number>('set_favorites', { books, favorite }),
+  setFinished: (books: BookId[], finished: boolean) => invoke<number>('set_finished', { books, finished }),
+  editBooks: (ids: BookId[], edit: BulkEdit) => invoke<number>('edit_books', { ids, edit }),
+  filesPlan: (order: FileOrder) => invoke<FilesPlan>('files_plan', { order }),
+  filesRun(order: FileOrder, onProgress: (done: number, total: number) => void): Promise<FilesReport> {
+    const channel = new Channel<[number, number]>()
+    channel.onmessage = ([done, total]) => onProgress(done, total)
+    return invoke<FilesReport>('files_run', { order, onProgress: channel })
+  },
+  filesUndo: () => invoke<FilesReport>('files_undo', { onProgress: new Channel<[number, number]>() }),
+  filesCancel: () => invoke<void>('files_cancel'),
   removeFromShelf: (shelf: number, books: BookId[]) => invoke<number>('remove_from_shelf', { shelf, books }),
   bookShelves: (id: BookId) => invoke<number[]>('book_shelves', { id }),
 
@@ -259,6 +275,13 @@ export const BACKEND_PARTS = [
 
 // Messages of the backend that carry a name, a path or a system error.
 const BACKEND = [
+  msg('Choose a folder'),
+  msg('That folder does not exist'),
+  msg('That folder is already in your library, so the copies would show up as duplicates. Move the books instead, or choose a folder outside.'),
+  msg('Biblion would lose sight of the books there. Choose a folder inside your library, or add that one first in Settings → Library.'),
+  msg('There is not enough free space in that folder'),
+  msg('Other files are being moved or copied'),
+  msg('There is already a file with that name'),
   msg('Cannot open folder {path}: {reason}'),
   msg('Cannot open {path}: {reason}'),
   msg('Cannot read {path}: {reason}'),

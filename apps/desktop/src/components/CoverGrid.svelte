@@ -18,15 +18,17 @@
     selectedId: number | null
     /** Only audiobooks: cells with the shape of a CD or a cassette. */
     audio?: boolean
-    onselect: (book: BookSummary) => void
+    onselect: (book: BookSummary, index: number) => void
     onopen: (book: BookSummary) => void
     /** Selection mode: clicks tick books instead of opening them. */
     selecting?: boolean
     picked?: ReadonlySet<number>
-    ontoggle?: (book: BookSummary) => void
+    /** `range`: up to this book from the last one picked (Shift). */
+    ontoggle?: (book: BookSummary, index: number, range: boolean) => void
+    onmenu?: (e: MouseEvent, book: BookSummary, index: number) => void
   }
 
-  let { cache, version, selectedId, audio = false, onselect, onopen, selecting = false, picked, ontoggle }: Props = $props()
+  let { cache, version, selectedId, audio = false, onselect, onopen, selecting = false, picked, ontoggle, onmenu }: Props = $props()
 
   const PADDING = 24
 
@@ -92,11 +94,32 @@
         card.focus({ preventScroll: true })
         // The details panel, when open, follows the cursor.
         const book = cache.get(index)
-        if (book && selectedId !== null && !selecting) onselect(book)
+        if (book && selectedId !== null && !selecting) onselect(book, index)
       } else if (performance.now() - started < 3000) requestAnimationFrame(focus)
     }
     requestAnimationFrame(focus)
   }
+
+  function click(e: MouseEvent, book: BookSummary, index: number) {
+    if (held) return
+    if (ontoggle && (selecting || e.ctrlKey || e.metaKey || e.shiftKey)) ontoggle(book, index, e.shiftKey)
+    else onselect(book, index)
+  }
+
+  // A long press with a finger picks the book, as the right button has no
+  // equal on a touch screen.
+  let held = false
+  let press: ReturnType<typeof setTimeout> | undefined
+  function down(e: PointerEvent, book: BookSummary, index: number) {
+    held = false
+    clearTimeout(press)
+    if (e.pointerType !== 'touch' || !ontoggle) return
+    press = setTimeout(() => {
+      held = true
+      ontoggle(book, index, false)
+    }, 480)
+  }
+  const up = () => clearTimeout(press)
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -162,7 +185,12 @@
             class:selecting
             class:picked={isPicked}
             aria-pressed={selecting ? isPicked : undefined}
-            onclick={() => (selecting ? ontoggle?.(book) : onselect(book))}
+            onclick={(e) => click(e, book, cell.index)}
+            oncontextmenu={(e) => onmenu?.(e, book, cell.index)}
+            onpointerdown={(e) => down(e, book, cell.index)}
+            onpointerup={up}
+            onpointercancel={up}
+            onpointermove={(e) => (Math.abs(e.movementX) > 3 || Math.abs(e.movementY) > 3) && up()}
             ondblclick={() => !selecting && onopen(book)}
             data-index={cell.index}
             tabindex={cell.index === tabStop ? 0 : -1}
@@ -188,6 +216,9 @@
               </div>
             {/if}
           </button>
+          {#if ontoggle && !selecting}
+            <button class="mark" tabindex="-1" onclick={(e) => ontoggle(book, cell.index, e.shiftKey)} title={tr('Select')} aria-label={tr('Select “{title}”', { title: book.title })}></button>
+          {/if}
         {:else}
           <div class="skeleton" style:height="{metrics.coverHeight}px"></div>
         {/if}
@@ -278,6 +309,56 @@
     transition:
       background 160ms ease,
       transform 220ms var(--ease);
+  }
+
+  /* Shows on the cover under the pointer: the first step to picking many. */
+  .mark {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    background: none;
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+
+  .mark::after {
+    content: '';
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.35);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  }
+
+  .mark:hover:not(:disabled) {
+    background: none;
+  }
+
+  .mark:hover::after {
+    background: var(--accent);
+  }
+
+  .cell:hover .mark {
+    opacity: 1;
+  }
+
+  .cell:hover:has(.mark) .fav {
+    opacity: 0;
+  }
+
+  @media (hover: none) {
+    .mark {
+      display: none;
+    }
   }
 
   .tick svg {

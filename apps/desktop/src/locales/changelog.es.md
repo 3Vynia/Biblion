@@ -4,6 +4,11 @@
 
 ### New
 
+- **Trabaja con muchos libros a la vez.** Elígelos con el círculo de cada portada, <kbd>Ctrl</kbd>+clic, <kbd>Shift</kbd>+clic para un tramo entero o <kbd>Ctrl</kbd>+<kbd>A</kbd>. Después añádelos a una colección o a favoritos, márcalos como terminados o no leídos, o envíalos a la papelera.
+- **Edita muchos libros juntos**: autor, serie con sus números en orden, temas, idioma y editorial. Lo que dejes vacío se queda como estaba.
+- **Cuida los archivos**: copia libros a una carpeta o a un USB, muévelos dentro de tu biblioteca o dales nombres ordenados. Ves cada cambio antes de que ocurra, nada se sobrescribe, y puedes deshacer lo movido y lo renombrado.
+- **Un menú en el botón derecho** para libros, colecciones y secciones.
+- Ve atrás y adelante con los botones laterales del ratón o con dos dedos en el touchpad.
 - **Lectura en voz alta.** Pulsa los auriculares mientras lees un libro de texto (<kbd>L</kbd>) y una voz natural te lo lee, marca cada frase y pasa las páginas. La voz se crea en tu ordenador, así que tus libros nunca se envían a ninguna parte, y las voces solo se descargan cuando lo pides.
 - Tres modelos de voz para elegir, cada uno con su claridad, velocidad y memoria a la vista: *Supertonic 3* (rápido, 31 idiomas), *Kokoro* (español e inglés) y *Pocket TTS* (español, inglés, alemán, italiano y portugués). Cada libro lo lee uno que habla su idioma.
 - Elige la voz, su velocidad, la pausa entre párrafos y el idioma de cada libro. El estilo *Misterio* es grave y pausado, con eco, y va bien con el nuevo ambiente *Lugar abandonado*.

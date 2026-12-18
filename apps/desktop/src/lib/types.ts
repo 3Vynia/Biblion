@@ -46,6 +46,44 @@ export interface BookSummary {
   favorite: boolean
 }
 
+/** A change for many books: what is left out stays as each one has it. */
+export interface BulkEdit {
+  authors?: string[]
+  /** An empty text takes them out of their series. */
+  series?: string
+  number_from?: number
+  language?: string
+  publisher?: string
+  add_tags?: string[]
+  remove_tags?: string[]
+}
+
+export type FileTask = 'copy' | 'move' | 'rename'
+
+export interface FileOrder {
+  task: FileTask
+  books: BookId[]
+  folder: string | null
+  naming: 'keep' | 'title_author' | 'author_title' | 'series_title'
+  layout: 'none' | 'author' | 'author_series'
+}
+
+export interface FilesPlan {
+  /** The first ones; `total` counts them all. */
+  steps: { id: BookId; from: string; to: string }[]
+  total: number
+  bytes: number
+  /** Already as they should be. */
+  same: number
+  missing: number
+}
+
+export interface FilesReport {
+  done: number
+  failed: [string, string][]
+  cancelled: boolean
+}
+
 export interface Metadata {
   title: string | null
   authors: string[]

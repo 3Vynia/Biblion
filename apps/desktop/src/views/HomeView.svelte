@@ -11,6 +11,8 @@
   import { FORMAT_LABEL, formatBytes, formatCount, isAudio } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
+  import { oneEntries } from '../lib/bookActions.svelte'
+  import { contextMenu } from '../lib/contextMenu.svelte'
   import { allBooks, audiobooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
   import type { BookQuery, BookSummary } from '../lib/types'
 
@@ -21,6 +23,8 @@
   }
 
   let { onselect, onopen, onfolders }: Props = $props()
+
+  const menuFor = (e: MouseEvent, book: BookSummary) => contextMenu.open(e, book.title, oneEntries(book, { onopen, ondetails: onselect }))
 
   let reading = $state<BookSummary[]>([])
   let recent = $state<BookSummary[]>([])
@@ -91,7 +95,7 @@
   {/if}
 
   {#if hero}
-    <button class="hero" in:rise={{ delay: 60, y: 16 }} onclick={() => onopen(hero)}>
+    <button class="hero" in:rise={{ delay: 60, y: 16 }} onclick={() => onopen(hero)} oncontextmenu={(e) => menuFor(e, hero)}>
       <div class="hero-bg" aria-hidden="true">
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
@@ -118,7 +122,7 @@
       </header>
       <div class="cards">
         {#each reading.slice(1, 7) as book, i (book.id)}
-          <button class="card" in:rise={{ delay: 120 + i * 50, y: 14 }} onclick={() => onopen(book)}>
+          <button class="card" in:rise={{ delay: 120 + i * 50, y: 14 }} onclick={() => onopen(book)} oncontextmenu={(e) => menuFor(e, book)}>
             <div class="mini-cover" class:audio-holder={asObject(isAudio(book.format))}>
               <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
             </div>

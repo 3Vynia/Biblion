@@ -7,6 +7,7 @@
   "A careful storyteller, at its best in English. The smallest download.": "Cuenta con cuidado y brilla sobre todo en inglés. Es la descarga más pequeña.",
   "A CD or a cassette that turns while you listen, or just the cover.": "Un CD o un casete que gira mientras escuchas, o solo la portada.",
   "A copy every day in Biblion’s data folder. The last seven are kept.": "Una copia al día en la carpeta de datos de Biblion. Se guardan las últimas siete.",
+  "A folder for each author": "Una carpeta por autor",
   "a little behind": "un poco atrás",
   "A local library manager for large collections. Everything stays on this computer.": "Un gestor de biblioteca local para grandes colecciones. Todo se queda en este ordenador.",
   "a page on another server": "una página de otro servidor",
@@ -42,10 +43,20 @@
   "Add list": "Añadir lista",
   "Add offline dictionaries in Settings → Reading → Dictionaries, or turn on online lookups in Online services.": "Añade diccionarios sin conexión en Ajustes → Lectura → Diccionarios, o activa la consulta en línea en Servicios en línea.",
   "Add offline dictionaries in Settings → Reading → Dictionaries.": "Añade diccionarios sin conexión en Ajustes → Lectura → Diccionarios.",
+  "Add subjects": "Añadir temas",
   "Add the address of a catalog to start.": "Añade la dirección de un catálogo para empezar.",
   "Add the sites you want to search, and they appear here together.": "Añade los sitios en los que quieras buscar y aparecerán aquí juntos.",
+  "Add to collection": "Añadir a una colección",
   "Add to favourites": "Añadir a favoritos",
   "Add to library": "Añadir a la biblioteca",
+  "Add {n} books to favourites?": {
+    "one": "¿Añadir {n} libro a favoritos?",
+    "other": "¿Añadir {n} libros a favoritos?"
+  },
+  "Add {n} books to “{name}”?": {
+    "one": "¿Añadir {n} libro a «{name}»?",
+    "other": "¿Añadir {n} libros a «{name}»?"
+  },
   "Add “{name}”": "Añadir «{name}»",
   "Add “{title}” as {format}": "Añadir «{title}» en {format}",
   "Added": "Añadido",
@@ -56,7 +67,9 @@
   "Afterword by": "Epílogo de",
   "All": "Todo",
   "All results": "Todos los resultados",
+  "All together": "Todos juntos",
   "Already in this copy, coming in the next version.": "Ya está en tu copia y llegará en la próxima versión.",
+  "Already in “{name}”": "Ya estaba en «{name}»",
   "Also reading": "También estás leyendo",
   "Also restore preferences": "Restaurar también las preferencias",
   "Also the other {n} books of “{series}”": {
@@ -69,6 +82,10 @@
   "Ambience panel": "Panel de ambiente",
   "Ambience settings": "Ajustes del ambiente",
   "Analysing the book": "Analizando el libro",
+  "and {n} more": {
+    "one": "y {n} más",
+    "other": "y {n} más"
+  },
   "Animations": "Animaciones",
   "Annotated by": "Notas de",
   "Another dictionary is being downloaded": "Ya se está descargando otro diccionario",
@@ -93,6 +110,8 @@
   },
   "Audiobooks look like": "Aspecto de los audiolibros",
   "Author": "Autor",
+  "Author - Title": "Autor - Título",
+  "Author › Series": "Autor › Serie",
   "Author › Title (number) › chapters": "Autor › Título (número) › capítulos",
   "Author › Title (number).epub": "Autor › Título (número).epub",
   "Authors": "Autores",
@@ -144,6 +163,7 @@
   "Biblion stops looking for books in {path}. The files themselves are not touched.": "Biblion deja de buscar libros en {path}. Los archivos no se tocan.",
   "Biblion will send its title, author and ISBN to Open Library (openlibrary.org) and AniList (anilist.co), and nothing else. You can turn this off any time in Settings, under Online services.": "Biblion enviará su título, autor e ISBN a Open Library (openlibrary.org) y AniList (anilist.co), y nada más. Puedes desactivarlo cuando quieras en Ajustes, en Servicios en línea.",
   "Biblion works offline. It has no account and sends no usage data. These are the only things that can reach the internet, and only if you allow them.": "Biblion funciona sin conexión. No tiene cuenta ni envía datos de uso. Esto es lo único que puede salir a internet, y solo si tú lo permites.",
+  "Biblion would lose sight of the books there. Choose a folder inside your library, or add that one first in Settings → Library.": "Biblion perdería de vista los libros ahí. Elige una carpeta dentro de tu biblioteca, o añade esa antes en Ajustes → Biblioteca.",
   "Biblion's data could not be moved to {path}: {reason}": "No se pudieron mover los datos de Biblion a {path}: {reason}",
   "Biblion’s data": "Datos de Biblion",
   "Biblion’s own: change it under Locations": "Es de Biblion: se cambia en Ubicaciones",
@@ -224,6 +244,10 @@
   "Change time": "Cambiar tiempo",
   "Change what this folder holds?": "¿Cambiar lo que contiene esta carpeta?",
   "Change where {service} goes?": "¿Cambiar dónde va {service}?",
+  "Change {n} books?": {
+    "one": "¿Cambiar {n} libro?",
+    "other": "¿Cambiar {n} libros?"
+  },
   "Change…": "Cambiar…",
   "Chapter One": "Capítulo uno",
   "chapters": {
@@ -234,6 +258,7 @@
   "Character": "Carácter",
   "Choose a backup": "Elige una copia de seguridad",
   "Choose a cover image": "Elige una imagen de portada",
+  "Choose a folder": "Elige una carpeta",
   "Choose a folder first": "Elige una carpeta primero",
   "Choose a folder for your audiobooks first, under Library in Settings.": "Primero elige una carpeta para tus audiolibros, en Ajustes, en Biblioteca.",
   "Choose a folder for your books first, under Library in Settings.": "Primero elige una carpeta para tus libros, en Ajustes, en Biblioteca.",
@@ -241,6 +266,7 @@
   "Choose a folder with audiobooks": "Elige una carpeta con audiolibros",
   "Choose a folder with books": "Elige una carpeta con libros",
   "Choose a folder with music": "Elige una carpeta con música",
+  "Choose a folder…": "Elegir carpeta…",
   "Choose a language and Biblion installs the dictionary for you. After that, it works offline.": "Elige un idioma y Biblion te instala el diccionario. Después funciona sin conexión.",
   "Choose a music folder…": "Elige una carpeta de música…",
   "Choose a StarDict dictionary": "Elige un diccionario StarDict",
@@ -299,6 +325,15 @@
   "Copy all as Markdown": "Copiar todo como Markdown",
   "Copy path": "Copiar ruta",
   "Copy text": "Copiar texto",
+  "Copy to a folder or drive…": "Copiar a una carpeta o USB…",
+  "Copy {n} books": {
+    "one": "Copiar {n} libro",
+    "other": "Copiar {n} libros"
+  },
+  "Copy {n} files": {
+    "one": "Copiar {n} archivo",
+    "other": "Copiar {n} archivos"
+  },
   "Copy {scheme}": "Copiar {scheme}",
   "Correct reading time": "Corregir el tiempo de lectura",
   "Correct time": "Corregir tiempo",
@@ -412,7 +447,12 @@
   "Each source comes from an extension, and extensions come from lists that other people keep. Biblion brings none: paste the address of a list you trust.": "Cada fuente viene de una extensión, y las extensiones vienen de listas que mantienen otras personas. Biblion no trae ninguna: pega la dirección de una lista en la que confíes.",
   "Earlier": "Anterior",
   "Edit details": "Editar detalles",
+  "Edit details…": "Editar datos…",
   "Edit note": "Editar nota",
+  "Edit {n} books": {
+    "one": "Editar {n} libro",
+    "other": "Editar {n} libros"
+  },
   "Edited by": "Edición de",
   "Edition": "Edición",
   "electric guitar": "guitarra eléctrica",
@@ -446,6 +486,7 @@
   "Favourites": "Favoritos",
   "Few": "Pocos",
   "File": "Archivo",
+  "File names": "Nombres de archivo",
   "Filters": "Filtros",
   "Find a package or licence": "Busca un paquete o una licencia",
   "Find a source": "Buscar una fuente",
@@ -466,6 +507,7 @@
   "Fixed": "Arreglado",
   "Focus||mood": "Concentración",
   "folders audiobooks audio listen mp3 m4b scan rescan watch startup new books health duplicates": "carpetas audiolibros audio escuchar mp3 m4b escanear vigilar arranque libros nuevos salud duplicados",
+  "Folders||made inside": "Carpetas",
   "Follow the system, or keep Biblion light or dark.": "Sigue al sistema, o deja Biblion claro u oscuro.",
   "Follow the time of day": "Seguir la hora del día",
   "Font": "Letra",
@@ -603,6 +645,7 @@
   "Keep one": "Dejar una",
   "Keep one copy of “{title}”?": "¿Dejar una sola copia de «{title}»?",
   "Keep the old cover": "Dejar la portada anterior",
+  "Keep their names": "Dejar sus nombres",
   "Keeping up to date": "Mantener al día",
   "Kept in Biblion’s data folder, with your sources. Removing it frees {size}; it comes back when you use manga again.": "Se guarda en la carpeta de datos de Biblion, con tus fuentes. Quitarlo libera {size}; vuelve cuando uses el manga otra vez.",
   "Kept: {path}": "Se conserva: {path}",
@@ -663,6 +706,7 @@
   "Look this book up online?": "¿Buscar este libro en línea?",
   "Look up in the dictionary": "Buscar en el diccionario",
   "Look words up online": "Buscar palabras en línea",
+  "Looking at the files…": "Mirando los archivos…",
   "Looking for books…": "Buscando libros…",
   "Looking for books… {found} found": "Buscando libros… {found} encontrados",
   "Looking up…": "Buscando…",
@@ -689,6 +733,16 @@
   "Mark an area (PDF and comics)": "Marcar una zona (PDF y cómics)",
   "Mark an area (S)": "Marcar una zona (S)",
   "Mark an area of the page with the button at the top, to highlight it or add a note.": "Marca una zona de la página con el botón de arriba para resaltarla o añadir una nota.",
+  "Mark as finished": "Marcar como terminado",
+  "Mark as not read": "Marcar como no leído",
+  "Mark {n} books as finished?": {
+    "one": "¿Marcar {n} libro como terminado?",
+    "other": "¿Marcar {n} libros como terminados?"
+  },
+  "Mark {n} books as not read?": {
+    "one": "¿Marcar {n} libro como no leído?",
+    "other": "¿Marcar {n} libros como no leídos?"
+  },
   "Marked area": "Zona marcada",
   "Master volume": "Volumen general",
   "Medium": "Mediano",
@@ -708,6 +762,8 @@
   "Mono": "Mono",
   "Month": "Mes",
   "More": "Más",
+  "More actions": "Más acciones",
+  "More by {author}": "Más de {author}",
   "More than a thousand dictionaries: Spanish explained in Spanish, English in English, and between hundreds of languages.": "Más de mil diccionarios: español explicado en español, inglés en inglés, y entre cientos de idiomas.",
   "More: {name}": "Más: {name}",
   "Most popular": "Más populares",
@@ -719,7 +775,22 @@
     "one": "Mover la descarga que Biblion hizo allí",
     "other": "Mover las {n} descargas que Biblion hizo allí"
   },
+  "Move to a folder…": "Mover a una carpeta…",
+  "Move to the trash": "Mover a la papelera",
+  "Move to the trash…": "Mover a la papelera…",
   "Move to trash": "Mover a la papelera",
+  "Move {n} books": {
+    "one": "Mover {n} libro",
+    "other": "Mover {n} libros"
+  },
+  "Move {n} books to the trash?": {
+    "one": "¿Mover {n} libro a la papelera?",
+    "other": "¿Mover {n} libros a la papelera?"
+  },
+  "Move {n} files": {
+    "one": "Mover {n} archivo",
+    "other": "Mover {n} archivos"
+  },
   "Move {path} to trash": "Mover {path} a la papelera",
   "Move “{title}” to the trash?": "¿Mover «{title}» a la papelera?",
   "Moving…": "Moviendo…",
@@ -738,6 +809,7 @@
   "Nature": "Naturaleza",
   "New": "Nueva",
   "New collection": "Nueva colección",
+  "New collection…": "Nueva colección…",
   "New cover": "Portada nueva",
   "New downloads go to the new folder. Your own files in the old one are never moved.": "Las nuevas descargas irán a la carpeta nueva. Tus propios archivos de la antigua nunca se mueven.",
   "New name": "Nombre nuevo",
@@ -772,6 +844,7 @@
   "No cover": "Sin portada",
   "No definition found for “{word}”.": "No se encontró ninguna definición de «{word}».",
   "No file is missing.": "No falta ningún archivo.",
+  "No folder chosen yet": "Aún no has elegido una carpeta",
   "No folders yet.": "Aún no hay carpetas.",
   "No folders yet. Add the folder where you keep your books; subfolders are included.": "Aún no hay carpetas. Añade la carpeta donde guardas tus libros; las subcarpetas se incluyen.",
   "No gap": "Sin separación",
@@ -820,10 +893,12 @@
   "Nothing matches “{from}”. These are the results for": "Nada coincide con «{from}». Estos son los resultados de",
   "Nothing matches “{query}”.": "Nada coincide con «{query}».",
   "Nothing selected": "Nada seleccionado",
+  "Nothing to do": "Nada que hacer",
   "Nothing to restore: your library already had everything.": "Nada que restaurar: tu biblioteca ya lo tenía todo.",
   "Nothing was read in this period.": "No leíste nada en este periodo.",
   "Now": "Ahora",
   "Number in series": "Número en la serie",
+  "Number them from": "Numerarlos desde",
   "of {count}": "de {count}",
   "of {goal}": "de {goal}",
   "of {n} min": "de {n} min",
@@ -866,6 +941,7 @@
   "or": "o",
   "Order": "Orden",
   "Original": "Original",
+  "Other files are being moved or copied": "Ya se están moviendo o copiando otros archivos",
   "Other files are being written": "Ya se están escribiendo otros archivos",
   "Outside, the rain kept on, patient and soft, and nobody came to tell her it was late.": "Afuera, la lluvia seguía, paciente y suave, y nadie vino a decirle que era tarde.",
   "Page": "Página",
@@ -1014,14 +1090,20 @@
   "Remove from collection": "Quitar de la colección",
   "Remove from favourites": "Quitar de favoritos",
   "Remove from favourites?": "¿Quitar de favoritos?",
+  "Remove from this collection": "Quitar de esta colección",
   "Remove from “{name}”?": "¿Quitar de «{name}»?",
   "Remove note": "Quitar nota",
+  "Remove subjects": "Quitar temas",
   "Remove the manga engine?": "¿Quitar el motor de manga?",
   "Remove the reading of “{title}”": "Quitar la lectura de «{title}»",
   "Remove this bookmark?": "¿Quitar este marcador?",
   "Remove this note?": "¿Quitar esta nota?",
   "Remove this reading?": "¿Quitar esta lectura?",
   "Remove voices": "Quitar las voces",
+  "Remove {n} books from favourites?": {
+    "one": "¿Quitar {n} libro de favoritos?",
+    "other": "¿Quitar {n} libros de favoritos?"
+  },
   "Remove {n} books from “{name}”?": {
     "one": "¿Quitar {n} libro de «{name}»?",
     "other": "¿Quitar {n} libros de «{name}»?"
@@ -1031,7 +1113,14 @@
   "Remove “{name}”?": "¿Quitar «{name}»?",
   "Rename": "Cambiar nombre",
   "Rename collection": "Cambiar el nombre de la colección",
+  "Rename files…": "Renombrar archivos…",
+  "Rename file…": "Renombrar archivo…",
   "Rename this collection?": "¿Cambiar el nombre de esta colección?",
+  "Rename {n} files": {
+    "one": "Renombrar {n} archivo",
+    "other": "Renombrar {n} archivos"
+  },
+  "Replace the ones they have": "Sustituyen a los que tienen",
   "Report a problem": "Informar de un problema",
   "Reset": "Restablecer",
   "Reset text size (fit width in PDFs)": "Restablecer el tamaño del texto (ajustar al ancho en PDF)",
@@ -1113,19 +1202,24 @@
   "See its page": "Ver su página",
   "See the dictionaries": "Ver los diccionarios",
   "See what changes before anything does.": "Mira qué cambia antes de que cambie nada.",
+  "Select": "Seleccionar",
   "Select all": "Seleccionar todo",
-  "Select all (when selecting)": "Seleccionar todo (al seleccionar)",
   "Select books": "Seleccionar libros",
-  "Select books to remove": "Seleccionar libros para quitar",
+  "Select every book": "Seleccionar todos los libros",
   "Select none": "No seleccionar nada",
+  "Select one more book": "Seleccionar un libro más",
   "Select text in the book to highlight it or add a note.": "Selecciona texto del libro para subrayarlo o añadir una nota.",
   "Select text to highlight it, or mark an area of the page with the button at the top.": "Selecciona texto para subrayarlo, o marca una zona de la página con el botón de arriba.",
+  "Select up to this book": "Seleccionar hasta este libro",
+  "Select “{title}”": "Seleccionar «{title}»",
   "Selecting…": "Seleccionando…",
   "Selection": "Selección",
   "Sepia": "Sepia",
   "Series": "Series",
   "series": "series",
+  "Series 01 - Title": "Serie 01 - Título",
   "Series › one file for each chapter": "Serie › un archivo por capítulo",
+  "Series: {series}": "Serie: {series}",
   "Series||one": "Serie",
   "series||one": "serie",
   "Serif": "Serif",
@@ -1146,6 +1240,7 @@
   "Show details": "Mostrar detalles",
   "Show folder": "Mostrar carpeta",
   "Show in folder": "Mostrar en la carpeta",
+  "Show in its folder": "Mostrar en su carpeta",
   "Show keyboard shortcuts": "Mostrar los atajos de teclado",
   "Show less": "Mostrar menos",
   "Show more": "Mostrar más",
@@ -1204,10 +1299,13 @@
   "Stop listening": "Dejar de escuchar",
   "Stop reading aloud": "Dejar de leer en voz alta",
   "Stop reading aloud (L)": "Dejar de leer en voz alta (L)",
+  "Stop selecting": "Dejar de seleccionar",
   "Stop using it": "Dejar de usarla",
   "Stop using this folder?": "¿Dejar de usar esta carpeta?",
   "Stop using this music folder?": "¿Dejar de usar esta carpeta de música?",
+  "Stopped": "Detenido",
   "Stopped. The files not reached stay as they were.": "Detenido. Los archivos que faltaban quedan como estaban.",
+  "Stopping…": "Deteniendo…",
   "Stream": "Arroyo",
   "Strip": "Tira",
   "Strip width": "Ancho de la tira",
@@ -1224,16 +1322,20 @@
   "Surprise me: a mix made at random": "Sorpréndeme: una mezcla al azar",
   "System": "Sistema",
   "Table of contents": "Índice",
+  "Take them out of their series": "Sacarlos de su serie",
   "Take turns with the instruments": "Turnarse con los instrumentos",
   "Teal": "Turquesa",
   "Text size": "Tamaño del texto",
   "That address is not a list of extensions": "Esa dirección no es una lista de extensiones",
   "That did not work": "Eso no funcionó",
+  "That folder does not exist": "Esa carpeta no existe",
+  "That folder is already in your library, so the copies would show up as duplicates. Move the books instead, or choose a folder outside.": "Esa carpeta ya está en tu biblioteca, así que las copias saldrían como duplicados. Mejor mueve los libros, o elige una carpeta de fuera.",
   "The all-rounder: quick, clear, and it speaks almost any language.": "La más completa: rápida, clara y con casi todos los idiomas.",
   "The app around it all": "La aplicación que lo envuelve todo",
   "The Biblion folder": "La carpeta de Biblion",
   "The book keeps the details it had.": "El libro conserva los detalles que tenía.",
   "The book stays in your library; only the collection changes.": "El libro sigue en tu biblioteca; solo cambia la colección.",
+  "The books keep the details they had.": "Los libros conservan los datos que tenían.",
   "The catalog": "El catálogo",
   "The collection is empty.": "La colección está vacía.",
   "The collection will be removed. Its {n} books stay in your library.": {
@@ -1250,6 +1352,11 @@
   "The file could not be read.": "No se pudo leer el archivo.",
   "The file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.": "El archivo va a la papelera del sistema, así que aún puedes restaurarlo. Biblion olvida su progreso y sus notas.",
   "The file is missing from disk. It will be matched again if it reappears.": "El archivo ya no está en el disco. Si reaparece, Biblion lo reconocerá.",
+  "The files get a tidy name from their details. Progress, notes and collections stay.": "Los archivos reciben un nombre ordenado según sus datos. El progreso, las notas y las colecciones se conservan.",
+  "The files go to the system trash, where you can get them back. The books leave Biblion, with their notes and progress.": {
+    "one": "El archivo va a la papelera del sistema, de donde puedes recuperarlo. El libro sale de Biblion, con sus notas y su progreso.",
+    "other": "Los archivos van a la papelera del sistema, de donde puedes recuperarlos. Los libros salen de Biblion, con sus notas y su progreso."
+  },
   "The folder where automatic backups are kept.": "La carpeta donde se guardan las copias automáticas.",
   "The folder {path} is not available": "La carpeta {path} no está disponible",
   "The highlight stays; only the note is removed.": "El subrayado se queda; solo se quita la nota.",
@@ -1291,21 +1398,32 @@
   "The voices that read aloud": "Las voces que leen en voz alta",
   "The words were small and close together, and the lamp was low, but the story pulled her in at once, the way a river pulls a leaf.": "Las letras eran pequeñas y apretadas, y la lámpara estaba baja, pero la historia la atrapó enseguida, como un río arrastra una hoja.",
   "Their files are gone. Biblion removes them with their progress, notes and collections. If a drive is just disconnected, plug it in instead: the books come back on their own.": "Sus archivos ya no están. Biblion los quita con su progreso, sus notas y sus colecciones. Si solo hay un disco desconectado, mejor conéctalo: los libros vuelven solos.",
+  "Their {list} will change in Biblion. The files stay as they are, and the changes are kept after a rescan and in backups.": "Cambiará esto en Biblion: {list}. Los archivos se quedan como están, y los cambios se conservan al volver a escanear y en las copias de seguridad.",
   "Theme": "Tema",
+  "There is already a file with that name": "Ya hay un archivo con ese nombre",
   "There is no dictionary between these two languages.": "No hay un diccionario entre estos dos idiomas.",
   "There is no version of this one that Biblion can open.": "No hay una versión de este que Biblion pueda abrir.",
+  "There is not enough free space in that folder": "No hay suficiente espacio libre en esa carpeta",
   "There is not enough free space in {path} ({reason} more needed)": "No hay espacio libre suficiente en {path} (faltan {reason})",
+  "There is nothing to change.": "No hay nada que cambiar.",
   "There is nothing to write: these comics have their CBZ copies already.": "No hay nada que escribir: estos cómics ya tienen sus copias en CBZ.",
   "These files are no longer where they were. If they come back (a drive plugged in again, say), they are matched with their progress and notes.": "Estos archivos ya no están donde estaban. Si vuelven (al conectar otra vez un disco, por ejemplo), recuperan su progreso y sus notas.",
   "These voices are artificial. They are free to use, but never to deceive, to harm or to pass for someone.": "Estas voces son artificiales. Son de uso libre, pero nunca para engañar, hacer daño o hacerse pasar por alguien.",
   "They are made from Wiktionary (by the project wiktionary_stardict, kept on GitHub and Hugging Face) and by FreeDict. These sites only see which dictionary you download, and nothing about you or your books.": "Están hechos con Wikcionario (por el proyecto wiktionary_stardict, alojado en GitHub y Hugging Face) y por FreeDict. Esos sitios solo ven qué diccionario descargas, y nada sobre ti ni sobre tus libros.",
+  "They are numbered in the order you selected them.": "Se numeran en el orden en que los seleccionaste.",
   "They are still in the library, with the details taken from the file name.": "Siguen en la biblioteca, con los detalles sacados del nombre del archivo.",
   "They come and go a little, as they do outside.": "Van y vienen un poco, como en la naturaleza.",
+  "They count as finished today in your stats, unless they were finished before.": "En tus estadísticas cuentan como terminados hoy, salvo que ya lo estuvieran.",
   "They free {size} on this computer. To listen again, they have to be downloaded again.": "Se liberan {size} en este equipo. Para volver a escuchar habrá que descargarlas otra vez.",
+  "They stay in your library.": {
+    "one": "Sigue en tu biblioteca.",
+    "other": "Siguen en tu biblioteca."
+  },
   "They stay in your library; only the collection changes.": {
     "one": "Sigue en tu biblioteca; solo cambia la colección.",
     "other": "Siguen en tu biblioteca; solo cambia la colección."
   },
+  "They stay where they are; a book can be in several collections.": "Se quedan donde están; un libro puede estar en varias colecciones.",
   "this address is a web page, not an OPDS catalog": "esta dirección es una página web, no un catálogo OPDS",
   "This audiobook cannot be played": "Este audiolibro no se puede reproducir",
   "This backup comes from a newer Biblion. Update the app to restore it.": "Esta copia viene de un Biblion más nuevo. Actualiza la app para restaurarla.",
@@ -1343,8 +1461,11 @@
   "Timer": "Reloj",
   "Title": "Título",
   "title": "título",
+  "Title - Author": "Título - Autor",
   "Title or author": "Título o autor",
   "Titles under covers": "Títulos bajo las portadas",
+  "To another folder of your library. Progress, notes and collections go with them.": "A otra carpeta de tu biblioteca. El progreso, las notas y las colecciones van con ellos.",
+  "To another folder, a USB drive or a reader. Your library stays as it is.": "A otra carpeta, a un USB o a un lector. Tu biblioteca se queda como está.",
   "To get more voices, turn on “Download voices” in Settings → Online services.": "Para conseguir más voces, activa «Descargar voces» en Ajustes → Servicios en línea.",
   "to hear": "para oírlo",
   "to read": "para leerlo",
@@ -1370,6 +1491,7 @@
   "Turning it on downloads the manga engine ({size}) once; after that it starts and rests by itself. Biblion brings no sources: you add the ones you want. You can turn it off in Settings.": "Al activarlo se descarga una vez el motor de manga ({size}); después arranca y descansa solo. Biblion no trae fuentes: añades las que quieras. Puedes apagarlo en Ajustes.",
   "Two pages": "Dos páginas",
   "Under the page": "Bajo la página",
+  "Undo": "Deshacer",
   "Unexpected error": "Error inesperado",
   "Unknown author": "Autor desconocido",
   "Unpin from the menu": "Quitar del menú",
@@ -1434,7 +1556,9 @@
   "What came of “{title}” is deleted. To finish it another day, pause it instead.": "Se borrará lo que ya ha llegado de «{title}». Si quieres terminarla otro día, ponla en pausa.",
   "What goes inside": "Lo que va dentro",
   "What it holds": "Qué contiene",
+  "What will change": "Lo que cambiará",
   "What will you read next?": "¿Qué vas a leer ahora?",
+  "What you leave empty stays as each book has it.": "Lo que dejes vacío se queda como lo tiene cada libro.",
   "What’s new": "Novedades",
   "When a word is not found": "Cuando no se encuentra una palabra",
   "When no offline dictionary knows a word, ask Wiktionary. Only the word is sent.": "Si ningún diccionario sin conexión conoce una palabra, pregunta a Wiktionary. Solo se envía la palabra.",
@@ -1442,8 +1566,11 @@
   "Where should the Biblion folder be?": "¿Dónde quieres la carpeta de Biblion?",
   "Where should {service} go?": "¿Dónde guardo {service}?",
   "Where the library is kept": "Donde se guarda la biblioteca",
+  "Where to copy the books": "Dónde copiar los libros",
   "Where to find the address": "Dónde encontrar la dirección",
+  "Where to move the books": "Adónde mover los libros",
   "Where you are": "Dónde estás",
+  "Where you were in them is forgotten, and they start from the beginning. Highlights, notes and reading time stay.": "Se olvida por dónde ibas y empiezan desde el principio. Se conservan los subrayados, las notas y el tiempo de lectura.",
   "While reading, select a word and choose “Define”. Your dictionaries are asked first, and they work offline.": "Mientras lees, selecciona una palabra y elige «Definir». Primero se busca en tus diccionarios, que funcionan sin conexión.",
   "While reading, select text to highlight it or add a note, or bookmark a page. Everything shows up here.": "Mientras lees, selecciona texto para subrayarlo o añadir una nota, o marca una página. Todo aparece aquí.",
   "While you read": "Mientras lees",
@@ -1530,6 +1657,10 @@
   "{m} min {s} s": "{m} min {s} s",
   "{name}: leave out": "{name}: dejar fuera",
   "{name}: only these": "{name}: solo estos",
+  "{n} are already so": {
+    "one": "{n} ya está así",
+    "other": "{n} ya están así"
+  },
   "{n} audiobooks": {
     "one": "{n} audiolibro",
     "other": "{n} audiolibros"
@@ -1546,9 +1677,21 @@
     "one": "{n} libro añadido a una colección",
     "other": "{n} libros añadidos a colecciones"
   },
+  "{n} books added to favourites": {
+    "one": "{n} libro añadido a favoritos",
+    "other": "{n} libros añadidos a favoritos"
+  },
+  "{n} books added to “{name}”": {
+    "one": "{n} libro añadido a «{name}»",
+    "other": "{n} libros añadidos a «{name}»"
+  },
   "{n} books can be read now": {
     "one": "{n} libro ya se puede leer",
     "other": "{n} libros ya se pueden leer"
+  },
+  "{n} books changed": {
+    "one": "{n} libro cambiado",
+    "other": "{n} libros cambiados"
   },
   "{n} books found.": {
     "one": "{n} libro encontrado.",
@@ -1557,6 +1700,22 @@
   "{n} books in {time}.": {
     "one": "{n} libro en {time}.",
     "other": "{n} libros en {time}."
+  },
+  "{n} books marked as finished": {
+    "one": "{n} libro marcado como terminado",
+    "other": "{n} libros marcados como terminados"
+  },
+  "{n} books marked as not read": {
+    "one": "{n} libro marcado como no leído",
+    "other": "{n} libros marcados como no leídos"
+  },
+  "{n} books moved to the trash": {
+    "one": "{n} libro movido a la papelera",
+    "other": "{n} libros movidos a la papelera"
+  },
+  "{n} books removed from favourites": {
+    "one": "{n} libro quitado de favoritos",
+    "other": "{n} libros quitados de favoritos"
   },
   "{n} books with edited details": {
     "one": "{n} libro con detalles editados",
@@ -1630,6 +1789,18 @@
     "one": "{n} archivo",
     "other": "{n} archivos"
   },
+  "{n} files are not there": {
+    "one": "{n} archivo no está",
+    "other": "{n} archivos no están"
+  },
+  "{n} files back as they were": {
+    "one": "{n} archivo vuelve a estar como antes",
+    "other": "{n} archivos vuelven a estar como antes"
+  },
+  "{n} files copied": {
+    "one": "{n} archivo copiado",
+    "other": "{n} archivos copiados"
+  },
   "{n} files could not be moved": {
     "one": "{n} archivo no se pudo mover",
     "other": "{n} archivos no se pudieron mover"
@@ -1641,6 +1812,18 @@
   "{n} files could not be written; they stay as they were.": {
     "one": "{n} archivo no se pudo escribir; queda como estaba.",
     "other": "{n} archivos no se pudieron escribir; quedan como estaban."
+  },
+  "{n} files moved": {
+    "one": "{n} archivo movido",
+    "other": "{n} archivos movidos"
+  },
+  "{n} files renamed": {
+    "one": "{n} archivo renombrado",
+    "other": "{n} archivos renombrados"
+  },
+  "{n} files stayed as they were": {
+    "one": "{n} archivo se quedó como estaba",
+    "other": "{n} archivos se quedaron como estaban"
   },
   "{n} files still could not be read. If they are downloading, try again when the download finishes.": {
     "one": "{n} archivo sigue sin poder leerse. Si se está descargando, inténtalo cuando termine la descarga.",

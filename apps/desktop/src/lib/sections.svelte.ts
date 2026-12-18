@@ -4,10 +4,12 @@
 import type { IconName } from '../components/Icon.svelte'
 import { catalogs } from './catalogs.svelte'
 import { free } from './free.svelte'
-import { msg } from './i18n.svelte'
+import { contextMenu } from './contextMenu.svelte'
+import { msg, tr } from './i18n.svelte'
 import { library } from './library.svelte'
 import { manga } from './manga.svelte'
 import { allBooks, audiobooks, favorites, finished, HUBS, hubOf, nav, readingNow, sectionOf, shelfRoute, type Hub, type Route, type Section } from './nav.svelte'
+import { ui } from './uiSettings.svelte'
 
 export interface SectionInfo {
   label: string
@@ -46,6 +48,20 @@ export const SECTIONS: Record<Section, SectionInfo> & Record<TabSection, Section
   stats: { label: msg('Stats'), icon: 'chart', route: () => ({ name: 'stats' }) },
   health: { label: msg('Library health'), icon: 'pulse', route: () => ({ name: 'health' }) },
   settings: { label: msg('Settings'), icon: 'settings', route: () => ({ name: 'settings' }) },
+}
+
+export function togglePin(section: Section) {
+  const pinned = ui.value.pinned
+  ui.update({ pinned: pinned.includes(section) ? pinned.filter((s) => s !== section) : [...pinned, section] })
+}
+
+/** The right button on a section: open it, or keep it in the menu. */
+export function sectionMenu(e: MouseEvent, section: Section) {
+  const name = tr(SECTIONS[section].label)
+  contextMenu.open(e, name, [
+    { label: tr('Open'), icon: SECTIONS[section].icon, run: () => openSection(section) },
+    { label: ui.value.pinned.includes(section) ? tr('Unpin from the menu') : tr('Pin to the menu'), icon: 'pin', run: () => togglePin(section) },
+  ])
 }
 
 export function openSection(section: Section) {

@@ -35,6 +35,13 @@
   import { downloads } from './lib/downloads.svelte'
   import EmbedStatus from './components/EmbedStatus.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
+  import BulkEdit from './components/BulkEdit.svelte'
+  import ContextMenu from './components/ContextMenu.svelte'
+  import EditDetails from './components/EditDetails.svelte'
+  import FileJob from './components/FileJob.svelte'
+  import SwipeNav from './components/SwipeNav.svelte'
+  import { bookActions } from './lib/bookActions.svelte'
+  import { notices } from './lib/notice.svelte'
   import ConfirmDialog from './components/ConfirmDialog.svelte'
   import FolderAsk from './components/FolderAsk.svelte'
   import Welcome from './components/Welcome.svelte'
@@ -138,16 +145,10 @@
   // While a download keeps adding books, they are counted up and announced
   // at most once a minute.
   const NOTICE_GAP_MS = 60_000
-  let notice = $state<string | null>(null)
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let pendingAdded = 0
   let lastNotice = 0
   let flushTimer: ReturnType<typeof setTimeout> | undefined
-  function say(text: string) {
-    notice = text
-    clearTimeout(noticeTimer)
-    noticeTimer = setTimeout(() => (notice = null), 5000)
-  }
+  const say = (text: string) => notices.say(text)
   downloads.start()
   downloads.onDone((d) => {
     if (d.kind === 'gutenberg' || d.kind === 'librivox') {
@@ -174,7 +175,6 @@
     })
     return () => {
       unlisten.then((f) => f())
-      clearTimeout(noticeTimer)
       clearTimeout(flushTimer)
     }
   })
@@ -247,7 +247,7 @@
   }
 
   function onGlobalKey(e: KeyboardEvent) {
-    if (dialog.current) return
+    if (dialog.current || bookActions.job) return
     // The readers handle keys themselves (their text can live in a frame).
     if (reading) return
     if (handleGlobalKey(e)) return
@@ -303,11 +303,22 @@
     else selectedId = null
   }
 
+  // A book that went to the trash is not shown any more.
+  $effect(() => {
+    if (selectedId !== null && bookActions.gone.has(selectedId)) selectedId = null
+  })
+
+  /** Only text has the system's own menu (copy, paste…); books have theirs. */
+  function onMenu(e: MouseEvent) {
+    const t = e.target as HTMLElement
+    if (!t.closest?.('input, textarea, [contenteditable="true"]') && !getSelection()?.toString()) e.preventDefault()
+  }
+
   const showDetail = $derived(selectedId !== null && (!!search || route.name === 'home' || route.name === 'books'))
   const viewKey = $derived(search ? `search:${search}` : routeKey(route))
 </script>
 
-<svelte:window onkeydown={onGlobalKey} bind:innerWidth={windowWidth} />
+<svelte:window onkeydown={onGlobalKey} oncontextmenu={onMenu} bind:innerWidth={windowWidth} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="app" class:with-detail={showDetail && !detailFloats} onclickcapture={remember}>
@@ -432,11 +443,35 @@
 
 <EmbedStatus />
 
-{#if notice}
+<ContextMenu />
+<SwipeNav
+  off={!!reading || !!bookActions.job || showScan}
+  canBack={!!search || nav.hasPast}
+  canForward={!search && nav.hasFuture}
+  onback={() => (search ? (searchInput = '') : nav.back())}
+  onforward={() => nav.forward()}
+/>
+
+{#if bookActions.job}
+  {@const job = bookActions.job}
+  {#if job.kind === 'edit'}
+    <BulkEdit ids={job.ids} onclose={() => bookActions.close()} />
+  {:else if job.kind === 'files'}
+    <FileJob task={job.task} ids={job.ids} onclose={() => bookActions.close()} />
+  {:else}
+    <EditDetails book={job.book} onclose={() => bookActions.close()} ondone={(text) => (bookActions.close(), notices.say(text))} />
+  {/if}
+{/if}
+
+{#if notices.current}
+  {@const n = notices.current}
   <div class="notice" role="status" in:rise={{ y: 12, duration: 260 }} out:rise={{ y: 12, duration: 180 }}>
     <Icon name="sparkle" size={15} />
-    {notice}
-    <button class="ghost" onclick={() => (notice = null)} aria-label={tr('Dismiss')}><Icon name="close" size={13} /></button>
+    {n.text}
+    {#if n.action}
+      <button class="do" onclick={() => notices.act()}>{n.action.label}</button>
+    {/if}
+    <button class="ghost" onclick={() => notices.dismiss()} aria-label={tr('Dismiss')}><Icon name="close" size={13} /></button>
   </div>
 {/if}
 
@@ -468,6 +503,16 @@
     padding: 2px;
     margin-right: -6px;
     color: var(--muted);
+  }
+
+  .notice .do {
+    padding: 3px 11px;
+    margin-right: 2px;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
   }
 
   .app {

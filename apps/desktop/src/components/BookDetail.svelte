@@ -23,10 +23,11 @@
     plainText,
     roleLabel,
   } from '../lib/format'
+  import { openAuthor } from '../lib/bookActions.svelte'
   import { confirm } from '../lib/dialog.svelte'
   import { library, TO_READ } from '../lib/library.svelte'
   import { rise, slideIn } from '../lib/motion'
-  import { authorRoute, nav, seriesRoute, tagRoute } from '../lib/nav.svelte'
+  import { nav, seriesRoute, tagRoute } from '../lib/nav.svelte'
   import type { Book, BookStats } from '../lib/types'
 
   interface Props {
@@ -191,16 +192,6 @@
     updatedTimer = setTimeout(() => (updated = null), 5000)
   }
 
-  async function openAuthor(name: string) {
-    try {
-      const page = await api.listAuthors(name, 0, 20)
-      const match = page.items.find((a) => a.name.toLowerCase() === name.toLowerCase())
-      if (match) nav.go(authorRoute(match.id, match.name))
-    } catch (e) {
-      console.error('could not open author', e)
-    }
-  }
-
   const description = $derived(book?.metadata.description ? plainText(book.metadata.description) : '')
   const canRead = $derived(!!book && !book.missing && READABLE.has(book.format))
   const started = $derived(!!book?.progress && book.progress.percent > 0 && !book.progress.finished)
@@ -228,7 +219,7 @@
     {#if m.subtitle}<p class="subtitle">{m.subtitle}</p>{/if}
     <p class="authors">
       {#each m.authors as author, i (author)}
-        <button class="link" onclick={() => openAuthor(author)}>{author}</button>{i < m.authors.length - 1 ? ', ' : ''}
+        <button class="link" onclick={() => openAuthor(author).catch((e) => (error = errorMessage(e)))}>{author}</button>{i < m.authors.length - 1 ? ', ' : ''}
       {:else}
         <span class="muted">{tr('Unknown author')}</span>
       {/each}

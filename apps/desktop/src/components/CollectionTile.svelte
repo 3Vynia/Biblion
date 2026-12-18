@@ -14,9 +14,10 @@
     query: Partial<BookQuery>
     tint?: string
     onclick: () => void
+    oncontextmenu?: (e: MouseEvent) => void
   }
 
-  let { name, count, icon, query, tint = 'var(--accent)', onclick }: Props = $props()
+  let { name, count, icon, query, tint = 'var(--accent)', onclick, oncontextmenu }: Props = $props()
   let covers = $state<BookSummary[]>([])
 
   $effect(() => {
@@ -29,7 +30,7 @@
   })
 </script>
 
-<button class="tile" style:--tint={tint} {onclick}>
+<button class="tile" style:--tint={tint} {onclick} {oncontextmenu}>
   <div class="fan" aria-hidden="true">
     {#each covers as book, i (book.id)}
       <div class="sheet" style:--i={i - (covers.length - 1) / 2}>

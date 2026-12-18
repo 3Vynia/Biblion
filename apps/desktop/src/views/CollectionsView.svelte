@@ -3,6 +3,8 @@
   import CollectionTile from '../components/CollectionTile.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
+  import { deleteCollection, renameCollection } from '../lib/collections'
+  import { contextMenu } from '../lib/contextMenu.svelte'
   import { library } from '../lib/library.svelte'
   import { rise } from '../lib/motion'
   import { favorites, finished, nav, readingNow, shelfRoute } from '../lib/nav.svelte'
@@ -96,6 +98,13 @@
           query={{ shelf_id: shelf.id, sort: 'added_desc' }}
           tint={TINTS[shelf.id % TINTS.length]}
           onclick={() => nav.go(shelfRoute(shelf.id, shelf.name))}
+          oncontextmenu={(e) =>
+            contextMenu.open(e, shelf.name, [
+              { label: tr('Open'), icon: 'collection', run: () => nav.go(shelfRoute(shelf.id, shelf.name)) },
+              { label: tr('Rename collection'), icon: 'edit', run: () => renameCollection(shelf) },
+              null,
+              { label: tr('Delete collection'), icon: 'trash', danger: true, run: () => deleteCollection(shelf) },
+            ])}
         />
       </div>
     {/each}

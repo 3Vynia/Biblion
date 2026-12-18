@@ -5,7 +5,7 @@
   import { formatCount } from '../lib/format'
   import { tr } from '../lib/i18n.svelte'
   import { HUBS, hubOf, nav, sectionOf, type Hub, type Section } from '../lib/nav.svelte'
-  import { loadServices, openSection, remember, SECTIONS } from '../lib/sections.svelte'
+  import { loadServices, openSection, remember, sectionMenu, SECTIONS, togglePin } from '../lib/sections.svelte'
   import { ui } from '../lib/uiSettings.svelte'
   import Icon from './Icon.svelte'
 
@@ -29,10 +29,6 @@
     if (hub) remember(hub, section)
     if (hub === 'discover') void loadServices()
   })
-
-  function togglePin() {
-    ui.update({ pinned: pinned ? ui.value.pinned.filter((s) => s !== section) : [...ui.value.pinned, section] })
-  }
 </script>
 
 {#if hub}
@@ -41,7 +37,7 @@
       {#each tabs as s (s)}
         {#if s === 'authors'}<span class="by">{tr('View by')}</span>{/if}
         {@const count = SECTIONS[s].count?.()}
-        <button class="tab" class:on={s === section} aria-current={s === section ? 'page' : undefined} onclick={() => openSection(s)}>
+        <button class="tab" class:on={s === section} aria-current={s === section ? 'page' : undefined} onclick={() => openSection(s)} oncontextmenu={(e) => sectionMenu(e, s)}>
           <Icon name={SECTIONS[s].icon} size={15} />
           {tr(SECTIONS[s].label)}
           {#if s === 'downloads' && downloads.moving.length}
@@ -50,13 +46,13 @@
         </button>
       {/each}
       {#each off as s (s)}
-        <button class="tab off" onclick={() => openSection(s)} title={tr('Turned off. Open it to turn it on.')}>
+        <button class="tab off" onclick={() => openSection(s)} oncontextmenu={(e) => sectionMenu(e, s)} title={tr('Turned off. Open it to turn it on.')}>
           <Icon name="plus" size={13} />
           {tr(SECTIONS[s].label)}
         </button>
       {/each}
     </nav>
-    <button class="pin" class:on={pinned} aria-pressed={pinned} onclick={togglePin} title={pinned ? tr('Unpin from the menu') : tr('Pin to the menu')} aria-label={tr('Pin “{name}” to the menu', { name: tr(SECTIONS[section].label) })}>
+    <button class="pin" class:on={pinned} aria-pressed={pinned} onclick={() => togglePin(section)} title={pinned ? tr('Unpin from the menu') : tr('Pin to the menu')} aria-label={tr('Pin “{name}” to the menu', { name: tr(SECTIONS[section].label) })}>
       <Icon name="pin" size={15} filled={pinned} />
     </button>
   </div>

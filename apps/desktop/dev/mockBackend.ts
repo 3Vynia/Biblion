@@ -947,6 +947,34 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       else set.delete(args.book as number)
       return null
     }
+    case 'add_to_shelf': {
+      const set = shelfBooks.get(args.shelf as number)!
+      const before = set.size
+      for (const id of args.books as number[]) set.add(id)
+      return set.size - before
+    }
+    case 'set_favorites':
+      for (const id of args.books as number[]) rows[id - 1].favorite = args.favorite as boolean
+      return (args.books as number[]).length
+    case 'set_finished':
+      for (const id of args.books as number[]) rows[id - 1].progress = args.finished ? 1 : null
+      return (args.books as number[]).length
+    case 'edit_books':
+      return (args.ids as number[]).length
+    case 'files_plan': {
+      const o = args.order as { books: number[]; folder: string | null }
+      const steps = o.books.map((id) => {
+        const b = book(id)
+        return { id, from: b.path, to: `${o.folder ?? '/books'}/${b.metadata.title} - ${b.metadata.authors[0]}.epub` }
+      })
+      return { steps: steps.slice(0, 200), total: steps.length, bytes: steps.length * 2_000_000, same: 0, missing: 0 }
+    }
+    case 'files_run':
+      return { done: (args.order as { books: number[] }).books.length, failed: [], cancelled: false }
+    case 'files_undo':
+      return { done: 2, failed: [], cancelled: false }
+    case 'files_cancel':
+      return null
     case 'remove_from_shelf': {
       const set = shelfBooks.get(args.shelf as number)
       if (!set) throw { code: 'not_found', message: 'not found' }

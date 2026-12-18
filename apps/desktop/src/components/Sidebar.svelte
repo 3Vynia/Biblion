@@ -4,7 +4,7 @@
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import { hubOf, nav, sectionOf, type Hub } from '../lib/nav.svelte'
-  import { openHub, openSection, SECTIONS } from '../lib/sections.svelte'
+  import { openHub, openSection, sectionMenu, SECTIONS } from '../lib/sections.svelte'
   import { library } from '../lib/library.svelte'
   import { formatCount } from '../lib/format'
   import { downloads } from '../lib/downloads.svelte'
@@ -18,6 +18,7 @@
     label: string
     icon: IconName
     open: () => void
+    menu?: (e: MouseEvent) => void
     count?: number | null
   }
 
@@ -46,7 +47,7 @@
       ? [
           {
             title: tr('Pinned'),
-            items: ui.value.pinned.map((id) => ({ id, label: tr(SECTIONS[id].label), icon: SECTIONS[id].icon, count: SECTIONS[id].count?.(), open: () => openSection(id) })),
+            items: ui.value.pinned.map((id) => ({ id, label: tr(SECTIONS[id].label), icon: SECTIONS[id].icon, count: SECTIONS[id].count?.(), open: () => openSection(id), menu: (e: MouseEvent) => sectionMenu(e, id) })),
           },
         ]
       : []),
@@ -129,6 +130,7 @@
           aria-label={collapsed ? item.label : undefined}
           title={collapsed ? item.label : undefined}
           onclick={item.open}
+          oncontextmenu={item.menu}
         >
           <Icon name={item.icon} size={18} />
           {#if !collapsed}

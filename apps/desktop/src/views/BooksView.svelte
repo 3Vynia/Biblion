@@ -7,6 +7,10 @@
   import { untrack } from 'svelte'
   import CoverGrid from '../components/CoverGrid.svelte'
   import FilterBar from '../components/FilterBar.svelte'
+  import { bookActions, collectionEntries, manyEntries, manyTitle, oneEntries } from '../lib/bookActions.svelte'
+  import { contextMenu } from '../lib/contextMenu.svelte'
+  import { dialog } from '../lib/dialog.svelte'
+  import { typing } from '../lib/shortcuts.svelte'
   import { deleteCollection, removeFromCollection, renameCollection } from '../lib/collections'
   import Icon from '../components/Icon.svelte'
   import { api, errorMessage } from '../lib/api'
@@ -72,8 +76,10 @@
   const ownShelf = $derived(shelf && shelf.id !== library.toRead?.id ? shelf : undefined)
 
   let selecting = $state(false)
-  let picked = $state(new Set<number>())
+  let picked = $state.raw<ReadonlySet<number>>(new Set())
   let selectingAll = $state(false)
+  /** Where a range starts: the last book clicked or picked. */
+  let anchor: number | null = null
 
   function startSelecting() {
     picked = new Set()
@@ -85,10 +91,51 @@
     picked = new Set()
   }
 
-  function toggle(book: BookSummary) {
+  function select(book: BookSummary, index: number) {
+    anchor = index
+    onselect(book)
+  }
+
+  async function toggle(book: BookSummary, index: number, range: boolean) {
+    if (!selecting) startSelecting()
+    const from = anchor
+    anchor = index
+    if (range && from !== null && from !== index) {
+      const ids = await idsBetween(Math.min(from, index), Math.max(from, index) + 1)
+      picked = new Set([...picked, ...ids])
+      return
+    }
     const next = new Set(picked)
     if (!next.delete(book.id)) next.add(book.id)
     picked = next
+  }
+
+  /** The books of the list from one place to another, loaded or not. */
+  async function idsBetween(start: number, end: number) {
+    const ids: number[] = []
+    const query = currentQuery()
+    for (let offset = start; offset < end; offset += 1000) {
+      const page = await api.listBooks({ ...query, offset, limit: Math.min(1000, end - offset) })
+      page.items.forEach((b) => ids.push(b.id))
+      if (page.items.length === 0) break
+    }
+    return ids
+  }
+
+  // Books sent to the trash one by one leave the selection too.
+  $effect(() => {
+    const gone = bookActions.gone
+    untrack(() => {
+      if ([...picked].some((id) => gone.has(id))) picked = new Set([...picked].filter((id) => !gone.has(id)))
+    })
+  })
+
+  const many = () => manyEntries([...picked], shelf, stopSelecting)
+
+  /** On a picked book, for all of them; on another one, just for it. */
+  function menuFor(e: MouseEvent, book: BookSummary, index: number) {
+    if (selecting && picked.has(book.id) && picked.size > 1) contextMenu.open(e, manyTitle(picked.size), many())
+    else contextMenu.open(e, book.title, oneEntries(book, { onopen, ondetails: onselect, onpick: () => toggle(book, index, false), shelf }))
   }
 
   /** Picks every book of the current list (with filters), page by page. */
@@ -100,14 +147,7 @@
     }
     selectingAll = true
     try {
-      const ids = new Set<number>()
-      const query = currentQuery()
-      for (let offset = 0; offset < total; offset += 1000) {
-        const page = await api.listBooks({ ...query, offset, limit: 1000 })
-        page.items.forEach((b) => ids.add(b.id))
-        if (page.items.length === 0) break
-      }
-      picked = ids
+      picked = new Set(await idsBetween(0, total))
     } finally {
       selectingAll = false
     }
@@ -119,7 +159,14 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (selecting && e.key === 'Escape') {
+    if (contextMenu.current || dialog.current || bookActions.job) return
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a') {
+      // Not over a book being read, nor while typing.
+      if (typing(e) || !total || document.querySelector('[role="dialog"]')) return
+      e.preventDefault()
+      if (!selecting) startSelecting()
+      if (picked.size !== total) void selectAll()
+    } else if (selecting && e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
       stopSelecting()
@@ -235,8 +282,8 @@
       </div>
     {/if}
     <div class="tools">
-      {#if shelf && !selecting && (total ?? 0) > 0}
-        <button class="ghost icon-btn" onclick={startSelecting} title={tr('Select books to remove')} aria-label={tr('Select books')}
+      {#if !selecting && (total ?? 0) > 0}
+        <button class="ghost icon-btn" onclick={startSelecting} title={tr('Select books')} aria-label={tr('Select books')}
           ><Icon name="select" size={16} /></button
         >
       {/if}
@@ -299,11 +346,12 @@
         {version}
         {selectedId}
         audio={onlyAudio || filter.format === 'audio'}
-        {onselect}
+        onselect={select}
         {onopen}
         {selecting}
         {picked}
         ontoggle={toggle}
+        onmenu={menuFor}
       />
     {/if}
   </div>
@@ -318,10 +366,20 @@
         {picked.size === total && total ? tr('Select none') : selectingAll ? tr('Selecting…') : tr('Select all')}
       </button>
       <span class="divider"></span>
-      <button class="ghost" onclick={stopSelecting}>{tr('Cancel')}</button>
-      <button class="danger-btn" onclick={removePicked} disabled={picked.size === 0}>
-        <Icon name="minus" size={15} strokeWidth={2.4} /> {tr('Remove from collection')}
-      </button>
+      <button onclick={async (e) => {
+        const at = e.currentTarget
+        const items = await collectionEntries([...picked], stopSelecting)
+        contextMenu.openAt(at, tr('Add to collection'), items)
+      }} disabled={picked.size === 0}><Icon name="collection" size={15} /> {tr('Add to collection')}</button>
+      <button class="icon-only" onclick={() => (bookActions.job = { kind: 'edit', ids: [...picked] })} disabled={picked.size === 0} title={tr('Edit details…')} aria-label={tr('Edit details…')}><Icon name="edit" size={16} /></button>
+      <button class="icon-only" onclick={() => bookActions.favorite([...picked], true).then((ok) => ok && stopSelecting())} disabled={picked.size === 0} title={tr('Add to favourites')} aria-label={tr('Add to favourites')}><Icon name="heart" size={16} /></button>
+      <button class="icon-only" onclick={(e) => contextMenu.openAt(e.currentTarget, manyTitle(picked.size), many())} disabled={picked.size === 0} title={tr('More actions')} aria-label={tr('More actions')}><Icon name="more" size={18} strokeWidth={3} /></button>
+      {#if shelf}
+        <button class="danger-btn" onclick={removePicked} disabled={picked.size === 0}>
+          <Icon name="minus" size={15} strokeWidth={2.4} /> {tr('Remove from collection')}
+        </button>
+      {/if}
+      <button class="ghost icon-only" onclick={stopSelecting} title={tr('Stop selecting')} aria-label={tr('Stop selecting')}><Icon name="close" size={16} /></button>
     </div>
   {/if}
 </div>
@@ -454,6 +512,20 @@
     backdrop-filter: blur(12px);
     box-shadow: var(--shadow-lift);
     white-space: nowrap;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .selection-bar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .icon-only {
+    padding: 8px 10px;
   }
 
   .picked-count {

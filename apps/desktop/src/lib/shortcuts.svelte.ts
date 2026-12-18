@@ -65,7 +65,9 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: k('PgUp', 'PgDn'), label: msg('A screen up or down') },
       { keys: k('Space'), label: msg('Show details') },
       { keys: k('Enter'), label: msg('Read') },
-      { keys: k('Ctrl+A'), label: msg('Select all (when selecting)') },
+      { keys: k('Ctrl+A'), label: msg('Select every book') },
+      { keys: k('Ctrl+click'), label: msg('Select one more book') },
+      { keys: k('Shift+click'), label: msg('Select up to this book') },
     ],
   },
   {
