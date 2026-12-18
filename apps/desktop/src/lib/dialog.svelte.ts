@@ -8,6 +8,8 @@ export interface ConfirmOptions {
   confirmLabel: string
   /** Red button, for actions that remove something. */
   danger?: boolean
+  /** A place that changes: shown before and after, in full. */
+  paths?: { from: string | null; to: string }
   /** A choice that goes with the action. */
   option?: { label: string; hint?: string; checked: boolean; onchange: (checked: boolean) => void }
 }

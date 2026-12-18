@@ -853,6 +853,11 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       // The real app starts again here; the page reloads as it would.
       setTimeout(() => location.reload(), 50)
       return null
+    case 'download_folder_plan':
+      return args.service === 'manga' ? { count: 3, bytes: 42_000_000 } : { count: 0, bytes: 0 }
+    case 'change_download_folder':
+      downloadFolders[args.service as string] = args.path as string
+      return { moved: args.bring && args.service === 'manga' ? 3 : 0, kept: 0 }
     case 'download_folders':
       return folderInfo()
     case 'set_download_folder':

@@ -48,6 +48,12 @@
       <h2 id="dialog-title">{d.title}</h2>
       {#if d.kind === 'confirm'}
         <p>{d.message}</p>
+        {#if d.paths}
+          <dl class="paths">
+            {#if d.paths.from}<dt>{tr('Now')}</dt><dd><code>{d.paths.from}</code></dd>{/if}
+            <dt>{tr('New')}</dt><dd class="to"><code>{d.paths.to}</code></dd>
+          </dl>
+        {/if}
         {#if d.option}
           {@const o = d.option}
           <label class="option">
@@ -123,6 +129,31 @@
   h2 {
     margin: 14px 0 6px;
     font-size: 17px;
+  }
+
+  .paths {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-size: 12px;
+  }
+
+  .paths dt {
+    color: var(--muted);
+  }
+
+  .paths dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .paths .to code {
+    color: var(--accent);
+    font-weight: 600;
   }
 
   p {

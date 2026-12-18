@@ -12,7 +12,7 @@
   import { formatList, formatNumber, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import { confirm } from '../lib/dialog.svelte'
   import { dictionaries } from '../lib/dictionaries.svelte'
   import { markupToText } from '../lib/dictionary'
@@ -25,7 +25,7 @@
   import { engineOf } from '../lib/narrator/catalog'
   import { STYLES } from '../lib/narrator/settings'
   import { voices } from '../lib/narrator/voices.svelte'
-  import type { AutoBackup, DictionaryInfo, FolderInfo } from '../lib/types'
+  import type { AutoBackup, BiblionFolder, DictionaryInfo, FolderInfo } from '../lib/types'
   import { backUpNow, describe, exportNotes, pickBackupFile, restoreFrom } from '../lib/backup'
   import { sceneName } from '../lib/ambience/settings'
   import { ambience } from '../lib/ambience/store.svelte'
@@ -264,6 +264,7 @@
     api.listAutoBackups().then((v) => (autoBackups = v)).catch(() => {})
     api.getAudioRoots().then((v) => (audioRoots = v)).catch(() => {})
     folders.load().catch(() => {})
+    api.biblionFolder().then((b) => (home = b)).catch(() => {})
     api.dataDir().then((d) => (dataDir = d)).catch(() => {})
     dictionaries.load()
     voices.load()
@@ -315,24 +316,78 @@
   let folderServiceError = $state<string | null>(null)
 
   /** Changing a service's folder: asked first, nothing already there moves. */
+  let home = $state<BiblionFolder | null>(null)
+  let moving = $state(false)
+  let movedNote = $state<string | null>(null)
+
+  const isInside = (path: string, folder: string) => path === folder || path.startsWith(folder.endsWith('/') || folder.endsWith('\\') ? folder : folder + (folder.includes('\\') ? '\\' : '/'))
+
+  function reveal(path: string) {
+    openPath(path).catch((e) => (folderServiceError = errorMessage(e)))
+  }
+
   async function chooseDownloadFolder(f: FolderInfo, path?: string) {
     folderServiceError = null
+    movedNote = null
     const name = tr(SERVICES[f.service].name)
     const picked = path ?? (await open({ directory: true, multiple: false, title: tr('Where should {service} go?', { service: name }) }))
-    if (typeof picked !== 'string') return
-    if (f.folder) {
-      const ok = await confirm({
-        title: tr('Change the folder of {service}?', { service: name }),
-        message: tr('New downloads go to {path}. What was downloaded before stays where it is, and stays in your library.', { path: picked }),
-        confirmLabel: tr('Change folder'),
-      })
-      if (!ok) return
-    }
+    if (typeof picked !== 'string' || picked === f.folder) return
+    const plan = f.folder ? await api.downloadFolderPlan(f.service).catch(() => ({ count: 0, bytes: 0 })) : { count: 0, bytes: 0 }
+    let bring = plan.count > 0
+    const ok = await confirm({
+      title: tr('Change where {service} goes?', { service: name }),
+      message: tr('New downloads go to the new folder. Your own files in the old one are never moved.'),
+      confirmLabel: tr('Change folder'),
+      paths: { from: f.folder, to: picked },
+      option: plan.count
+        ? {
+            label: trn(plan.count, 'Move the {n} download Biblion made there', 'Move the {n} downloads Biblion made there'),
+            hint: tr('{size}. Reading progress and notes stay with them. If you leave them, they stay in your library where they are.', { size: formatBytes(plan.bytes) }),
+            checked: true,
+            onchange: (v) => (bring = v),
+          }
+        : undefined,
+    })
+    if (!ok) return
+    moving = bring
     try {
-      await folders.set(f.service, picked)
+      const moved = await api.changeDownloadFolder(f.service, picked, bring)
+      await folders.load()
+      folders.rootsChanged++
       audioRoots = await api.getAudioRoots()
+      if (bring) movedNote = moved.kept ? tr('{n} moved; {kept} stayed, because the new folder already had files with those names.', { n: moved.moved, kept: moved.kept }) : trn(moved.moved, '{n} download moved.', '{n} downloads moved.')
     } catch (e) {
       folderServiceError = errorMessage(e)
+    } finally {
+      moving = false
+    }
+  }
+
+  async function changeBiblionFolder() {
+    if (!home) return
+    folderServiceError = null
+    const picked = await open({ directory: true, multiple: false, title: tr('Where should the Biblion folder be?') })
+    if (typeof picked !== 'string') return
+    const sep = picked.includes('\\') ? '\\' : '/'
+    const to = /[\\/]biblion$/i.test(picked) ? picked : `${picked}${sep}Biblion`
+    if (to === home.folder) return
+    let bring = true
+    const ok = await confirm({
+      title: tr('Move the Biblion folder?'),
+      message: tr('Biblion starts again, and its data moves to the new folder before it opens. Your own library folders stay where they are.'),
+      confirmLabel: tr('Move and start again'),
+      paths: { from: home.folder, to },
+      option: home.folder
+        ? { label: tr('Bring what Biblion downloaded too'), hint: tr('Books, audiobooks and manga in the Biblion folder follow it.'), checked: true, onchange: (v) => (bring = v) }
+        : undefined,
+    })
+    if (!ok) return
+    moving = true
+    try {
+      await api.chooseBiblionFolder(to, bring)
+    } catch (e) {
+      folderServiceError = errorMessage(e)
+      moving = false
     }
   }
 
@@ -623,12 +678,24 @@
         </div>
       </div>
 
-      <h3>{tr('Download folders')}</h3>
-      <div class="card">
-        <p class="hint">{tr('Each service that downloads keeps what it brings in a folder of its own, and Biblion names everything inside. A folder outside your library joins it.')}</p>
+      <h3>{tr('Locations')}</h3>
+      <div class="card locations">
+        <p class="hint">{tr('Where Biblion keeps what it downloads and its own files. Your library folders above are only read; nothing is ever downloaded into them unless you choose so here.')}</p>
+        {#if home}
+          <div class="folder service place main">
+            <span class="chip"><Icon name="books" size={16} /></span>
+            <span class="where">
+              <strong>{tr('The Biblion folder')}</strong>
+              {#if home.folder}<span class="path" title={home.folder}>{home.folder}</span>{:else}<small>{tr('Not made yet')}</small>{/if}
+            </span>
+            {#if home.folder}<button class="ghost" onclick={() => reveal(home!.folder!)} title={tr('Open folder')}><Icon name="folder" size={15} /></button>{/if}
+            <button onclick={changeBiblionFolder}>{home.folder ? tr('Change…') : tr('Choose…')}</button>
+          </div>
+        {/if}
         {#each folders.list as f (f.service)}
           {@const s = SERVICES[f.service]}
-          <div class="folder service">
+          {@const inside = !!home?.folder && !!f.folder && isInside(f.folder, home.folder)}
+          <div class="folder service place">
             <span class="chip"><Icon name={s.icon} size={16} /></span>
             <span class="where">
               <strong>{tr(s.name)}</strong>
@@ -639,11 +706,27 @@
                 <small>{tr('Not chosen yet. Suggested: {path}', { path: f.suggested })}</small>
               {/if}
             </span>
-            {#if !f.folder}<button class="ghost" onclick={() => chooseDownloadFolder(f, f.suggested)}>{tr('Use the suggested one')}</button>{/if}
+            {#if home?.folder && f.folder && !inside}
+              <button class="ghost" onclick={() => chooseDownloadFolder(f, f.suggested)}>{tr('Use the Biblion folder')}</button>
+            {/if}
+            {#if f.folder && f.available}<button class="ghost" onclick={() => reveal(f.folder!)} title={tr('Open folder')}><Icon name="folder" size={15} /></button>{/if}
             <button onclick={() => chooseDownloadFolder(f)}>{f.folder ? tr('Change…') : tr('Choose…')}</button>
           </div>
         {/each}
-        {#if folderServiceError}<p class="error">{folderServiceError}</p>{/if}
+        {#if home}
+          <div class="folder service place">
+            <span class="chip"><Icon name="layers" size={16} /></span>
+            <span class="where">
+              <strong>{tr('Biblion’s data')}</strong>
+              <span class="path" title={home.data}>{home.data}</span>
+              <small>{tr('Your library, notes, settings, covers, voices and dictionaries. It moves with the Biblion folder.')}</small>
+            </span>
+            <button class="ghost" onclick={() => reveal(home!.data)} title={tr('Open folder')}><Icon name="folder" size={15} /></button>
+          </div>
+        {/if}
+        {#if moving}<p class="hint" role="status"><span class="spin"></span> {tr('Moving…')}</p>{/if}
+        {#if folderServiceError}<p class="error" role="alert">{folderServiceError}</p>{/if}
+        {#if movedNote}<p class="hint" role="status">{movedNote}</p>{/if}
       </div>
 
       <h3>{tr('Keeping up to date')}</h3>
@@ -1368,6 +1451,36 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
     color: var(--muted);
+  }
+
+  .place.main {
+    margin: 0 -14px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+
+  .place .chip {
+    color: var(--accent);
+  }
+
+  .spin {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+    vertical-align: -2px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .service .where {
