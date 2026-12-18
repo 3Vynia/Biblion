@@ -16,7 +16,7 @@ use biblion_core::stats::ReadingStats;
 use biblion_core::health::{DuplicateGroup, DuplicateKind, HealthBook, HealthCounts, ProblemKind};
 use biblion_core::scanner::{ScanEvent, ScanOptions, ScanReport};
 use biblion_core::{
-    Annotation, AnnotationEntry, AnnotationQuery, AudioBook, AuthorEntry, Book, BookId, BookQuery, BookStats, Format, BookSummary,
+    Annotation, AnnotationEntry, AnnotationQuery, AudioBook, AuthorEntry, Book, BookId, BookQuery, BookStats, BulkEdit, Format, BookSummary,
     Library, LibraryStats, Metadata, NewAnnotation, Page, Shelf, TagEntry,
 };
 use serde::Serialize;
@@ -27,6 +27,7 @@ use crate::settings::Settings;
 use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::downloads::{Downloads, Item, Kind, Stop, Work};
+use crate::files;
 use crate::folders::{self, FolderInfo, Service};
 use crate::location;
 use crate::manga;
@@ -65,6 +66,10 @@ pub struct AppState {
     pub wiktionary: Arc<wiktionary::Client>,
     /// Set while details are being written into files; stops it.
     pub embedding: Mutex<Option<Arc<AtomicBool>>>,
+    /// Set while books are copied, moved or renamed; stops it.
+    pub file_work: Mutex<Option<Arc<AtomicBool>>>,
+    /// The last moves and new names, to undo them.
+    pub last_files: Arc<Mutex<Vec<files::Step>>>,
     /// Reads aloud, in a process of its own.
     pub voice: Arc<biblion_voice::Voice>,
     /// The system's config folder, where the location note lives.
@@ -132,6 +137,11 @@ where
         .await
         .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
         .map_err(CmdError::from)
+}
+
+/// Like `blocking`, for work that is not only the library's.
+async fn spawn<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
 }
 
 // ── Library folders ─────────────────────────────────────────────────────
@@ -439,13 +449,39 @@ pub async fn set_in_shelf(state: State<'_, AppState>, shelf: i64, book: BookId, 
 }
 
 /// Number of books per call; more than this is a bug in the UI.
-const MAX_BATCH: usize = 100_000;
+const MAX_BATCH: usize = 1_000_000;
 
-#[tauri::command]
-pub async fn remove_from_shelf(state: State<'_, AppState>, shelf: i64, books: Vec<BookId>) -> CmdResult<usize> {
+fn batch(books: &[BookId]) -> CmdResult<()> {
     if books.len() > MAX_BATCH {
         return Err(CmdError::new("invalid_argument", "too many books in one request"));
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn add_to_shelf(state: State<'_, AppState>, shelf: i64, books: Vec<BookId>) -> CmdResult<usize> {
+    batch(&books)?;
+    let lib = state.lib.clone();
+    blocking(move || lib.add_many_to_shelf(shelf, &books)).await
+}
+
+#[tauri::command]
+pub async fn set_favorites(state: State<'_, AppState>, books: Vec<BookId>, favorite: bool) -> CmdResult<usize> {
+    batch(&books)?;
+    let lib = state.lib.clone();
+    blocking(move || lib.set_many_favorite(&books, favorite)).await
+}
+
+#[tauri::command]
+pub async fn set_finished(state: State<'_, AppState>, books: Vec<BookId>, finished: bool) -> CmdResult<usize> {
+    batch(&books)?;
+    let lib = state.lib.clone();
+    blocking(move || lib.set_many_finished(&books, finished)).await
+}
+
+#[tauri::command]
+pub async fn remove_from_shelf(state: State<'_, AppState>, shelf: i64, books: Vec<BookId>) -> CmdResult<usize> {
+    batch(&books)?;
     let lib = state.lib.clone();
     blocking(move || lib.remove_many_from_shelf(shelf, &books)).await
 }
@@ -533,6 +569,124 @@ pub async fn set_cover(state: State<'_, AppState>, id: BookId, image: Vec<u8>) -
 pub async fn update_metadata(state: State<'_, AppState>, id: BookId, metadata: Metadata) -> CmdResult<()> {
     let lib = state.lib.clone();
     blocking(move || lib.update_metadata(id, metadata)).await
+}
+
+/// The same change in many books.
+#[tauri::command]
+pub async fn edit_books(state: State<'_, AppState>, ids: Vec<BookId>, edit: BulkEdit) -> CmdResult<usize> {
+    batch(&ids)?;
+    let lib = state.lib.clone();
+    blocking(move || lib.edit_many(&ids, &edit)).await
+}
+
+// ── The library's files ──────────────────────────────────────────────────
+
+/// The most steps shown before saying yes; the rest are counted.
+const STEPS_SHOWN: usize = 200;
+
+#[derive(Debug, Serialize)]
+pub struct FilesPlan {
+    pub steps: Vec<files::Step>,
+    pub total: usize,
+    pub bytes: u64,
+    pub same: usize,
+    pub missing: usize,
+}
+
+fn plan_files(lib: &Library, settings: &Settings, order: &files::Order) -> CmdResult<files::Plan> {
+    batch(&order.books)?;
+    let formats = order.books.iter().map(|id| lib.get_book(*id).map(|b| b.format)).collect::<biblion_core::Result<Vec<_>>>()?;
+    if let Some(why) = files::unfit(order, &formats, &settings.roots, &settings.audio_roots) {
+        return Err(CmdError::new("invalid_argument", why));
+    }
+    let plan = files::plan(lib, order)?;
+    if let Some(folder) = &order.folder {
+        if files::short_of(order.task, &plan, folder).is_some() {
+            return Err(CmdError::new("no_space", "There is not enough free space in that folder"));
+        }
+    }
+    Ok(plan)
+}
+
+/// What copying, moving or renaming would do.
+#[tauri::command]
+pub async fn files_plan(state: State<'_, AppState>, order: files::Order) -> CmdResult<FilesPlan> {
+    let (lib, settings) = (state.lib.clone(), state.settings.lock().unwrap().clone());
+    spawn(move || {
+        let mut p = plan_files(&lib, &settings, &order)?;
+        let total = p.steps.len();
+        p.steps.truncate(STEPS_SHOWN);
+        Ok(FilesPlan { steps: p.steps, total, bytes: p.bytes, same: p.same, missing: p.missing })
+    })
+    .await
+}
+
+/// Runs a list of steps with the library following each one.
+async fn work_files(state: &AppState, task: files::Task, plan: impl FnOnce(&Library) -> CmdResult<Vec<files::Step>> + Send + 'static, on_progress: Channel<(usize, usize)>) -> CmdResult<files::Report> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = state.file_work.lock().unwrap();
+        if running.is_some() {
+            return Err(CmdError::new("busy", "Other files are being moved or copied"));
+        }
+        *running = Some(cancel.clone());
+    }
+    let (lib, data, settings, last) = (state.lib.clone(), state.data_dir().to_path_buf(), state.settings.lock().unwrap().clone(), state.last_files.clone());
+    let result = spawn(move || {
+        let steps = plan(&lib)?;
+        let total = steps.len();
+        let mut went = Vec::new();
+        let report = files::run(
+            task,
+            &steps,
+            &cancel,
+            |s| {
+                went.push(s.clone());
+                lib.moved(s.id, &s.to).map_err(|e| e.to_string())
+            },
+            |i| drop(on_progress.send((i, total))),
+        );
+        if task != files::Task::Copy {
+            let pairs: Vec<_> = went.iter().map(|s| (s.from.clone(), s.to.clone())).collect();
+            if let Err(e) = relocate::follow(&data, &pairs) {
+                tracing::warn!("the list of downloads was not updated: {e}");
+            }
+            let roots: Vec<PathBuf> = settings.roots.iter().chain(&settings.audio_roots).cloned().collect();
+            files::tidy(&went, &roots);
+            *last.lock().unwrap() = went;
+        }
+        tracing::info!(done = report.done, failed = report.failed.len(), "file work finished ({task:?})");
+        Ok(report)
+    })
+    .await;
+    *state.file_work.lock().unwrap() = None;
+    result
+}
+
+/// Copies, moves or renames the books' files. The plan is made again, so
+/// what changed since it was shown is taken into account.
+#[tauri::command]
+pub async fn files_run(state: State<'_, AppState>, order: files::Order, on_progress: Channel<(usize, usize)>) -> CmdResult<files::Report> {
+    let settings = state.settings.lock().unwrap().clone();
+    work_files(&state, order.task, move |lib| Ok(plan_files(lib, &settings, &order)?.steps), on_progress).await
+}
+
+/// Puts the files of the last move or new names back as they were.
+#[tauri::command]
+pub async fn files_undo(state: State<'_, AppState>, on_progress: Channel<(usize, usize)>) -> CmdResult<files::Report> {
+    let last = std::mem::take(&mut *state.last_files.lock().unwrap());
+    let back = last.into_iter().rev().map(|s| files::Step { id: s.id, from: s.to, to: s.from }).collect();
+    let report = work_files(&state, files::Task::Move, move |_| Ok(back), on_progress).await;
+    // Undone once: going back and forth would only confuse.
+    state.last_files.lock().unwrap().clear();
+    report
+}
+
+#[tauri::command]
+pub fn files_cancel(state: State<'_, AppState>) {
+    if let Some(c) = &*state.file_work.lock().unwrap() {
+        c.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp"];

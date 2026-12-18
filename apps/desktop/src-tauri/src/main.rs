@@ -8,6 +8,7 @@ mod gcd;
 mod media;
 mod music;
 mod downloads;
+mod files;
 mod folders;
 mod free;
 mod opds;
@@ -157,6 +158,8 @@ fn main() {
                 freedict: Default::default(),
                 wiktionary: Default::default(),
                 embedding: Default::default(),
+                file_work: Default::default(),
+                last_files: Default::default(),
                 voice: Default::default(),
                 config_dir,
                 location_trouble: Mutex::new(trouble),
@@ -206,6 +209,14 @@ fn main() {
             commands::list_languages,
             commands::set_in_shelf,
             commands::remove_from_shelf,
+            commands::add_to_shelf,
+            commands::set_favorites,
+            commands::set_finished,
+            commands::edit_books,
+            commands::files_plan,
+            commands::files_run,
+            commands::files_undo,
+            commands::files_cancel,
             commands::book_shelves,
             commands::set_progress,
             commands::comic_pages,

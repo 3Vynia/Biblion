@@ -40,12 +40,29 @@ pub fn remember(data_dir: &Path, service: Service, path: &Path) {
     }
 }
 
-fn size(path: &Path) -> u64 {
+pub fn size(path: &Path) -> u64 {
     if path.is_dir() {
         fs::read_dir(path).map(|r| r.flatten().map(|e| size(&e.path())).sum()).unwrap_or(0)
     } else {
         fs::metadata(path).map(|m| m.len()).unwrap_or(0)
     }
+}
+
+/// Follows downloads the user moved or renamed from Biblion.
+pub fn follow(data_dir: &Path, steps: &[(PathBuf, PathBuf)]) -> io::Result<()> {
+    let to: BTreeMap<&PathBuf, &PathBuf> = steps.iter().map(|(a, b)| (a, b)).collect();
+    let mut lists = downloaded(data_dir);
+    for list in lists.values_mut() {
+        *list = std::mem::take(list).into_iter().map(|p| to.get(&p).map_or(p.clone(), |t| (*t).clone())).collect();
+    }
+    let mut chapters = crate::manga::saved(data_dir);
+    for p in chapters.values_mut() {
+        if let Some(t) = to.get(p) {
+            *p = (*t).clone();
+        }
+    }
+    save(data_dir, &lists)?;
+    crate::manga::write_saved(data_dir, &chapters)
 }
 
 /// What would move with a service: its downloads still in `folder`.
@@ -150,7 +167,7 @@ pub fn bring(data_dir: &Path, service: Service, from: &Path, to: &Path) -> io::R
     Ok(report)
 }
 
-fn same_drive(a: &Path, b: &Path) -> bool {
+pub fn same_drive(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
