@@ -3,7 +3,7 @@
   // top, then the line in order, then what has ended.
   import Icon, { type IconName } from '../components/Icon.svelte'
   import { api, backendText } from '../lib/api'
-  import { downloads, isMoving } from '../lib/downloads.svelte'
+  import { downloads, isMoving, amountOf, sizeOf } from '../lib/downloads.svelte'
   import { formatBytes } from '../lib/format'
   import { msg, tr, trn } from '../lib/i18n.svelte'
   import type { BookId, DownloadItem, DownloadKind } from '../lib/types'
@@ -17,6 +17,7 @@
     voice: { icon: 'sound', label: msg('Voices') },
     catalog: { icon: 'globe', label: msg('Catalog') },
     suwayomi: { icon: 'panels', label: msg('Manga engine') },
+    manga: { icon: 'panels', label: msg('Manga chapter') },
   }
 
   // The one moving first, then the line as the backend keeps it.
@@ -25,7 +26,7 @@
   )
   const finished = $derived(downloads.items.filter((d) => d.state === 'done'))
   const halted = $derived(pending.filter((d) => !isMoving(d)))
-  const left = $derived(downloads.moving.reduce((n, d) => n + Math.max(0, d.total - d.done), 0))
+  const left = $derived(downloads.moving.reduce((n, d) => n + (d.kind === 'manga' ? 0 : Math.max(0, d.total - d.done)), 0))
 
   const fractionOf = (d: DownloadItem) => (d.total ? Math.min(1, d.done / d.total) : 0)
   const percentOf = (d: DownloadItem) => Math.floor(fractionOf(d) * 100)
@@ -34,7 +35,7 @@
   function stateWord(d: DownloadItem) {
     const speed = downloads.speedOf(d)
     return {
-      running: speed > 0 ? tr('{speed}/s', { speed: formatBytes(speed) }) : tr('Downloading…'),
+      running: speed > 0 && d.kind !== 'manga' ? tr('{speed}/s', { speed: formatBytes(speed) }) : tr('Downloading…'),
       queued: tr('In line'),
       waiting: tr('No connection. It goes on by itself.'),
       paused: tr('Paused'),
@@ -53,7 +54,7 @@
     return trn(Math.round(s / 3600), 'About {n} hour left', 'About {n} hours left')
   }
 
-  const amount = (d: DownloadItem) => (d.total ? tr('{done} of {total}', { done: formatBytes(d.done), total: formatBytes(d.total) }) : formatBytes(d.done))
+  const amount = amountOf
 </script>
 
 {#snippet sign(d: DownloadItem, size: number)}
@@ -110,7 +111,7 @@
               <span class="percent" aria-hidden="true">{percentOf(d)}<small>%</small></span>
             {:else}
               <span class="pill" class:warn={d.state === 'waiting' || d.state === 'failed'} title={d.error ? backendText(d.error) : undefined}>{stateWord(d)}</span>
-              <span class="size">{d.total ? formatBytes(d.total) : ''}</span>
+              <span class="size">{sizeOf(d)}</span>
               <div class="tools">{@render buttons(d)}</div>
             {/if}
           </div>
@@ -144,7 +145,7 @@
             <strong>{d.title}</strong>
             <span>{tr(KINDS[d.kind].label)}</span>
           </div>
-          <span class="size">{formatBytes(d.done)}</span>
+          <span class="size">{sizeOf(d)}</span>
           {#if d.book !== null}
             <button class="act" onclick={() => onopen(d.book!)}>{d.kind === 'librivox' ? tr('Listen') : tr('Read')}</button>
           {/if}

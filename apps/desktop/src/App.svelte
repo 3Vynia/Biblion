@@ -386,7 +386,7 @@
             {:else if route.name === 'catalogs'}
               <CatalogsView onopen={openBookId} />
             {:else if route.name === 'manga'}
-              <MangaView />
+              <MangaView onopen={openBookId} />
             {:else if route.name === 'downloads'}
               <DownloadsView onopen={openBookId} />
             {:else if route.name === 'settings'}

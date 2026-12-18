@@ -4,6 +4,7 @@
   import { onMount, tick } from 'svelte'
   import DownloadProgress from '../components/DownloadProgress.svelte'
   import Icon from '../components/Icon.svelte'
+  import MangaSeries from '../components/MangaSeries.svelte'
   import Select from '../components/Select.svelte'
   import { errorMessage } from '../lib/api'
   import { confirm } from '../lib/dialog.svelte'
@@ -12,7 +13,9 @@
   import { i18n, tr } from '../lib/i18n.svelte'
   import { manga } from '../lib/manga.svelte'
   import { rise } from '../lib/motion'
-  import type { MangaExtension } from '../lib/types'
+  import type { BookId, MangaExtension } from '../lib/types'
+
+  let { onopen }: { onopen: (id: BookId) => void } = $props()
 
   let tab = $state<'search' | 'sources'>('search')
   let text = $state('')
@@ -163,8 +166,8 @@
     </div>
     {#if manga.enabled && manga.ready}
       <div class="segmented" role="tablist" aria-label={tr('Manga')}>
-        <button role="tab" aria-selected={tab === 'search'} class:on={tab === 'search'} onclick={openSearch}><Icon name="search" size={14} /> {tr('Search')}</button>
-        <button role="tab" aria-selected={tab === 'sources'} class:on={tab === 'sources'} onclick={() => (tab = 'sources')}>
+        <button role="tab" aria-selected={tab === 'search' && !manga.opened} class:on={tab === 'search' && !manga.opened} onclick={() => (manga.close(), openSearch())}><Icon name="search" size={14} /> {tr('Search')}</button>
+        <button role="tab" aria-selected={tab === 'sources' && !manga.opened} class:on={tab === 'sources' && !manga.opened} onclick={() => (manga.close(), (tab = 'sources'))}>
           <Icon name="panels" size={14} />
           {tr('Sources')}
           {#if added}<span class="count">{added}</span>{/if}
@@ -204,6 +207,8 @@
         <button class="primary" onclick={() => manga.retryEngine()}>{item ? tr('Try again') : tr('Download')}</button>
       {/if}
     </div>
+  {:else if manga.opened}
+    <MangaSeries {onopen} />
   {:else if tab === 'search'}
     <form class="bar" onsubmit={search} in:rise={{ y: 6 }}>
       <label class="field">
@@ -247,7 +252,7 @@
                     {/each}
                   {:else}
                     {#each shelf.items as m (m.id)}
-                      <div class="manga" title={m.title}>
+                      <button class="manga" title={m.title} onclick={() => manga.open(m)}>
                         <span class="cover" use:inSight={m.thumbnailUrl}>
                           {#if m.thumbnailUrl && manga.covers[m.thumbnailUrl]}
                             <img src={manga.covers[m.thumbnailUrl]} alt="" draggable="false" />
@@ -257,7 +262,7 @@
                         </span>
                         <span class="name">{m.title}</span>
                         {#if m.author}<small>{m.author}</small>{/if}
-                      </div>
+                      </button>
                     {/each}
                   {/if}
                 </div>
@@ -557,6 +562,12 @@
   }
 
   .manga {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -579,7 +590,8 @@
       box-shadow 0.35s var(--calm, ease);
   }
 
-  .manga:not(.ghost):hover .cover {
+  .manga:not(.ghost):hover .cover,
+  .manga:focus-visible .cover {
     transform: translateY(-3px);
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),

@@ -3,10 +3,11 @@ import { msg } from './i18n.svelte'
 import type { DownloadKind, FolderInfo, FolderService } from './types'
 
 /** What each service is called, and how Biblion names what it brings. */
-export const SERVICES: Record<FolderService, { name: string; icon: 'sparkle' | 'headphones' | 'globe'; layout: string }> = {
+export const SERVICES: Record<FolderService, { name: string; icon: 'sparkle' | 'headphones' | 'globe' | 'panels'; layout: string }> = {
   gutenberg: { name: 'Project Gutenberg', icon: 'sparkle', layout: msg('Author › Title (number).epub') },
   librivox: { name: 'LibriVox', icon: 'headphones', layout: msg('Author › Title (number) › chapters') },
   catalog: { name: msg('Catalogs'), icon: 'globe', layout: msg('Catalog › Author › Title') },
+  manga: { name: msg('Manga'), icon: 'panels', layout: msg('Series › one file for each chapter') },
 }
 
 export const isFolderService = (k: DownloadKind): k is FolderService => k in SERVICES

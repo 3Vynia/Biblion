@@ -74,6 +74,7 @@ export const api = {
   removeMangaEngine: () => invoke<MangaEngine>('remove_manga_engine'),
   mangaQuery: <T>(query: string, variables?: Record<string, unknown>) => invoke<T>('manga_query', { query, variables }),
   mangaImage: (path: string) => invoke<ArrayBuffer>('manga_image', { path }),
+  mangaSaved: (ids: string[]) => invoke<Record<string, BookId | null>>('manga_saved', { ids }),
   downloadFolders: () => invoke<FolderInfo[]>('download_folders'),
   setDownloadFolder: (service: FolderService, path: string) => invoke<FolderInfo[]>('set_download_folder', { service, path }),
   addAudioRoot: (path: string) => invoke<string[]>('add_audio_root', { path }),

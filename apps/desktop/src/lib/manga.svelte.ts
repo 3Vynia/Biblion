@@ -1,7 +1,8 @@
 import { api, errorMessage } from './api'
 import { downloads } from './downloads.svelte'
+import { folders } from './folders.svelte'
 import { msg } from './i18n.svelte'
-import type { MangaEngine, MangaExtension, MangaFound, MangaList, MangaSource } from './types'
+import type { BookId, MangaChapter, MangaDetails, MangaEngine, MangaExtension, MangaFound, MangaList, MangaSource } from './types'
 import { ui } from './uiSettings.svelte'
 
 /**
@@ -15,6 +16,21 @@ const SOURCE = 'id name lang displayName iconUrl isNsfw'
 const COVERS_AT_ONCE = 6
 const MAX_COVERS = 400
 const SEARCHES_AT_ONCE = 5
+
+/** One series, opened: what it is and its chapters. */
+export interface Opened {
+  found: MangaFound
+  details: MangaDetails | null
+  chapters: MangaChapter[] | null
+  error: string | null
+  /** Chapters kept already, with their book once in the library. */
+  saved: Record<string, BookId | null>
+}
+
+/** "Chapter 12", or the chapter's own name when it says more. */
+export function chapterLabel(c: MangaChapter): string {
+  return c.name?.trim() || (c.chapterNumber >= 0 ? `${c.chapterNumber}` : '')
+}
 
 export interface Shelf {
   source: MangaSource
@@ -41,10 +57,13 @@ class Manga {
   searched = $state<string | null>(null)
   shelves = $state<Shelf[]>([])
 
+  opened = $state<Opened | null>(null)
+
   covers = $state<Record<string, string | null>>({})
   #wanted: string[] = []
   #busy = 0
   #round = 0
+  #opening = 0
 
   get ready() {
     return !!this.engine?.installed
@@ -181,6 +200,47 @@ class Manga {
       }
     }
     await Promise.all(Array.from({ length: Math.min(SEARCHES_AT_ONCE, sources.length) }, work))
+  }
+
+  /** Opens a series: its details and chapters, asked fresh from its site. */
+  async open(found: MangaFound) {
+    // The state keeps its own copy: a number tells which opening this is.
+    const round = ++this.#opening
+    const opened: Opened = { found, details: null, chapters: null, error: null, saved: {} }
+    this.opened = opened
+    try {
+      const [d, c] = await Promise.all([
+        this.#ask<{ fetchManga: { manga: MangaDetails } }>(
+          `mutation ($id: Int!) { fetchManga(input: { id: $id }) { manga { id title thumbnailUrl author artist description genre status source { displayName } } } }`,
+          { id: found.id },
+        ),
+        this.#ask<{ fetchChapters: { chapters: MangaChapter[] } }>(
+          `mutation ($id: Int!) { fetchChapters(input: { mangaId: $id }) { chapters { id name chapterNumber scanlator uploadDate } } }`,
+          { id: found.id },
+        ),
+      ])
+      if (round !== this.#opening) return
+      const chapters = [...c.fetchChapters.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber)
+      const saved = await api.mangaSaved(chapters.map((ch) => String(ch.id))).catch(() => ({}))
+      if (round === this.#opening) this.opened = { ...opened, details: d.fetchManga.manga, chapters, saved }
+    } catch (e) {
+      if (round === this.#opening) this.opened = { ...opened, error: errorMessage(e) }
+    }
+  }
+
+  close() {
+    this.#opening++
+    this.opened = null
+  }
+
+  /** Puts chapters in line, in order; each becomes a comic in the manga folder. */
+  async download(chapters: MangaChapter[]) {
+    const series = this.opened?.details?.title ?? this.opened?.found.title ?? ''
+    if (!(await folders.ensure('manga'))) return
+    for (const c of chapters) {
+      const name = chapterLabel(c)
+      await downloads.add('manga', String(c.id), series && !name.includes(series) ? `${series} · ${name}` : name, 0)
+    }
   }
 
   wantCover(path: string) {

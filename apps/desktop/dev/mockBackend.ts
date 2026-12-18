@@ -520,6 +520,7 @@ async function instrumentMock(name: string) {
 }
 let audioRoots: string[] = []
 let mangaOn = false
+const mangaSaved = new Set<string>()
 // The manga engine's world: a list once added, a few extensions, and what
 // their sources find. Nothing is offered before a list is added.
 let mangaLists: { name: string; indexUrl: string }[] = []
@@ -568,6 +569,14 @@ async function mangaQuery(query: string, v: Record<string, unknown>) {
     e.isInstalled = !query.includes('uninstall')
     return { updateExtension: { extension: { ...e } } }
   }
+  if (query.includes('fetchManga(')) {
+    const id = Number(v.id)
+    return { fetchManga: { manga: { id, title: 'The Quiet Tide', thumbnailUrl: `/api/v1/manga/${id}/thumbnail`, author: 'Aki Moro', artist: 'Ren Sato', description: 'A lighthouse keeper finds a girl washed ashore who remembers nothing but the songs of the sea.', genre: ['Drama', 'Fantasy', 'Slice of life'], status: 'ONGOING', source: { displayName: 'Inkwell Comics (EN)' } } } }
+  }
+  if (query.includes('fetchChapters')) {
+    const base = Number(v.id) * 100
+    return { fetchChapters: { chapters: Array.from({ length: 12 }, (_, i) => ({ id: base + i + 1, name: `Chapter ${12 - i}`, chapterNumber: 12 - i, scanlator: 'Tide Team', uploadDate: String(Date.UTC(2026, 0, 1 + i * 7)) })) } }
+  }
   if (query.includes('sources')) return { sources: { nodes: mangaSources() } }
   if (query.includes('fetchSourceManga')) {
     const source = mangaSources().find((s) => s.id === v.s)!
@@ -588,11 +597,11 @@ const downloadFolders: Record<string, string> =
     ? {}
     : { gutenberg: '/books/Project Gutenberg', librivox: '/audio/LibriVox', catalog: '/books/Catalogs' }
 const folderInfo = () =>
-  (['gutenberg', 'librivox', 'catalog'] as const).map((service) => ({
+  (['gutenberg', 'librivox', 'catalog', 'manga'] as const).map((service) => ({
     service,
     folder: downloadFolders[service] ?? null,
     available: true,
-    suggested: { gutenberg: '/books/Project Gutenberg', librivox: '/home/ana/Biblion/LibriVox', catalog: '/books/Catalogs' }[service],
+    suggested: { gutenberg: '/books/Project Gutenberg', librivox: '/home/ana/Biblion/LibriVox', catalog: '/books/Catalogs', manga: '/books/Manga' }[service],
   }))
 const MOCK_TRACKS = ['Morning light', 'Slow river', 'Reading by the window', 'Night garden'].map((title, index) => ({
   index,
@@ -762,6 +771,10 @@ function finishDownload(d: DownloadItem) {
   d.state = 'done'
   if (d.kind === 'voice') voicePacks.add(d.id)
   else if (d.kind === 'suwayomi') engine.installed = true
+  else if (d.kind === 'manga') {
+    mangaSaved.add(d.id)
+    d.book = 1
+  }
   else if (d.kind === 'dictionary') {
     const offer = DICTIONARY_OFFERS.find((o) => o.id === d.id)!
     dictionaries = dictionaries
@@ -824,6 +837,8 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return { ...engine }
     case 'manga_query':
       return mangaQuery(args.query as string, (args.variables ?? {}) as Record<string, unknown>)
+    case 'manga_saved':
+      return Object.fromEntries((args.ids as string[]).filter((id) => mangaSaved.has(id)).map((id) => [id, 1]))
     case 'manga_image':
       return mockCover(Number(String(args.path).replace(/\D/g, '').slice(-3)) || 5)
     case 'download_folders':

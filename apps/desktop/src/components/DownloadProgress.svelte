@@ -2,7 +2,7 @@
   // How one download goes, with its buttons. The same everywhere: in its own
   // screen, next to a book or a dictionary, and in the reader.
   import { backendText } from '../lib/api'
-  import { downloads } from '../lib/downloads.svelte'
+  import { amountOf, downloads } from '../lib/downloads.svelte'
   import { formatBytes } from '../lib/format'
   import { tr } from '../lib/i18n.svelte'
   import type { DownloadItem } from '../lib/types'
@@ -12,11 +12,11 @@
 
   const fraction = $derived(item.total ? Math.min(1, item.done / item.total) : 0)
   const speed = $derived(downloads.speedOf(item))
-  const amount = $derived(item.total ? tr('{done} of {total}', { done: formatBytes(item.done), total: formatBytes(item.total) }) : formatBytes(item.done))
+  const amount = $derived(amountOf(item))
   const stopped = $derived(item.state === 'paused' || item.state === 'failed')
   const word = $derived(
     {
-      running: speed > 0 ? tr('{speed}/s', { speed: formatBytes(speed) }) : tr('Downloading…'),
+      running: speed > 0 && item.kind !== 'manga' ? tr('{speed}/s', { speed: formatBytes(speed) }) : tr('Downloading…'),
       queued: tr('In line'),
       waiting: tr('No connection. It goes on by itself.'),
       paused: tr('Paused'),

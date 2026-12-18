@@ -4,7 +4,8 @@
 import { api } from './api'
 import { folders, isFolderService } from './folders.svelte'
 import { confirm } from './dialog.svelte'
-import { tr } from './i18n.svelte'
+import { formatBytes } from './format'
+import { tr, trn } from './i18n.svelte'
 import type { DownloadItem, DownloadKind } from './types'
 
 const keyOf = (d: { kind: DownloadKind; id: string }) => `${d.kind}:${d.id}`
@@ -101,3 +102,14 @@ class Downloads {
 }
 
 export const downloads = new Downloads()
+
+/** How much came: pages for manga chapters, bytes for the rest. */
+export function amountOf(d: DownloadItem): string {
+  if (d.kind === 'manga') return d.total ? tr('{done} of {total} pages', { done: d.done, total: d.total }) : tr('Getting the pages…')
+  return d.total ? tr('{done} of {total}', { done: formatBytes(d.done), total: formatBytes(d.total) }) : formatBytes(d.done)
+}
+
+export function sizeOf(d: DownloadItem): string {
+  if (d.kind === 'manga') return d.total ? trn(d.total, '{n} page', '{n} pages') : ''
+  return d.total ? formatBytes(d.total) : ''
+}

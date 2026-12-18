@@ -31,7 +31,7 @@
 - Narrow windows: the sidebar keeps to its icons, and Settings, Catalogs and the audiobook player rearrange to fit.
 - Notes light up slowly in their own colour when the pointer is over them.
 - **A folder for each download service.** Before the first download from Project Gutenberg, LibriVox or a catalog, Biblion asks where it should go and suggests a folder (where earlier downloads already are). Inside, it names everything for you, by author and title. *Settings → Library* shows and changes them; what was downloaded before stays where it is.
-- **Manga.** A new *Manga* screen searches manga, manhwa and comics on every source you choose at once, starting with what is popular. You add a list of extensions by its address and pick sources by language; those for adults stay hidden unless a switch in Settings shows them. Turning it on downloads the engine that does the work (Suwayomi, with its own Java) once; after that it starts when needed and rests by itself, on your computer only. Off until you turn it on.
+- **Manga.** A new *Manga* screen searches manga, manhwa and comics on every source you choose at once, starting with what is popular. Open a series to see its story and chapters, and download one, a few (Shift+click ticks a run) or all of them: each chapter becomes a comic file in your manga folder, one folder for each series, and is read in the library like any comic. You add a list of extensions by its address and pick sources by language; those for adults stay hidden unless a switch in Settings shows them. Turning it on downloads the engine that does the work (Suwayomi, with its own Java) once; after that it starts when needed and rests by itself, on your computer only. Off until you turn it on.
 
 ### Fixed
 

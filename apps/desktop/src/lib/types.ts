@@ -463,7 +463,7 @@ export interface VoiceSay {
   speed: number
 }
 
-export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog' | 'suwayomi'
+export type DownloadKind = FreeSource | 'dictionary' | 'voice' | 'catalog' | 'suwayomi' | 'manga'
 
 /** The manga engine (Suwayomi) and how it is. */
 export interface MangaEngine {
@@ -509,8 +509,24 @@ export interface MangaFound {
   author: string | null
 }
 
+export interface MangaDetails extends MangaFound {
+  artist: string | null
+  description: string | null
+  genre: string[]
+  status: string
+  source: { displayName: string } | null
+}
+
+export interface MangaChapter {
+  id: number
+  name: string
+  chapterNumber: number
+  scanlator: string | null
+  uploadDate: string
+}
+
 /** A download service with a folder of its own. */
-export type FolderService = 'gutenberg' | 'librivox' | 'catalog'
+export type FolderService = 'gutenberg' | 'librivox' | 'catalog' | 'manga'
 
 export interface FolderInfo {
   service: FolderService

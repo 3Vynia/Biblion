@@ -35,6 +35,21 @@ test('manga: one switch, then a list, sources and a search across them', async (
   await expect(shelf).toContainText('The Quiet Tide')
   await expect(shelf).not.toContainText('Moonlit Blade')
 
+  // A series: its chapters, kept into the manga folder (asked the first time).
+  await shelf.getByRole('button', { name: /The Quiet Tide/ }).click()
+  await expect(page.getByRole('heading', { name: 'The Quiet Tide' })).toBeVisible()
+  const chapters = page.getByRole('region', { name: 'Chapters' })
+  await expect(chapters).toContainText('12 chapters')
+  await chapters.getByRole('button', { name: 'Download “Chapter 1”' }).click()
+  await page.getByRole('button', { name: 'Use this folder' }).click()
+  await expect(chapters.getByRole('listitem').filter({ hasText: 'Chapter 1' }).first().getByRole('button', { name: 'Read' })).toBeVisible({ timeout: 10_000 })
+  await chapters.getByLabel('Pick “Chapter 2”').click()
+  await chapters.getByLabel('Pick “Chapter 4”').click({ modifiers: ['Shift'] })
+  await chapters.getByRole('button', { name: 'Download 3 chapters' }).click()
+  await expect(chapters).toContainText('4 in your library', { timeout: 15_000 })
+  await expect(chapters.getByRole('button', { name: 'Download the 8 missing' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+
   // Taking a source out asks first.
   await page.getByRole('tab', { name: /Sources/ }).click()
   await page.getByRole('button', { name: 'Remove “Inkwell Comics”' }).click()
