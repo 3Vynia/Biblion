@@ -403,6 +403,67 @@
     }
   }
 
+  type Kind = 'books' | 'audio' | 'both'
+  const KIND_OPTIONS: { value: Kind; label: string }[] = [
+    { value: 'books', label: msg('Books') },
+    { value: 'audio', label: msg('Audiobooks') },
+    { value: 'both', label: msg('Books and audiobooks') },
+  ]
+  /** Book and audiobook folders, as one list. */
+  const libraryFolders = $derived.by(() => {
+    const all = new Map<string, { path: string; books: boolean; audio: boolean }>()
+    for (const p of roots) all.set(p, { path: p, books: true, audio: false })
+    for (const p of audioRoots) all.set(p, { path: p, books: all.get(p)?.books ?? false, audio: true })
+    return [...all.values()]
+  })
+  const kindOf = (f: { books: boolean; audio: boolean }): Kind => (f.books && f.audio ? 'both' : f.audio ? 'audio' : 'books')
+  const isBiblions = (path: string) => !!home?.folder && isInside(path, home.folder)
+
+  /** Changing what a folder holds: what it stops being is asked first. */
+  async function setKind(f: { path: string; books: boolean; audio: boolean }, kind: Kind) {
+    const books = kind !== 'audio'
+    const audio = kind !== 'books'
+    const losing = (f.books && !books) || (f.audio && !audio)
+    if (losing) {
+      const ok = await confirm({
+        title: tr('Change what this folder holds?'),
+        message: f.books && !books
+          ? tr('Biblion stops looking for books in {path}. The files themselves are not touched.', { path: f.path })
+          : tr('Biblion stops looking for audiobooks in {path}. The files themselves are not touched.', { path: f.path }),
+        confirmLabel: tr('Change'),
+      })
+      if (!ok) return
+    }
+    folderError = null
+    try {
+      if (books && !f.books) onrootschange(await api.addRoot(f.path))
+      if (audio && !f.audio) audioRoots = await api.addAudioRoot(f.path)
+      if (!books && f.books) onrootschange(await api.removeRoot(f.path))
+      if (!audio && f.audio) audioRoots = await api.removeAudioRoot(f.path)
+      if (!losing) scan.start()
+    } catch (e) {
+      folderError = errorMessage(e)
+    }
+  }
+
+  async function removeLibraryFolder(f: { path: string; books: boolean; audio: boolean }) {
+    if (f.books && !f.audio) return removeFolder(f.path)
+    if (f.audio && !f.books) return removeAudioFolder(f.path)
+    const ok = await confirm({
+      title: tr('Stop using this folder?'),
+      message: tr('Biblion stops looking for books in {path}. The files themselves are not touched, and you can add the folder again later.', { path: f.path }),
+      confirmLabel: tr('Remove folder'),
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      onrootschange(await api.removeRoot(f.path))
+      audioRoots = await api.removeAudioRoot(f.path)
+    } catch (e) {
+      folderError = errorMessage(e)
+    }
+  }
+
   async function removeAudioFolder(path: string) {
     audioError = null
     const ok = await confirm({
@@ -640,41 +701,32 @@
     <!-- Library -->
     <section id="library" hidden={!visible('library')}>
       {@render head('library', tr('Library'))}
-      <h3>{tr('Book folders')}</h3>
+      <h3>{tr('Library folders')}</h3>
       <div class="card">
-        <p class="hint">{tr('Biblion looks for books in these folders and all their subfolders. The formats it reads are listed under Formats.')}</p>
-        {#each roots as root (root)}
-          <div class="folder" in:rise={{ y: 4, duration: 200 }}>
-            <span class="chip"><Icon name="folder" size={16} /></span>
-            <span class="path" title={root}>{root}</span>
-            <button class="ghost" disabled={scan.running} onclick={() => removeFolder(root)}>{tr('Remove')}</button>
+        <p class="hint">{tr('Biblion looks for books in these folders and all their subfolders, wherever they are; it only reads them. Say what each one holds: audio is only taken from folders with audiobooks, so your music never mixes with your books.')}</p>
+        {#each libraryFolders as f (f.path)}
+          {@const ours = isBiblions(f.path)}
+          <div class="folder lib" in:rise={{ y: 4, duration: 200 }}>
+            <span class="chip"><Icon name={f.audio && !f.books ? 'headphones' : 'folder'} size={16} /></span>
+            <span class="where">
+              <span class="path" title={f.path}>{f.path}</span>
+              {#if ours}<small class="ours">{tr('Biblion’s own: change it under Locations')}</small>{/if}
+            </span>
+            {#if !ours}
+              <Select compact label={tr('What it holds')} value={kindOf(f)} options={KIND_OPTIONS} disabled={scan.running} onchange={(k) => setKind(f, k)} />
+              <button class="ghost" disabled={scan.running} onclick={() => removeLibraryFolder(f)}>{tr('Remove')}</button>
+            {:else}
+              <span class="kind">{tr(KIND_OPTIONS.find((o) => o.value === kindOf(f))!.label)}</span>
+            {/if}
           </div>
         {:else}
           <p class="muted">{tr('No folders yet.')}</p>
         {/each}
         {#if folderError}<p class="error">{folderError}</p>{/if}
-        <div class="buttons">
-          <button onclick={addFolder} disabled={scan.running}><Icon name="plus" size={15} /> {tr('Add folder…')}</button>
-        </div>
-      </div>
-
-      <h3>{tr('Audiobook folders')}</h3>
-      <div class="card">
-        <p class="hint">
-          {tr('Choose where your audiobooks are. An M4B file is a book, and so is a folder of MP3 or other audio files, one per chapter. Audio outside these folders is left alone, so your music never mixes with your books.')}
-        </p>
-        {#each audioRoots as root (root)}
-          <div class="folder" in:rise={{ y: 4, duration: 200 }}>
-            <span class="chip"><Icon name="headphones" size={16} /></span>
-            <span class="path" title={root}>{root}</span>
-            <button class="ghost" disabled={scan.running} onclick={() => removeAudioFolder(root)}>{tr('Remove')}</button>
-          </div>
-        {:else}
-          <p class="muted">{tr('No audiobook folders yet.')}</p>
-        {/each}
         {#if audioError}<p class="error">{audioError}</p>{/if}
         <div class="buttons">
-          <button onclick={addAudioFolder} disabled={scan.running}><Icon name="plus" size={15} /> {tr('Add audiobook folder…')}</button>
+          <button onclick={addFolder} disabled={scan.running}><Icon name="plus" size={15} /> {tr('Add folder…')}</button>
+          <button class="ghost" onclick={addAudioFolder} disabled={scan.running}><Icon name="headphones" size={15} /> {tr('Add audiobook folder…')}</button>
         </div>
       </div>
 
@@ -1451,6 +1503,19 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
     color: var(--muted);
+  }
+
+  .lib .where {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .lib .ours,
+  .lib .kind {
+    color: var(--muted);
+    font-size: 11.5px;
   }
 
   .place.main {

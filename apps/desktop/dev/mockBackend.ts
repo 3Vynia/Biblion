@@ -520,6 +520,7 @@ async function instrumentMock(name: string) {
 }
 let audioRoots: string[] = []
 let mangaOn = false
+let bookRoots = ['/books']
 // Chosen already, unless the page asks for a first start (?firstrun).
 let biblionFolder: string | null =
   typeof location !== 'undefined' && new URLSearchParams(location.search).has('firstrun') ? (sessionStorage.getItem('biblion-folder') ?? null) : '/home/ana/Biblion'
@@ -833,10 +834,13 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
   const count = (f: (r: Row) => boolean) => rows.filter(f).length
   switch (cmd) {
     case 'get_roots':
-      return ['/books']
+      return bookRoots
     case 'add_root':
+      if (!bookRoots.includes(args.path as string)) bookRoots = [...bookRoots, args.path as string]
+      return bookRoots
     case 'remove_root':
-      return ['/books']
+      bookRoots = bookRoots.filter((r) => r !== args.path)
+      return bookRoots
     case 'get_online_manga':
       return mangaOn
     case 'set_online_manga':
