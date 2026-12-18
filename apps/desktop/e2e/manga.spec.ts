@@ -78,14 +78,18 @@ test('a source on its own: popular, latest, its search and its filters', async (
   // Its own filters: a genre asked for, one left out.
   await page.getByRole('button', { name: 'Filters' }).click()
   const panel = page.getByRole('complementary', { name: 'Filters' })
+  await panel.getByRole('combobox', { name: 'Type' }).click()
+  await page.getByRole('option', { name: 'Webtoon' }).click()
+  await expect(panel.getByRole('combobox', { name: 'Type' })).toContainText('Webtoon')
   await panel.getByRole('button', { name: 'Fantasy' }).click()
   await panel.getByRole('button', { name: 'Romance' }).click()
   await panel.getByRole('button', { name: 'Romance: only these' }).click()
   await panel.getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByRole('button', { name: /Filters/ })).toContainText('2')
+  await expect(page.getByRole('button', { name: /Filters/ })).toContainText('3')
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __mangaFilters: unknown }).__mangaFilters))
     .toEqual([
+      { position: 0, selectState: 3 },
       { position: 3, groupChange: { position: 3, triState: 'INCLUDE' } },
       { position: 3, groupChange: { position: 4, triState: 'EXCLUDE' } },
     ])

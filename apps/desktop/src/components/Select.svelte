@@ -282,7 +282,7 @@
 
   .options {
     position: fixed;
-    z-index: 60;
+    z-index: 500;
     max-width: min(360px, calc(100vw - 16px));
     margin: 0;
     padding: 5px;
