@@ -1479,22 +1479,54 @@ pub fn manga_engine(state: State<'_, AppState>) -> suwayomi::Status {
     state.engine.status(state.data_dir())
 }
 
-/// Starts the engine and waits until it answers.
-#[tauri::command]
-pub async fn start_manga_engine(state: State<'_, AppState>) -> CmdResult<suwayomi::Status> {
+/// Runs `f` with the engine's port, starting it if needed; while it is
+/// started this way, it is watched and rests once idle.
+async fn with_engine<T: Send + 'static>(state: &State<'_, AppState>, f: impl FnOnce(u16) -> Result<T, String> + Send + 'static) -> CmdResult<T> {
     if !state.settings.lock().unwrap().online_manga.unwrap_or(false) {
         return Err(CmdError::new("disabled", "Manga is turned off in Settings"));
     }
     let (engine, data) = (state.engine.clone(), state.data_dir().to_path_buf());
-    let started = {
-        let data = data.clone();
-        tauri::async_runtime::spawn_blocking(move || engine.start(&data)).await
-    };
-    match started {
-        Ok(Ok(_)) => Ok(state.engine.status(&data)),
-        Ok(Err(e)) => Err(CmdError::new("engine", e)),
-        Err(e) => Err(CmdError::new("internal", format!("background task failed: {e}"))),
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.touch();
+        let port = engine.start(&data).map_err(|e| CmdError::new("engine", e))?;
+        if engine.begin_watch() {
+            let engine = engine.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(30));
+                if !engine.running() {
+                    break engine.end_watch();
+                }
+                if engine.idle_for() > suwayomi::IDLE {
+                    engine.stop();
+                    break engine.end_watch();
+                }
+            });
+        }
+        let out = f(port).map_err(|e| CmdError::new("engine", e));
+        engine.touch();
+        out
+    })
+    .await
+    .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+/// Starts the engine and waits until it answers.
+#[tauri::command]
+pub async fn start_manga_engine(state: State<'_, AppState>) -> CmdResult<suwayomi::Status> {
+    with_engine(&state, |_| Ok(())).await?;
+    Ok(state.engine.status(state.data_dir()))
+}
+
+/// A question for the engine (its GraphQL), started if needed.
+#[tauri::command]
+pub async fn manga_query(state: State<'_, AppState>, query: String, variables: Option<serde_json::Value>) -> CmdResult<serde_json::Value> {
+    let body = serde_json::json!({ "query": query, "variables": variables.unwrap_or_default() });
+    with_engine(&state, move |port| suwayomi::query(port, &body)).await
+}
+
+#[tauri::command]
+pub async fn manga_image(state: State<'_, AppState>, path: String) -> CmdResult<tauri::ipc::Response> {
+    Ok(tauri::ipc::Response::new(with_engine(&state, move |port| suwayomi::image(port, &path)).await?))
 }
 
 #[tauri::command]

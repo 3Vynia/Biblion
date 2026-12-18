@@ -255,6 +255,8 @@ fn main() {
             commands::set_online_manga,
             commands::manga_engine,
             commands::start_manga_engine,
+            commands::manga_query,
+            commands::manga_image,
             commands::stop_manga_engine,
             commands::remove_manga_engine,
             commands::set_download_folder,

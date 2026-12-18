@@ -1,5 +1,5 @@
-//! The manga engine: Suwayomi-Server (MPL-2.0), which runs the extensions
-//! made for Mihon. Biblion downloads it when asked, with a Java of its own
+//! The manga engine: Suwayomi-Server (MPL-2.0), which runs manga source
+//! extensions. Biblion downloads it when asked, with a Java of its own
 //! (Eclipse Temurin), keeps them in its data folder, starts it hidden only
 //! while it is used, listening on this computer alone, and stops it after.
 //! Both downloads are pinned and checked against their SHA-256.
@@ -216,13 +216,40 @@ struct Process {
     ready: bool,
 }
 
+/// Without use for this long, the engine is stopped to give its memory back.
+pub const IDLE: Duration = Duration::from_secs(10 * 60);
+
 #[derive(Default)]
 pub struct Engine {
     process: Mutex<Option<Process>>,
     error: Mutex<Option<String>>,
+    used: Mutex<Option<Instant>>,
+    watching: AtomicBool,
 }
 
 impl Engine {
+    /// Something used the engine: its rest is put off.
+    pub fn touch(&self) {
+        *self.used.lock().unwrap() = Some(Instant::now());
+    }
+
+    pub fn idle_for(&self) -> Duration {
+        self.used.lock().unwrap().map_or(Duration::MAX, |t| t.elapsed())
+    }
+
+    /// True for the one who should watch over the engine's rest.
+    pub fn begin_watch(&self) -> bool {
+        !self.watching.swap(true, std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn end_watch(&self) {
+        self.watching.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn running(&self) -> bool {
+        self.process.lock().unwrap().as_mut().is_some_and(|p| matches!(p.child.try_wait(), Ok(None)))
+    }
+
     pub fn status(&self, data_dir: &Path) -> Status {
         let mut process = self.process.lock().unwrap();
         // Gone on its own (it crashed, or was ended from outside).
@@ -361,6 +388,35 @@ impl Engine {
     pub fn port(&self) -> Option<u16> {
         self.process.lock().unwrap().as_ref().filter(|p| p.ready).map(|p| p.port)
     }
+}
+
+/// The engine's answers, read on this computer only.
+fn local() -> ureq::Agent {
+    ureq::Agent::config_builder().proxy(None).http_status_as_error(false).timeout_global(Some(Duration::from_secs(90))).build().into()
+}
+
+/// Asks the engine's GraphQL; gives its `data`, or the first error it tells.
+pub fn query(port: u16, body: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let url = format!("http://127.0.0.1:{port}/api/graphql");
+    let mut res = local().post(&url).header("Content-Type", "application/json").send(body.to_string()).map_err(|e| format!("The manga engine did not answer: {e}"))?;
+    let text = res.body_mut().with_config().limit(32 << 20).read_to_string().map_err(|e| format!("The manga engine did not answer: {e}"))?;
+    let answer: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("The manga engine did not answer: {e}"))?;
+    if let Some(message) = answer.pointer("/errors/0/message").and_then(|m| m.as_str()) {
+        return Err(message.to_string());
+    }
+    Ok(answer.get("data").cloned().unwrap_or_default())
+}
+
+/// A picture the engine serves (a cover, an icon): only its own addresses.
+pub fn image(port: u16, path: &str) -> Result<Vec<u8>, String> {
+    if !path.starts_with("/api/") || path.contains("..") {
+        return Err("Not a picture of the manga engine".into());
+    }
+    let mut res = local().get(&format!("http://127.0.0.1:{port}{path}")).call().map_err(|e| e.to_string())?;
+    if res.status() != 200 {
+        return Err(format!("No picture ({})", res.status()));
+    }
+    res.body_mut().with_config().limit(16 << 20).read_to_vec().map_err(|e| e.to_string())
 }
 
 impl Drop for Engine {
