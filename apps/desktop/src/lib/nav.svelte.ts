@@ -63,6 +63,21 @@ export type Section =
   | 'downloads'
   | 'settings'
 
+/** The entries of the menu that gather several sections, shown as tabs. */
+export const HUBS = {
+  library: ['all', 'audiobooks', 'authors', 'series', 'subjects', 'formats'],
+  mine: ['reading', 'to-read', 'favorites', 'finished'],
+  discover: ['free', 'catalogs', 'manga', 'downloads'],
+} as const satisfies Record<string, readonly Section[]>
+
+export type Hub = keyof typeof HUBS
+
+export const hubOf = (section: Section): Hub | null =>
+  (Object.keys(HUBS) as Hub[]).find((h) => (HUBS[h] as readonly Section[]).includes(section)) ?? null
+
+/** Sections that can be pinned to the menu: the ones inside a hub. */
+export const PINNABLE: readonly Section[] = Object.values(HUBS).flat()
+
 export function sectionOf(route: Route): Section {
   switch (route.name) {
     case 'home':

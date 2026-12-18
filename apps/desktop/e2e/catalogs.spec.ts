@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { visit } from './menu'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 const calls = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __calls: Call[] }).__calls.map((c) => ({ cmd: c.cmd, args: c.args })))
 
 test('a catalog is added, browsed, searched and its books downloaded; nothing goes online before', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Catalogs', exact: true }).click()
+  await visit(page, 'Discover', 'Catalogs')
   await expect(page.getByRole('heading', { name: 'Book catalogs (OPDS)' })).toBeVisible()
   expect((await calls(page)).some((c) => c.cmd === 'catalog_feed')).toBe(false)
 

@@ -98,6 +98,11 @@ class Manga {
     return this.extensions.filter((e) => ui.value.mangaAdult || !e.isNsfw)
   }
 
+  /** Whether manga is on, without waking or downloading anything. */
+  async peek() {
+    this.enabled = await api.getOnlineManga()
+  }
+
   async load() {
     ;[this.enabled, this.engine] = await Promise.all([api.getOnlineManga(), api.mangaEngine()])
     if (this.enabled) this.#ensureEngine()

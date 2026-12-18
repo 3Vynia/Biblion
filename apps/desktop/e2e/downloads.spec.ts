@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 const offline = (page: Page, on: boolean) => page.evaluate((v) => ((window as unknown as { __offline: boolean }).__offline = v), on)
 
@@ -6,7 +7,7 @@ test('downloads survive a cut, wait in line and can be paused', async ({ page })
   await page.goto('/dev/mock.html')
   // Nothing to see until there is something.
   await expect(page.getByRole('button', { name: /^Downloads/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Free books' }).click()
+  await visit(page, 'Discover', 'Free books')
   await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
   await page.getByRole('button', { name: 'Most popular' }).click()
   const about = page.getByRole('complementary', { name: 'About this book' })
@@ -16,7 +17,8 @@ test('downloads survive a cut, wait in line and can be paused', async ({ page })
     await about.getByRole('button', { name: 'Add to library' }).click()
   }
 
-  await page.getByRole('button', { name: /^Downloads/ }).click()
+  // The menu shows how it goes, from any screen.
+  await page.locator('.sidebar').getByRole('button', { name: /^Downloads/ }).click()
   const row = (title: string) => page.locator('.downloads li', { hasText: title })
   await expect(row('Frankenstein').getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '0')
 

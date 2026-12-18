@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 const cmds = (page: Page) => page.evaluate(() => (window as unknown as { __calls: Call[] }).__calls.map((c) => c.cmd))
 
 test('manga: one switch, then a list, sources and a search across them', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Manga', exact: true }).click()
+  await visit(page, 'Discover', 'Manga')
   await expect(page.getByRole('heading', { name: 'Manga, manhwa and comics' })).toBeVisible()
   // Nothing goes online before it is turned on.
   expect((await cmds(page)).filter((c) => c === 'add_download' || c === 'manga_query')).toEqual([])
@@ -59,7 +60,7 @@ test('manga: one switch, then a list, sources and a search across them', async (
 
 test('a source on its own: popular, latest, its search and its filters', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Manga', exact: true }).click()
+  await visit(page, 'Discover', 'Manga')
   await page.getByRole('button', { name: 'Turn on manga' }).click()
   const lists = page.getByRole('region', { name: 'Extension lists' })
   await lists.getByLabel('Address of the list').fill('https://example.org/index.json', { timeout: 15_000 })

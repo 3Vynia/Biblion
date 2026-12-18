@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 async function open(page: Page, title: string) {
   await page.goto('/dev/mock.html?more')
@@ -39,7 +40,7 @@ test('a scanned book opens in the page reader, always left to right', async ({ p
 
 test('the format filter offers only what the library has', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.getByRole('button', { name: /^Filters/ }).click()
   await expect(page.getByRole('button', { name: 'EPUB', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'DjVu', exact: true })).toHaveCount(0)
@@ -48,7 +49,7 @@ test('the format filter offers only what the library has', async ({ page }) => {
 
 test('the Formats screen also names the formats without books', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /Formats/ }).click()
+  await visit(page, 'Library', 'Formats')
   const others = page.locator('section', { hasText: 'Biblion also reads' })
   await expect(others.getByText('DjVu', { exact: true })).toBeVisible()
   await expect(others.getByText('EPUB', { exact: true })).toHaveCount(0)

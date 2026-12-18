@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { visit } from './menu'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await expect(page.getByRole('button', { name: /^Books/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Library/ })).toBeVisible()
 })
 
 test('? shows every shortcut, Esc hides them', async ({ page }) => {
@@ -87,7 +88,7 @@ test('reader keys open panels, hide the bars and size the text', async ({ page }
 
 test('each screen has its own search, and the library search can stay hidden until Ctrl+K', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Authors/ }).click()
+  await visit(page, 'Library', 'Authors')
   const own = page.getByRole('searchbox', { name: 'Search authors' })
   await own.fill('guin') // anywhere in the name
   await expect(page.locator('.entry')).toHaveCount(1)
@@ -95,7 +96,7 @@ test('each screen has its own search, and the library search can stay hidden unt
   await own.press('Escape')
   await expect(own).toHaveValue('')
 
-  await page.getByRole('button', { name: /^Favourites/ }).click()
+  await visit(page, 'My reading', 'Favourites')
   await page.getByRole('searchbox', { name: 'Search in Favourites' }).fill('river')
   await expect.poll(() =>
     page.evaluate(() => (window as unknown as { __calls: { cmd: string; args: { query?: { text?: string; favorites_only?: boolean } } }[] }).__calls.findLast((c) => c.cmd === 'list_books')?.args.query),

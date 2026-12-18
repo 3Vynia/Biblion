@@ -6,6 +6,7 @@ import { msg } from './i18n.svelte'
 import { api } from './api'
 import { DEFAULT_VOICE, normalizeVoice, type VoiceSettings } from './narrator/settings'
 import { i18n, LANGUAGES } from './i18n.svelte'
+import { PINNABLE, type Section } from './nav.svelte'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type CoverSize = 'small' | 'medium' | 'large'
@@ -18,6 +19,8 @@ export interface UiSettings {
   accent: AccentId
   animations: boolean
   sidebarCollapsed: boolean
+  /** Sections kept in the menu besides their group, in the order pinned. */
+  pinned: Section[]
   /** The library-wide search always on top; otherwise it waits for Ctrl+K. */
   searchAlways: boolean
   /** Manga sources for adults are listed; hidden until asked. */
@@ -53,6 +56,7 @@ export const DEFAULT_UI: UiSettings = {
   accent: 'amber',
   animations: true,
   sidebarCollapsed: false,
+  pinned: [],
   searchAlways: true,
   mangaAdult: false,
   coverSize: 'medium',
@@ -95,6 +99,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     accent: pick(r.accent, Object.keys(ACCENTS) as AccentId[], d.accent),
     animations: bool(r.animations, d.animations),
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
+    pinned: Array.isArray(r.pinned) ? [...new Set(r.pinned as Section[])].filter((s) => PINNABLE.includes(s)) : [],
     searchAlways: bool(r.searchAlways, d.searchAlways),
     mangaAdult: bool(r.mangaAdult, d.mangaAdult),
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),

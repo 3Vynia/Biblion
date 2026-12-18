@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 const calls = (page: Page, cmd: string) =>
@@ -9,7 +10,7 @@ const calls = (page: Page, cmd: string) =>
 
 async function openFirstBook(page: Page) {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().click()
   return page.getByRole('complementary', { name: 'Book details' })
 }

@@ -1,6 +1,7 @@
 // Screenshots for the README, from the mock library of well-known books.
 // Run with: SCREENSHOTS=1 pnpm exec playwright test e2e/screenshots.spec.ts
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 const OUT = '../../docs/screenshots'
@@ -25,7 +26,7 @@ test('home', async ({ page }) => {
 
 test('library with book details', async ({ page }) => {
   await open(page, 'dark')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell').filter({ has: page.getByText('Dune', { exact: true }) }).locator('.card').first().click()
   await expect(page.getByRole('complementary', { name: 'Book details' })).toBeVisible()
   await settle(page)
@@ -34,7 +35,7 @@ test('library with book details', async ({ page }) => {
 
 test('reader', async ({ page }) => {
   await open(page, 'light')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell').filter({ has: page.getByText('Frankenstein', { exact: true }) }).locator('.card').first().dblclick()
   await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible()
   await page.waitForTimeout(2500)
@@ -52,7 +53,7 @@ test('reader', async ({ page }) => {
 
 test('online details', async ({ page }) => {
   await open(page, 'dark')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell').filter({ has: page.getByText('Dune', { exact: true }) }).locator('.card').first().click()
   await page.getByRole('button', { name: 'Find details online' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()
@@ -80,7 +81,7 @@ test('stats', async ({ page }) => {
 
 test('audiobook', async ({ page }) => {
   await open(page, 'dark', '&audio')
-  await page.getByRole('button', { name: /^Audiobooks/ }).click()
+  await visit(page, 'Library', 'Audiobooks')
   await page.locator('.cell .card').first().dblclick()
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${OUT}/audiobook.png` })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 const calls = (page: Page, cmd: string) =>
   page.evaluate(
@@ -8,7 +9,7 @@ const calls = (page: Page, cmd: string) =>
 
 async function openEditor(page: Page) {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().click()
   const panel = page.getByRole('complementary', { name: 'Book details' })
   await panel.getByRole('button', { name: 'Edit details' }).click()

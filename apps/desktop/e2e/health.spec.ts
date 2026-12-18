@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 const calls = (page: Page, cmd: string) =>
   page.evaluate(
@@ -8,7 +9,8 @@ const calls = (page: Page, cmd: string) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Library health' }).click()
+  await openPanel(page, 'Library')
+  await page.locator('#library').getByRole('button', { name: 'Open', exact: true }).last().click()
   await expect(page.getByRole('heading', { name: 'Library health', level: 1 })).toBeVisible()
 })
 

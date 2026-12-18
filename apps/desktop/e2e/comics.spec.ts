@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 async function openComic(page: Page) {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /Formats/ }).click()
+  await visit(page, 'Library', 'Formats')
   await page.locator('.tile', { hasText: 'CBZ' }).click()
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
@@ -95,7 +96,7 @@ test('comics and PDF files have their own settings', async ({ page }) => {
 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: /Formats/ }).click()
+  await visit(page, 'Library', 'Formats')
   await page.locator('.tile', { hasText: 'PDF' }).click()
   await page.locator('.cell .card').first().dblclick()
   const pdf = page.getByRole('dialog', { name: /^Reading/ })

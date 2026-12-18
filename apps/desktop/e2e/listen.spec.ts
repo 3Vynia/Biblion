@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 type Call = { cmd: string; args: Record<string, unknown> }
@@ -7,7 +8,7 @@ const calls = (page: Page, cmd: string) =>
 
 /** Opens the sample audiobook: The Well and The Rope (1.5 s each), The Bucket (3 s). */
 async function listen(page: Page) {
-  await page.getByRole('button', { name: /Formats/ }).click()
+  await visit(page, 'Library', 'Formats')
   await page.locator('.tile', { hasText: 'Audiobook' }).click()
   await page.locator('.cell .card').first().dblclick()
   const player = page.getByRole('dialog', { name: 'Listening to Tales by Ear' })
@@ -126,9 +127,9 @@ test('audiobook folders are chosen in settings', async ({ page }) => {
 test('books and audiobooks have their own place', async ({ page }) => {
   await page.goto('/dev/mock.html?audio')
   const count = page.locator('.books .count')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await expect(count).toHaveText('3,000 books')
-  await page.getByRole('button', { name: /^Audiobooks/ }).first().click()
+  await visit(page, 'Library', 'Audiobooks')
   await expect(count).toHaveText('1 audiobook')
   await expect(page.getByRole('radiogroup', { name: 'Show' })).toHaveCount(0)
 
@@ -141,7 +142,7 @@ test('books and audiobooks have their own place', async ({ page }) => {
 
 test('without audiobooks, their section says where to add them', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Audiobooks/ }).click()
+  await visit(page, 'Library', 'Audiobooks')
   await page.getByRole('button', { name: 'Open Settings' }).click()
   await expect(page.getByRole('button', { name: 'Add audiobook folder…' })).toBeVisible()
 })
@@ -163,7 +164,7 @@ test('an audiobook is a CD that turns while it plays, a cassette or a plain cove
 
   // Classic: a plain cover, as for books.
   await page.getByRole('button', { name: 'Classic' }).click()
-  await page.getByRole('button', { name: /^Audiobooks/ }).first().click()
+  await visit(page, 'Library', 'Audiobooks')
   await expect(page.locator('.cell .badge')).toHaveText('AUDIOBOOK')
   await expect(page.locator('.cell .audio-art')).toHaveCount(0)
 

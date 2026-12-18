@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 const saved = (page: Page) =>
   page.evaluate(() => {
@@ -76,7 +77,7 @@ test('saving a mix and deleting it asks first', async ({ page }) => {
 
 test('the reader has its own ambience panel', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
   await expect(reader).toBeVisible()

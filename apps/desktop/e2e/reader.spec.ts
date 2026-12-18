@@ -1,9 +1,10 @@
 import { expect, test, type Frame, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 /** Opens the first book (an EPUB served from dev/fixtures/sample.epub). */
 async function openReader(page: Page): Promise<Frame> {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().dblclick()
   await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible()
   let frame: Frame | undefined

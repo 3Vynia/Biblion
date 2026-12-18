@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
@@ -43,11 +44,11 @@ test('deleting a collection needs confirmation and keeps the books', async ({ pa
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete collection' }).click()
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Temporary/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Books/ })).toContainText('3,000')
+  await expect(page.getByRole('button', { name: /^Library/ })).toContainText('3,000')
 })
 
 test('books can be filtered by subject, language and format', async ({ page }) => {
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await expect(page.locator('.books .count')).toHaveText('3,000 books')
   await page.getByRole('button', { name: 'Filters' }).click()
   await page.getByPlaceholder(/Science fiction/).fill('Hist')
@@ -65,7 +66,7 @@ test('books can be filtered by subject, language and format', async ({ page }) =
 })
 
 test('subjects screen opens the books of a subject', async ({ page }) => {
-  await page.getByRole('button', { name: /Subjects/ }).click()
+  await visit(page, 'Library', 'Subjects')
   await page.getByRole('button', { name: /^Poetry/ }).click()
   await expect(page.getByRole('heading', { name: 'Poetry', level: 1 })).toBeVisible()
   await expect(page.locator('.books .count')).toHaveText('500 books')
@@ -77,7 +78,7 @@ test('the compact sidebar centres its icons and has no folders button', async ({
   const sidebar = page.locator('.sidebar')
   await expect.poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBe(68)
   const centre = await sidebar.evaluate((el) => el.getBoundingClientRect().width / 2)
-  for (const name of ['Home', 'Authors', 'Settings', 'Show sidebar']) {
+  for (const name of ['Home', 'Collections', 'Settings', 'Show sidebar']) {
     const box = (await page.getByRole('button', { name, exact: true }).locator('svg').boundingBox())!
     expect(Math.abs(box.x + box.width / 2 - centre)).toBeLessThanOrEqual(1.5)
   }
@@ -85,12 +86,12 @@ test('the compact sidebar centres its icons and has no folders button', async ({
 
 test('books can be taken out of a collection, after confirming', async ({ page }) => {
   // Put three books in "To read" from the book panel.
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   for (const n of [0, 1, 2]) {
     await page.locator('.cell .card').nth(n).click()
     await page.getByRole('complementary', { name: 'Book details' }).getByRole('button', { name: 'To read' }).click()
   }
-  await page.getByRole('button', { name: /To read/ }).first().click()
+  await visit(page, 'My reading', 'To read')
   await expect(page.locator('.books .count')).toHaveText('3 books')
 
   // Collection cards stay clean: no edit buttons on hover.
@@ -112,16 +113,16 @@ test('books can be taken out of a collection, after confirming', async ({ page }
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove from collection' }).click()
   await expect(page.locator('.books .count')).toHaveText('1 book')
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Books/ })).toContainText('3,000')
+  await expect(page.getByRole('button', { name: /^Library/ })).toContainText('3,000')
 })
 
 test('select all picks every book, Esc leaves selection', async ({ page }) => {
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   for (const n of [0, 1]) {
     await page.locator('.cell .card').nth(n).click()
     await page.getByRole('complementary', { name: 'Book details' }).getByRole('button', { name: 'To read' }).click()
   }
-  await page.getByRole('button', { name: /To read/ }).first().click()
+  await visit(page, 'My reading', 'To read')
   await page.getByRole('button', { name: 'Select books' }).click()
   await page.getByRole('button', { name: 'Select all' }).click()
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toContainText('2 books selected')
@@ -131,7 +132,7 @@ test('select all picks every book, Esc leaves selection', async ({ page }) => {
 })
 
 test('unfavouriting and leaving a collection from the book panel ask first', async ({ page }) => {
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().click()
   const detail = page.getByRole('complementary', { name: 'Book details' })
   const dialog = page.getByRole('alertdialog')

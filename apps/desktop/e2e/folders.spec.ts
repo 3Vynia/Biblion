@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 type Call = { cmd: string; args: Record<string, unknown> }
@@ -7,7 +8,7 @@ const calls = (page: Page, cmd: string) =>
 
 test('the first download asks where its service keeps things, and Settings can change it', async ({ page }) => {
   await page.goto('/dev/mock.html?nofolders')
-  await page.getByRole('button', { name: 'Free books' }).click()
+  await visit(page, 'Discover', 'Free books')
   await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
   await page.getByPlaceholder('Title or author').fill('frankenstein')
   await page.keyboard.press('Enter')

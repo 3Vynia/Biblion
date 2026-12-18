@@ -3,6 +3,7 @@
   import { tr, trn } from './lib/i18n.svelte'
   import { onMount, tick, untrack } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
+  import HubTabs from './components/HubTabs.svelte'
   import BookDetail from './components/BookDetail.svelte'
   import ScanPanel from './components/ScanPanel.svelte'
   import Icon from './components/Icon.svelte'
@@ -337,6 +338,8 @@
         {/if}
       </div>
     </header>
+
+    {#if !search && !startupError}<HubTabs />{/if}
 
     <main>
       {#if startupError}

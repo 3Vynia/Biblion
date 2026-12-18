@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 const calls = (page: Page, cmd: string) =>
@@ -6,7 +7,7 @@ const calls = (page: Page, cmd: string) =>
 
 const openFree = async (page: Page) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Free books' }).click()
+  await visit(page, 'Discover', 'Free books')
 }
 
 test('free books ask nothing until a source is turned on', async ({ page }) => {
@@ -56,7 +57,7 @@ test('search, download and read a free book', async ({ page }) => {
   // It goes on while looking elsewhere, and says when it is done.
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('“Frankenstein” is in your library')
-  await page.getByRole('button', { name: 'Free books' }).click()
+  await visit(page, 'Discover', 'Free books')
   await page.locator('.book').first().click()
   await about.getByRole('button', { name: 'Read', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible()

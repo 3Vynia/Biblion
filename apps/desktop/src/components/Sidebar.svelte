@@ -3,18 +3,8 @@
   import { ui } from '../lib/uiSettings.svelte'
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
-  import {
-    allBooks,
-    audiobooks,
-    favorites,
-    finished,
-    nav,
-    readingNow,
-    sectionOf,
-    shelfRoute,
-    type Route,
-    type Section,
-  } from '../lib/nav.svelte'
+  import { hubOf, nav, sectionOf, type Hub } from '../lib/nav.svelte'
+  import { openHub, openSection, SECTIONS } from '../lib/sections.svelte'
   import { library } from '../lib/library.svelte'
   import { formatCount } from '../lib/format'
   import { downloads } from '../lib/downloads.svelte'
@@ -24,68 +14,42 @@
   import { MODES, sceneName } from '../lib/ambience/settings'
 
   interface Item {
-    section: Section
+    id: string
     label: string
     icon: IconName
-    route: () => Route | null
+    open: () => void
     count?: number | null
   }
 
-  // While search results are shown, no section is the current one.
-  const active = $derived(nav.searching ? null : sectionOf(nav.route))
+  // While search results are shown, no section is the current one. A pinned
+  // section lights up itself; the others light up the entry they are in.
+  const section = $derived(nav.searching ? null : sectionOf(nav.route))
+  const active = $derived(!section ? null : section === 'health' ? 'settings' : ui.value.pinned.includes(section) ? section : (hubOf(section) ?? section))
   const collapsed = $derived(layout.sidebarCollapsed)
+  const unfinished = $derived(downloads.items.some((d) => d.state !== 'done'))
+
+  const hub = (id: Hub, label: string, icon: IconName, count?: number | null): Item => ({ id, label, icon, count, open: () => openHub(id) })
 
   const groups = $derived<{ title?: string; items: Item[] }[]>([
     {
       items: [
-        { section: 'home', label: tr('Home'), icon: 'home', route: () => ({ name: 'home' }) },
-        { section: 'all', label: tr('Books'), icon: 'books', route: allBooks, count: library.stats && library.books },
-        { section: 'audiobooks', label: tr('Audiobooks'), icon: 'headphones', route: audiobooks, count: library.audiobooks || null },
-        { section: 'free', label: tr('Free books'), icon: 'sparkle', route: () => ({ name: 'free' }) },
-        { section: 'catalogs', label: tr('Catalogs'), icon: 'globe', route: () => ({ name: 'catalogs' }) },
-        { section: 'manga', label: tr('Manga'), icon: 'panels', route: () => ({ name: 'manga' }) },
+        { id: 'home', label: tr('Home'), icon: 'home', open: () => nav.jump({ name: 'home' }) },
+        hub('library', tr('Library'), 'books', library.stats && library.books + library.audiobooks),
+        hub('mine', tr('My reading'), 'reading', library.counts.reading),
+        { id: 'collections', label: tr('Collections'), icon: 'collection', open: () => nav.jump({ name: 'collections' }), count: library.custom.length || null },
+        { id: 'notes', label: tr('Notes'), icon: 'quote', open: () => nav.jump({ name: 'notes' }), count: library.counts.highlights + library.counts.bookmarks || null },
+        { id: 'stats', label: tr('Stats'), icon: 'chart', open: () => nav.jump({ name: 'stats' }) },
+        hub('discover', tr('Discover'), 'globe'),
       ],
     },
-    {
-      title: tr('My reading'),
-      items: [
-        { section: 'reading', label: tr('Reading now'), icon: 'reading', route: readingNow, count: library.counts.reading },
-        {
-          section: 'to-read',
-          label: tr('To read'),
-          icon: 'bookmark',
-          route: () => (library.toRead ? shelfRoute(library.toRead.id, tr('To read'), 'to-read') : null),
-          count: library.toRead?.book_count,
-        },
-        { section: 'favorites', label: tr('Favourites'), icon: 'heart', route: favorites, count: library.counts.favorites },
-        { section: 'finished', label: tr('Finished'), icon: 'check', route: finished, count: library.counts.finished },
-        { section: 'stats', label: tr('Stats'), icon: 'chart', route: () => ({ name: 'stats' }) },
-        {
-          section: 'notes',
-          label: tr('Notes'),
-          icon: 'quote',
-          route: () => ({ name: 'notes' }),
-          count: library.counts.highlights + library.counts.bookmarks || null,
-        },
-      ],
-    },
-    {
-      title: tr('Browse'),
-      items: [
-        { section: 'authors', label: tr('Authors'), icon: 'user', route: () => ({ name: 'authors' }), count: library.stats?.authors },
-        { section: 'series', label: tr('Series'), icon: 'layers', route: () => ({ name: 'series' }), count: library.stats?.series },
-        { section: 'subjects', label: tr('Subjects'), icon: 'tag', route: () => ({ name: 'subjects' }) },
-        {
-          section: 'collections',
-          label: tr('Collections'),
-          icon: 'collection',
-          route: () => ({ name: 'collections' }),
-          count: library.custom.length || null,
-        },
-        { section: 'formats', label: tr('Formats'), icon: 'file', route: () => ({ name: 'formats' }) },
-        { section: 'health', label: tr('Library health'), icon: 'pulse', route: () => ({ name: 'health' }) },
-      ],
-    },
+    ...(ui.value.pinned.length
+      ? [
+          {
+            title: tr('Pinned'),
+            items: ui.value.pinned.map((id) => ({ id, label: tr(SECTIONS[id].label), icon: SECTIONS[id].icon, count: SECTIONS[id].count?.(), open: () => openSection(id) })),
+          },
+        ]
+      : []),
   ])
 
   // Sliding highlight behind the active entry (main list only).
@@ -112,11 +76,6 @@
     const t = setTimeout(update, 320)
     return () => clearTimeout(t)
   })
-
-  function open(item: Item) {
-    const route = item.route()
-    if (route) nav.jump(route)
-  }
 
   const scanLabel = $derived(
     scan.phase === 'processing' ? tr('Scanning {fraction}%', { fraction: Math.floor((scan.fraction ?? 0) * 100) }) : tr('Looking for books…'),
@@ -161,15 +120,15 @@
       {#if group.title}
         {#if collapsed}<hr />{:else}<h2>{group.title}</h2>{/if}
       {/if}
-      {#each group.items as item (item.section)}
+      {#each group.items as item (item.id)}
         <button
           class="item"
-          class:active={active === item.section}
-          data-section={item.section}
-          aria-current={active === item.section ? 'page' : undefined}
+          class:active={active === item.id}
+          data-section={item.id}
+          aria-current={active === item.id ? 'page' : undefined}
           aria-label={collapsed ? item.label : undefined}
           title={collapsed ? item.label : undefined}
-          onclick={() => open(item)}
+          onclick={item.open}
         >
           <Icon name={item.icon} size={18} />
           {#if !collapsed}
@@ -198,11 +157,9 @@
         {/if}
       </div>
     {/if}
-    {#if downloads.items.length || active === 'downloads'}
+    {#if unfinished}
       <button
         class="item"
-        class:active={active === 'downloads'}
-        aria-current={active === 'downloads' ? 'page' : undefined}
         aria-label={collapsed ? tr('Downloads') : undefined}
         title={collapsed ? tr('Downloads') : undefined}
         onclick={() => nav.jump({ name: 'downloads' })}

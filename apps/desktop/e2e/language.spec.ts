@@ -7,7 +7,7 @@ test('the language changes at once and back', async ({ page }) => {
   await choose(page.getByRole('combobox', { name: 'Language' }), 'Español')
   await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
-  await page.getByRole('button', { name: /^Libros [\d.]/ }).click()
+  await page.getByRole('button', { name: /^Biblioteca [\d.]/ }).click()
   await expect(page.getByRole('heading', { name: 'Libros', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: /^Ajustes/ }).click()

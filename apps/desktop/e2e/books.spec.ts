@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { choose } from './settings'
 
 const sortsSent = (page: Page) =>
@@ -16,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('changing the sort order reloads the list', async ({ page }) => {
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   const firstTitle = page.locator('.cell .caption .title').first()
   await expect(firstTitle).toHaveText('Abyss of the abyss 1')
 
@@ -30,7 +31,7 @@ test('changing the sort order reloads the list', async ({ page }) => {
 })
 
 test('the drop-down lists work with the keyboard and show whole names', async ({ page }) => {
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   const sort = page.getByRole('combobox', { name: 'Sort' })
   await sort.focus()
   await page.keyboard.press('ArrowDown')
@@ -54,7 +55,7 @@ test('the drop-down lists work with the keyboard and show whole names', async ({
 })
 
 test('sidebar sections filter the books', async ({ page }) => {
-  await page.getByRole('button', { name: /Favourites/ }).click()
+  await visit(page, 'My reading', 'Favourites')
   await expect(page.getByRole('heading', { name: 'Favourites' })).toBeVisible()
   await expect(page.locator('.books .count')).toHaveText(/^\d+ books?$/)
   const count = Number((await page.locator('.books .count').textContent())!.split(' ')[0])
@@ -65,8 +66,24 @@ test('sidebar sections filter the books', async ({ page }) => {
 test('no runtime errors while browsing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  for (const name of [/^Books/, /Reading now/, /^Notes/, /Authors/, /Series/, /Subjects/, /Collections/, /Formats/, /Settings/, /Home/]) {
-    await page.getByRole('button', { name }).first().click()
+  const places: [string, string?][] = [
+    ['Library', 'Books'],
+    ['Library', 'Audiobooks'],
+    ['Library', 'Authors'],
+    ['Library', 'Series'],
+    ['Library', 'Subjects'],
+    ['Library', 'Formats'],
+    ['My reading', 'Reading now'],
+    ['My reading', 'Finished'],
+    ['Collections'],
+    ['Notes'],
+    ['Stats'],
+    ['Discover', 'Free books'],
+    ['Discover', 'Downloads'],
+    ['Home'],
+  ]
+  for (const [entry, tab] of places) {
+    await visit(page, entry, tab)
     await page.waitForTimeout(300)
   }
   expect(errors).toEqual([])
@@ -74,7 +91,7 @@ test('no runtime errors while browsing', async ({ page }) => {
 
 test('in a narrow window the book panel floats and the grid keeps its columns', async ({ page }) => {
   await page.setViewportSize({ width: 950, height: 1000 })
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().click()
   await expect(page.locator('.drawer').getByRole('complementary', { name: 'Book details' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Books', level: 1 })).toBeVisible()
@@ -96,10 +113,10 @@ test('going to another section ends the search', async ({ page }) => {
   // While searching, no section is shown as the current one.
   await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(0)
 
-  await sidebar.getByRole('button', { name: /Authors/ }).click()
+  await visit(page, 'Library', 'Authors')
   await expect(box).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'Authors', level: 1 })).toBeVisible()
-  await expect(sidebar.locator('[aria-current="page"]')).toContainText('Authors')
+  await expect(sidebar.locator('[aria-current="page"]')).toContainText('Library')
 
   // Also with the keyboard, and when picking the section already shown.
   await box.fill('abyss')
@@ -107,7 +124,7 @@ test('going to another section ends the search', async ({ page }) => {
   await page.keyboard.press('Control+7')
   await expect(box).toHaveValue('')
   await box.fill('abyss')
-  await sidebar.getByRole('button', { name: /Authors/ }).click()
+  await visit(page, 'Library', 'Authors')
   await expect(box).toHaveValue('')
 })
 

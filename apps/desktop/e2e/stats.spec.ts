@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { visit } from './menu'
 
 test('the stats screen shows a month, a week or a year, and goals', async ({ page }) => {
   await page.goto('/dev/mock.html')
@@ -58,7 +59,7 @@ test('reading time can be put right, asking first', async ({ page }) => {
 
 test('reading a book logs the pages turned', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
   await expect(reader.getByText(/^Page 1 of/)).toBeVisible()

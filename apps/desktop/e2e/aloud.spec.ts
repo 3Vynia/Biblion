@@ -1,4 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel, choose } from './settings'
 
 type Call = { cmd: string; args: { say?: { text: string; lang: string; voice: string; speed: number; steps: number } } }
@@ -8,7 +9,7 @@ const bar = (page: Page) => page.getByRole('region', { name: 'Reading aloud' })
 
 async function openReader(page: Page, query = '?voices'): Promise<() => Frame> {
   await page.goto(`/dev/mock.html${query}`)
-  await page.getByRole('button', { name: /^Books/ }).click()
+  await visit(page, 'Library', 'Books')
   await page.locator('.cell .card').first().dblclick()
   const frame = () => page.frames().find((f) => f.url().startsWith('blob:'))!
   await expect.poll(async () => frame()?.locator('p').count().catch(() => 0)).toBeGreaterThan(0)

@@ -16,6 +16,11 @@ describe('normalizeUi', () => {
     expect(normalizeUi({ onlineWords: true }).onlineWords).toBe(true)
   })
 
+  it('keeps pinned sections that exist, once each', () => {
+    expect(normalizeUi({ pinned: ['manga', 'nowhere', 'manga', 'home', 'reading'] }).pinned).toEqual(['manga', 'reading'])
+    expect(normalizeUi({ pinned: 'manga' }).pinned).toEqual([])
+  })
+
   it('keeps valid values', () => {
     const v = normalizeUi({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })
     expect(v).toMatchObject({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })

@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 import { openPanel } from './settings'
 
 async function openPdf(page: Page) {
   const ranges: string[] = []
   page.on('request', (r) => r.url().includes('sample.pdf') && ranges.push(r.headers()['range'] ?? 'none'))
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: /Formats/ }).click()
+  await visit(page, 'Library', 'Formats')
   await page.locator('.tile', { hasText: 'PDF' }).click()
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
