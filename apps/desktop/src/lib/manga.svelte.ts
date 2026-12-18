@@ -1,50 +1,222 @@
 import { api, errorMessage } from './api'
-import type { MangaEngine } from './types'
+import { downloads } from './downloads.svelte'
+import { msg } from './i18n.svelte'
+import type { MangaEngine, MangaExtension, MangaFound, MangaList, MangaSource } from './types'
+import { ui } from './uiSettings.svelte'
 
 /**
- * Manga from the extensions made for Mihon, through the Suwayomi engine.
- * Off until turned on; the engine is downloaded only when asked, and runs
- * only while it is used.
+ * Manga through the Suwayomi engine. Off until turned on; turning it on
+ * downloads the engine, which then starts by itself when something asks it
+ * and rests by itself when nothing has for a while.
  */
+
+const EXTENSION = 'pkgName name lang isNsfw isInstalled hasUpdate iconUrl versionName'
+const SOURCE = 'id name lang displayName iconUrl isNsfw'
+const COVERS_AT_ONCE = 6
+const MAX_COVERS = 400
+const SEARCHES_AT_ONCE = 5
+
+export interface Shelf {
+  source: MangaSource
+  state: 'loading' | 'done' | 'error'
+  items: MangaFound[]
+  error: string | null
+}
+
 class Manga {
   enabled = $state(false)
   engine = $state<MangaEngine | null>(null)
+
+  lists = $state<MangaList[]>([])
+  extensions = $state<MangaExtension[]>([])
+  /** Extensions being added, removed or updated, by package. */
+  working = $state<Record<string, true>>({})
+  sources = $state<MangaSource[]>([])
+  /** True once the engine has told its lists and sources. */
+  known = $state(false)
+  loading = $state(false)
   error = $state<string | null>(null)
-  #loaded = false
+
+  /** What was searched (empty: what is popular), and each source's answer. */
+  searched = $state<string | null>(null)
+  shelves = $state<Shelf[]>([])
+
+  covers = $state<Record<string, string | null>>({})
+  #wanted: string[] = []
+  #busy = 0
+  #round = 0
+
+  get ready() {
+    return !!this.engine?.installed
+  }
+
+  /** Sources and extensions for adults stay out unless asked for. */
+  get shownSources() {
+    return this.sources.filter((s) => ui.value.mangaAdult || !s.isNsfw)
+  }
+
+  get shownExtensions() {
+    return this.extensions.filter((e) => ui.value.mangaAdult || !e.isNsfw)
+  }
 
   async load() {
-    if (this.#loaded) return
-    this.#loaded = true
     ;[this.enabled, this.engine] = await Promise.all([api.getOnlineManga(), api.mangaEngine()])
+    if (this.enabled) this.#ensureEngine()
   }
 
   async set(on: boolean) {
     await api.setOnlineManga(on)
     this.enabled = on
-    if (!on) this.engine = await api.mangaEngine()
+    this.engine = await api.mangaEngine()
+    if (on) this.#ensureEngine()
+  }
+
+  /** The engine is downloaded as soon as manga is on, without asking again. */
+  #ensureEngine() {
+    const e = this.engine
+    if (!e || !e.offered || e.installed) return
+    if (downloads.items.some((d) => d.kind === 'suwayomi' && d.state !== 'done' && d.state !== 'failed')) return
+    void downloads.add('suwayomi', 'engine', msg('Manga engine'), e.size)
+  }
+
+  retryEngine() {
+    const stuck = downloads.items.find((d) => d.kind === 'suwayomi' && (d.state === 'failed' || d.state === 'paused'))
+    if (stuck) downloads.resume(stuck)
+    else this.#ensureEngine()
   }
 
   async refresh() {
     this.engine = await api.mangaEngine()
   }
 
-  async start() {
+  async remove() {
+    this.engine = await api.removeMangaEngine()
+    this.known = false
+    this.lists = []
+    this.extensions = []
+    this.sources = []
+    this.shelves = []
+  }
+
+  #ask<T>(query: string, variables?: Record<string, unknown>) {
+    return api.mangaQuery<T>(query, variables)
+  }
+
+  /** Lists, extensions and sources, asked fresh from the lists' sites. */
+  async know() {
+    if (this.loading) return
+    this.loading = true
     this.error = null
-    if (this.engine) this.engine = { ...this.engine, run: 'starting' }
     try {
-      this.engine = await api.startMangaEngine()
+      const d = await this.#ask<{ fetchExtensions: { extensions: MangaExtension[]; extensionStores: MangaList[] } }>(
+        `mutation { fetchExtensions(input: {}) { extensions { ${EXTENSION} } extensionStores { name indexUrl } } }`,
+      )
+      this.extensions = d.fetchExtensions.extensions
+      this.lists = d.fetchExtensions.extensionStores
+      await this.#loadSources()
+      this.known = true
     } catch (e) {
       this.error = errorMessage(e)
-      this.engine = await api.mangaEngine()
+    } finally {
+      this.loading = false
     }
   }
 
-  async stop() {
-    this.engine = await api.stopMangaEngine()
+  async #loadSources() {
+    const d = await this.#ask<{ sources: { nodes: MangaSource[] } }>(`{ sources { nodes { ${SOURCE} } } }`)
+    this.sources = d.sources.nodes.filter((s) => s.id !== '0')
   }
 
-  async remove() {
-    this.engine = await api.removeMangaEngine()
+  async addList(address: string) {
+    await this.#ask(`mutation ($u: String!) { addExtensionStore(input: { indexUrl: $u }) { extensionStore { name indexUrl } } }`, { u: address.trim() })
+    this.known = false
+    await this.know()
+  }
+
+  async removeList(address: string) {
+    await this.#ask(`mutation ($u: String!) { removeExtensionStore(input: { indexUrl: $u }) { clientMutationId } }`, { u: address })
+    this.known = false
+    await this.know()
+  }
+
+  /** Adds, removes or updates an extension. */
+  async change(ext: MangaExtension, how: 'install' | 'uninstall' | 'update') {
+    this.working = { ...this.working, [ext.pkgName]: true }
+    try {
+      const d = await this.#ask<{ updateExtension: { extension: MangaExtension | null } }>(
+        `mutation ($id: String!) { updateExtension(input: { id: $id, patch: { ${how}: true } }) { extension { ${EXTENSION} } } }`,
+        { id: ext.pkgName },
+      )
+      const now = d.updateExtension.extension ?? { ...ext, isInstalled: false, hasUpdate: false }
+      this.extensions = this.extensions.map((e) => (e.pkgName === ext.pkgName ? now : e))
+      await this.#loadSources()
+      this.shelves = []
+      this.searched = null
+    } finally {
+      const { [ext.pkgName]: _, ...rest } = this.working
+      this.working = rest
+    }
+  }
+
+  /** Asks every source at once (a few at a time); empty text: what is popular. */
+  async search(text: string) {
+    const round = ++this.#round
+    const query = text.trim()
+    this.searched = query
+    const sources = this.shownSources
+    this.shelves = sources.map((source) => ({ source, state: 'loading', items: [], error: null }))
+    let next = 0
+    const work = async () => {
+      while (next < sources.length && round === this.#round) {
+        const i = next++
+        try {
+          const d = await this.#ask<{ fetchSourceManga: { mangas: MangaFound[] } }>(
+            `mutation ($s: LongString!, $t: FetchSourceMangaType!, $q: String) { fetchSourceManga(input: { source: $s, type: $t, page: 1, query: $q }) { mangas { id title thumbnailUrl author } } }`,
+            { s: sources[i].id, t: query ? 'SEARCH' : 'POPULAR', q: query || null },
+          )
+          if (round === this.#round) this.shelves[i] = { ...this.shelves[i], state: 'done', items: d.fetchSourceManga.mangas }
+        } catch (e) {
+          if (round === this.#round) this.shelves[i] = { ...this.shelves[i], state: 'error', error: errorMessage(e) }
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(SEARCHES_AT_ONCE, sources.length) }, work))
+  }
+
+  wantCover(path: string) {
+    if (path in this.covers || this.#wanted.includes(path)) return
+    this.#wanted.push(path)
+    this.#pump()
+  }
+
+  skipCover(path: string) {
+    this.#wanted = this.#wanted.filter((p) => p !== path)
+  }
+
+  #pump() {
+    while (this.#busy < COVERS_AT_ONCE && this.#wanted.length) {
+      const path = this.#wanted.shift()!
+      if (path in this.covers) continue
+      this.covers[path] = null // asked: never twice, even if it fails
+      this.#busy++
+      api
+        .mangaImage(path)
+        .then((bytes) => {
+          if (!bytes.byteLength) return
+          this.covers[path] = URL.createObjectURL(new Blob([bytes]))
+          const kept = Object.keys(this.covers)
+          if (kept.length > MAX_COVERS) {
+            const old = this.covers[kept[0]]
+            if (old) URL.revokeObjectURL(old)
+            delete this.covers[kept[0]]
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          this.#busy--
+          this.#pump()
+        })
+    }
   }
 }
 

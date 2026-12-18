@@ -20,6 +20,8 @@ export interface UiSettings {
   sidebarCollapsed: boolean
   /** The library-wide search always on top; otherwise it waits for Ctrl+K. */
   searchAlways: boolean
+  /** Manga sources for adults are listed; hidden until asked. */
+  mangaAdult: boolean
   coverSize: CoverSize
   showCaptions: boolean
   /** How audiobooks are drawn. */
@@ -52,6 +54,7 @@ export const DEFAULT_UI: UiSettings = {
   animations: true,
   sidebarCollapsed: false,
   searchAlways: true,
+  mangaAdult: false,
   coverSize: 'medium',
   showCaptions: true,
   audioLook: 'disc',
@@ -93,6 +96,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     animations: bool(r.animations, d.animations),
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
     searchAlways: bool(r.searchAlways, d.searchAlways),
+    mangaAdult: bool(r.mangaAdult, d.mangaAdult),
     coverSize: pick(r.coverSize, ['small', 'medium', 'large'] as const, d.coverSize),
     showCaptions: bool(r.showCaptions, d.showCaptions),
     audioLook: pick(r.audioLook, ['disc', 'cassette', 'classic'] as const, d.audioLook),

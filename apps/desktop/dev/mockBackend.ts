@@ -520,6 +520,66 @@ async function instrumentMock(name: string) {
 }
 let audioRoots: string[] = []
 let mangaOn = false
+// The manga engine's world: a list once added, a few extensions, and what
+// their sources find. Nothing is offered before a list is added.
+let mangaLists: { name: string; indexUrl: string }[] = []
+const mangaExtensions = [
+  ['Inkwell Comics', 'en', false],
+  ['Tinta Manga', 'es', false],
+  ['Hojas de Papel', 'es', false],
+  ['Panel House', 'all', false],
+  ['Night Pages', 'en', true],
+  ['Ronin Scans', 'en', false],
+].map(([name, lang, isNsfw], i) => ({
+  pkgName: `ext.${i}`,
+  name: name as string,
+  lang: lang as string,
+  isNsfw: isNsfw as boolean,
+  isInstalled: false,
+  hasUpdate: false,
+  iconUrl: `/api/v1/extension/icon/ext.${i}`,
+  versionName: '1.4.2',
+}))
+function mangaSources() {
+  return mangaExtensions
+    .filter((e) => e.isInstalled)
+    .map((e, i) => ({ id: String(9000 + Number(e.pkgName.slice(4))), name: e.name, lang: e.lang, displayName: `${e.name} (${e.lang})`, iconUrl: e.iconUrl, isNsfw: e.isNsfw, i }))
+}
+async function mangaQuery(query: string, v: Record<string, unknown>) {
+  if (!mangaOn) throw { code: 'disabled', message: 'Manga is turned off in Settings' }
+  if (!engine.installed) throw { code: 'engine', message: 'The manga engine is not downloaded yet' }
+  engine.run = 'running'
+  await new Promise((r) => setTimeout(r, 120))
+  const offered = () => (mangaLists.length ? mangaExtensions : [])
+  if (query.includes('fetchExtensions')) return { fetchExtensions: { extensions: offered(), extensionStores: mangaLists } }
+  if (query.includes('addExtensionStore')) {
+    const u = String(v.u)
+    if (!/^https?:\/\/.+\.json$/.test(u)) throw { code: 'engine', message: 'Provided store url is not valid' }
+    mangaLists = mangaLists.filter((l) => l.indexUrl !== u).concat({ name: 'Community list', indexUrl: u })
+    return { addExtensionStore: { extensionStore: mangaLists.at(-1) } }
+  }
+  if (query.includes('removeExtensionStore')) {
+    mangaLists = mangaLists.filter((l) => l.indexUrl !== v.u)
+    return { removeExtensionStore: { clientMutationId: null } }
+  }
+  if (query.includes('updateExtension')) {
+    const e = mangaExtensions.find((x) => x.pkgName === v.id)!
+    await new Promise((r) => setTimeout(r, 300))
+    e.isInstalled = !query.includes('uninstall')
+    return { updateExtension: { extension: { ...e } } }
+  }
+  if (query.includes('sources')) return { sources: { nodes: mangaSources() } }
+  if (query.includes('fetchSourceManga')) {
+    const source = mangaSources().find((s) => s.id === v.s)!
+    const words = String(v.q ?? '').toLowerCase()
+    const titles = ['Moonlit Blade', 'The Quiet Tide', 'Paper Lanterns', 'Iron Garden', 'Starfall Academy', 'A Thousand Cranes', 'Ember Road', 'Glass Fox']
+    const mangas = titles
+      .filter((t) => !words || t.toLowerCase().includes(words))
+      .map((title, i) => ({ id: Number(source.id) * 10 + i, title: `${title}`, thumbnailUrl: `/api/v1/manga/${Number(source.id) * 10 + i}/thumbnail`, author: i % 3 ? 'Aki Moro' : null }))
+    return { fetchSourceManga: { mangas, hasNextPage: false } }
+  }
+  throw { code: 'engine', message: `mock: no answer for ${query.slice(0, 40)}` }
+}
 const engine = { offered: true, installed: false, version: 'v2.4.2373', size: 244_709_463, run: 'stopped', error: null as string | null }
 
 // Chosen already, unless the page asks to start without (?nofolders).
@@ -762,6 +822,10 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'remove_manga_engine':
       Object.assign(engine, { installed: false, run: 'stopped' })
       return { ...engine }
+    case 'manga_query':
+      return mangaQuery(args.query as string, (args.variables ?? {}) as Record<string, unknown>)
+    case 'manga_image':
+      return mockCover(Number(String(args.path).replace(/\D/g, '').slice(-3)) || 5)
     case 'download_folders':
       return folderInfo()
     case 'set_download_folder':

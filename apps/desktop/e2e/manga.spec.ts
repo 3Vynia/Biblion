@@ -3,28 +3,41 @@ import { expect, test, type Page } from '@playwright/test'
 type Call = { cmd: string; args: Record<string, unknown> }
 const cmds = (page: Page) => page.evaluate(() => (window as unknown as { __calls: Call[] }).__calls.map((c) => c.cmd))
 
-test('manga starts off; the engine is downloaded when asked, started and stopped', async ({ page }) => {
+test('manga: one switch, then a list, sources and a search across them', async ({ page }) => {
   await page.goto('/dev/mock.html')
   await page.getByRole('button', { name: 'Manga', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Manga from Mihon’s extensions' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Manga, manhwa and comics' })).toBeVisible()
   // Nothing goes online before it is turned on.
-  expect((await cmds(page)).filter((c) => c === 'add_download' || c === 'start_manga_engine')).toEqual([])
+  expect((await cmds(page)).filter((c) => c === 'add_download' || c === 'manga_query')).toEqual([])
 
+  // Turning it on fetches the engine by itself; then the sources wait.
   await page.getByRole('button', { name: 'Turn on manga' }).click()
-  const plate = page.getByRole('region', { name: 'The manga engine' })
-  await expect(plate).toContainText('Suwayomi v2.4.2373')
-  await expect(plate).toContainText('Eclipse Temurin 25')
-  await plate.getByRole('button', { name: /Download the engine/ }).click()
+  const lists = page.getByRole('region', { name: 'Extension lists' })
+  await expect(lists.getByRole('heading', { name: 'First, a list of extensions' })).toBeVisible({ timeout: 10_000 })
 
-  // Downloaded and checked: it rests until started.
-  await expect(plate.getByRole('status')).toContainText('Resting', { timeout: 10_000 })
-  await plate.getByRole('button', { name: 'Start' }).click()
-  await expect(plate.getByRole('status')).toContainText('Running')
-  await plate.getByRole('button', { name: 'Stop' }).click()
-  await expect(plate.getByRole('status')).toContainText('Resting')
+  await lists.getByLabel('Address of the list').fill('https://example.org/index.json')
+  await lists.getByRole('button', { name: 'Add list' }).click()
+  await expect(lists).toContainText('Community list')
 
-  // Removing asks first.
-  await plate.getByRole('button', { name: 'Remove engine' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove engine' }).click()
-  await expect(plate.getByRole('button', { name: /Download the engine/ })).toBeVisible()
+  // The user's language first; adult sources stay hidden.
+  await expect(page.getByText('Inkwell Comics')).toBeVisible()
+  await expect(page.getByText('Tinta Manga')).toHaveCount(0)
+  await expect(page.getByText('Night Pages')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add “Inkwell Comics”' }).click()
+  await expect(page.getByRole('button', { name: 'Remove “Inkwell Comics”' })).toBeVisible()
+
+  // Search: every added source, together.
+  await page.getByRole('tab', { name: /Search/ }).click()
+  await expect(page.getByRole('region', { name: 'Inkwell Comics (en)' })).toContainText('Moonlit Blade')
+  await page.getByLabel('Search in your sources').fill('tide')
+  await page.getByLabel('Search in your sources').press('Enter')
+  const shelf = page.getByRole('region', { name: 'Inkwell Comics (en)' })
+  await expect(shelf).toContainText('The Quiet Tide')
+  await expect(shelf).not.toContainText('Moonlit Blade')
+
+  // Taking a source out asks first.
+  await page.getByRole('tab', { name: /Sources/ }).click()
+  await page.getByRole('button', { name: 'Remove “Inkwell Comics”' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByRole('button', { name: 'Add “Inkwell Comics”' })).toBeVisible()
 })

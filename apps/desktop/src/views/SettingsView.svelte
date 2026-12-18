@@ -149,6 +149,16 @@
     }
   }
 
+  async function removeEngine() {
+    const ok = await confirm({
+      title: tr('Remove the manga engine?'),
+      message: tr('The engine and the sources you added are deleted from Biblion’s data folder. Chapters already in your library stay.'),
+      confirmLabel: tr('Remove engine'),
+      danger: true,
+    })
+    if (ok) await manga.remove().catch(() => {})
+  }
+
   async function removeDictionary(d: DictionaryInfo) {
     const ok = await confirm({
       title: tr('Remove “{name}”?', { name: d.name }),
@@ -876,11 +886,24 @@
       <h3>{tr('Manga')}</h3>
       <div class="card">
         <Switch
-          label={tr('Manga from Mihon’s extensions')}
-          description={tr('Downloads the Suwayomi engine and its Java when you ask, from GitHub and Adoptium, and lets the extensions you add reach their sites. The engine runs on this computer only.')}
+          label={tr('Manga')}
+          description={tr('Downloads the manga engine (Suwayomi, with its Java) from GitHub and Adoptium, and lets the sources you add reach their sites. The engine runs on this computer only, and only while it is used.')}
           checked={manga.enabled}
           onchange={(v) => manga.set(v).catch(() => {})}
         />
+        {#if manga.enabled}
+          <Switch
+            label={tr('Sources for adults')}
+            description={tr('Lists the sources and results meant for adults. Hidden while this is off.')}
+            checked={ui.value.mangaAdult}
+            onchange={(v) => ui.update({ mangaAdult: v })}
+          />
+        {/if}
+        {#if manga.engine?.installed}
+          <SettingRow label={tr('Manga engine')} description={tr('Kept in Biblion’s data folder, with your sources. Removing it frees {size}; it comes back when you use manga again.', { size: formatBytes(manga.engine.size) })}>
+            <button class="ghost" onclick={removeEngine}>{tr('Remove')}</button>
+          </SettingRow>
+        {/if}
       </div>
 
       <h3>{tr('Voices')}</h3>

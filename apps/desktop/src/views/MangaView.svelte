@@ -1,36 +1,53 @@
 <script lang="ts">
-  // Manga from the extensions made for Mihon, read through the Suwayomi
-  // engine that Biblion downloads and runs on this computer.
-  import { onMount } from 'svelte'
+  // Manga: turned on once, then the engine looks after itself. Two places:
+  // searching every chosen source at once, and choosing the sources.
+  import { onMount, tick } from 'svelte'
   import DownloadProgress from '../components/DownloadProgress.svelte'
   import Icon from '../components/Icon.svelte'
+  import Select from '../components/Select.svelte'
   import { errorMessage } from '../lib/api'
   import { confirm } from '../lib/dialog.svelte'
   import { downloads } from '../lib/downloads.svelte'
-  import { formatBytes } from '../lib/format'
-  import { tr } from '../lib/i18n.svelte'
+  import { formatBytes, languageName } from '../lib/format'
+  import { i18n, tr } from '../lib/i18n.svelte'
   import { manga } from '../lib/manga.svelte'
   import { rise } from '../lib/motion'
+  import type { MangaExtension } from '../lib/types'
 
-  const SERVER_SIZE = 182_957_524
-
+  let tab = $state<'search' | 'sources'>('search')
+  let text = $state('')
+  let field = $state<HTMLInputElement>()
+  let address = $state('')
+  let adding = $state(false)
+  let addError = $state<string | null>(null)
   let turnError = $state<string | null>(null)
-  const engine = $derived(manga.engine)
+  let filter = $state('')
+  let language = $state('')
+  let changeError = $state<string | null>(null)
+  let shown = $state(60)
+
   const item = $derived(downloads.items.find((d) => d.kind === 'suwayomi' && d.state !== 'done'))
-  const done = $derived(downloads.items.find((d) => d.kind === 'suwayomi' && d.state === 'done'))
+  const done = $derived(downloads.items.some((d) => d.kind === 'suwayomi' && d.state === 'done'))
+  const engine = $derived(manga.engine)
 
   onMount(() => {
     manga.load().catch((e) => (turnError = errorMessage(e)))
   })
 
-  // Once a download seen running ends, the engine is there.
-  let fetching = false
+  // Once the engine is downloaded, it is there: its lists come next.
   $effect(() => {
-    if (item) fetching = true
-    else if (fetching && done) {
-      fetching = false
-      void manga.refresh()
-    }
+    if (done && engine && !engine.installed) void manga.refresh()
+  })
+  $effect(() => {
+    if (manga.enabled && manga.ready && !manga.known && !manga.loading && !manga.error) void manga.know()
+  })
+  // First visit with sources: what is popular, to start with.
+  $effect(() => {
+    if (manga.known && manga.searched === null && manga.shownSources.length) void manga.search('')
+  })
+  // Nothing to search yet: the sources are where to begin.
+  $effect(() => {
+    if (manga.known && !manga.lists.length) tab = 'sources'
   })
 
   async function turnOn() {
@@ -42,102 +59,292 @@
     }
   }
 
-  function download() {
-    if (engine) void downloads.add('suwayomi', 'engine', tr('Manga engine'), engine.size)
+  function search(e: SubmitEvent) {
+    e.preventDefault()
+    void manga.search(text)
   }
 
-  async function remove() {
+  async function addList(e: SubmitEvent) {
+    e.preventDefault()
+    if (!address.trim()) return
+    adding = true
+    addError = null
+    try {
+      await manga.addList(address)
+      address = ''
+    } catch (err) {
+      addError = errorMessage(err)
+    } finally {
+      adding = false
+    }
+  }
+
+  async function removeList(name: string, url: string) {
     const ok = await confirm({
-      title: tr('Remove the manga engine?'),
-      message: tr('Suwayomi and its Java are deleted from Biblion’s data folder, with the extensions and everything it kept. Chapters already in your library stay. You can download it again later.'),
-      confirmLabel: tr('Remove engine'),
+      title: tr('Remove “{name}”?', { name }),
+      message: tr('Its extensions stop being offered. Those already added stay until you remove them.'),
+      confirmLabel: tr('Remove'),
       danger: true,
     })
-    if (ok) await manga.remove()
+    if (ok) await manga.removeList(url).catch((e) => (addError = errorMessage(e)))
   }
 
-  const look = $derived(
-    !engine
-      ? null
-      : engine.run === 'running'
-        ? { label: tr('Running'), hint: tr('Listening on this computer only.') }
-        : engine.run === 'starting'
-          ? { label: tr('Waking up…'), hint: tr('The first time takes a little longer.') }
-          : { label: tr('Resting'), hint: tr('It only runs while you use it.') },
-  )
+  async function change(ext: MangaExtension, how: 'install' | 'uninstall' | 'update') {
+    if (how === 'uninstall') {
+      const ok = await confirm({
+        title: tr('Remove “{name}”?', { name: ext.name }),
+        message: tr('Its sources leave the search. You can add it again whenever you want.'),
+        confirmLabel: tr('Remove'),
+        danger: true,
+      })
+      if (!ok) return
+    }
+    changeError = null
+    await manga.change(ext, how).catch((e) => (changeError = errorMessage(e)))
+  }
+
+  async function openSearch() {
+    tab = 'search'
+    await tick()
+    field?.focus()
+  }
+
+  // The user's own language first; "every language" is one choice away.
+  const languages = $derived.by(() => {
+    const seen = new Set(manga.shownExtensions.map((e) => e.lang))
+    return [...seen].sort((a, b) => (a === 'all' ? -1 : b === 'all' ? 1 : languageName(a).localeCompare(languageName(b))))
+  })
+  const mine = $derived(i18n.locale.split('-')[0])
+  const chosen = $derived(language || (languages.includes(mine) ? mine : '*'))
+  const languageOptions = $derived([
+    { value: '*', label: tr('Every language') },
+    ...languages.map((l) => ({ value: l, label: l === 'all' ? tr('Several languages') : languageName(l) })),
+  ])
+
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const extensions = $derived.by(() => {
+    const words = fold(filter.trim())
+    return manga.shownExtensions
+      .filter((e) => chosen === '*' || e.lang === chosen || e.lang === 'all' || e.isInstalled)
+      .filter((e) => !words || fold(e.name).includes(words))
+      .sort((a, b) => Number(b.isInstalled) - Number(a.isInstalled) || a.name.localeCompare(b.name))
+  })
+  const added = $derived(manga.shownExtensions.filter((e) => e.isInstalled).length)
+
+  function inSight(node: HTMLElement, path: string | null) {
+    let current = path
+    const observer = new IntersectionObserver(([e]) => current && (e.isIntersecting ? manga.wantCover(current) : manga.skipCover(current)), { rootMargin: '300px' })
+    observer.observe(node)
+    return {
+      update(next: string | null) {
+        current = next
+      },
+      destroy() {
+        observer.disconnect()
+        if (current) manga.skipCover(current)
+      },
+    }
+  }
+
+  const host = (url: string) => {
+    try {
+      return new URL(url).host
+    } catch {
+      return url
+    }
+  }
 </script>
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">{tr('From Mihon’s extensions')}</span>
+      <span class="subtitle">{tr('Discover')}</span>
       <h1>{tr('Manga')}</h1>
     </div>
+    {#if manga.enabled && manga.ready}
+      <div class="segmented" role="tablist" aria-label={tr('Manga')}>
+        <button role="tab" aria-selected={tab === 'search'} class:on={tab === 'search'} onclick={openSearch}><Icon name="search" size={14} /> {tr('Search')}</button>
+        <button role="tab" aria-selected={tab === 'sources'} class:on={tab === 'sources'} onclick={() => (tab = 'sources')}>
+          <Icon name="panels" size={14} />
+          {tr('Sources')}
+          {#if added}<span class="count">{added}</span>{/if}
+        </button>
+      </div>
+    {/if}
   </header>
 
-  {#if engine && !manga.enabled}
+  {#if !engine}
+    <div class="center"><span class="spinner"></span></div>
+  {:else if !manga.enabled}
     <div class="intro" in:rise={{ y: 10 }}>
       <div class="glow"><Icon name="panels" size={40} strokeWidth={1.4} /></div>
-      <h2>{tr('Manga from Mihon’s extensions')}</h2>
-      <p>{tr('Search and read manga, manhwa and comics from the sources that the extensions made for Mihon open, and keep the chapters you want in your library.')}</p>
+      <h2>{tr('Manga, manhwa and comics')}</h2>
+      <p>{tr('Search the sites you choose, all at once, and read what you find.')}</p>
       <p class="hint">
-        {tr('For that, Biblion downloads Suwayomi, a free engine that runs those extensions on your computer. Biblion brings no extensions: you add the ones you want. You can turn it off in Settings.')}
+        {tr('Turning it on downloads the manga engine ({size}) once; after that it starts and rests by itself. Biblion brings no sources: you add the ones you want. You can turn it off in Settings.', { size: formatBytes(engine.size) })}
       </p>
       <button class="primary" onclick={turnOn}>{tr('Turn on manga')}</button>
       {#if turnError}<p class="error">{turnError}</p>{/if}
     </div>
-  {:else if engine && !engine.offered}
+  {:else if !engine.offered}
     <div class="intro" in:rise={{ y: 10 }}>
       <div class="glow"><Icon name="panels" size={40} strokeWidth={1.4} /></div>
       <h2>{tr('Not on this system yet')}</h2>
-      <p>{tr('The manga engine can be downloaded for Linux and Windows on 64-bit computers.')}</p>
+      <p>{tr('Manga works on Linux and Windows, on 64-bit computers.')}</p>
     </div>
-  {:else if engine && !engine.installed}
-    <div class="body">
-      <section class="engine" in:rise={{ y: 10 }} aria-label={tr('The manga engine')}>
-        <div class="crest"><Icon name="panels" size={30} strokeWidth={1.6} /></div>
-        <div class="words">
-          <h2>{tr('First, the manga engine')}</h2>
-          <p>{tr('It is downloaded once and kept in Biblion’s data folder. Both files are checked before they are used.')}</p>
-        </div>
-        <ul class="parts">
-          <li>
-            <span class="dot"></span>
-            <span><strong>Suwayomi {engine.version}</strong><small>{tr('Runs the extensions · from GitHub · MPL 2.0')}</small></span>
-            <span class="size">{formatBytes(SERVER_SIZE)}</span>
-          </li>
-          <li>
-            <span class="dot"></span>
-            <span><strong>Java (Eclipse Temurin 25)</strong><small>{tr('What Suwayomi runs on · from Adoptium · GPL 2.0 with the Classpath exception')}</small></span>
-            <span class="size">{formatBytes(engine.size - SERVER_SIZE)}</span>
-          </li>
-        </ul>
-        {#if item}
-          <DownloadProgress {item} />
-        {:else}
-          <button class="primary big" onclick={download}><Icon name="save" size={16} /> {tr('Download the engine ({size})', { size: formatBytes(engine.size) })}</button>
-        {/if}
-      </section>
+  {:else if !manga.ready}
+    <div class="intro" in:rise={{ y: 10 }}>
+      <div class="glow"><Icon name="panels" size={40} strokeWidth={1.4} /></div>
+      <h2>{tr('Getting manga ready')}</h2>
+      <p>{tr('The manga engine is downloaded once, and checked before it is used.')}</p>
+      {#if item}
+        <div class="progress"><DownloadProgress {item} /></div>
+      {/if}
+      {#if !item || item.state === 'failed' || item.state === 'paused'}
+        <button class="primary" onclick={() => manga.retryEngine()}>{item ? tr('Try again') : tr('Download')}</button>
+      {/if}
     </div>
-  {:else if engine && look}
-    <div class="body">
-      <section class="engine ready {engine.run}" in:rise={{ y: 10 }} aria-label={tr('The manga engine')}>
-        <div class="crest"><Icon name="panels" size={30} strokeWidth={1.6} /></div>
-        <div class="words">
-          <h2>{tr('The manga engine')}</h2>
-          <p class="run" role="status"><span class="pulse"></span><strong>{look.label}</strong> · {look.hint}</p>
-          <p class="hint">Suwayomi {engine.version}</p>
-        </div>
-        <div class="buttons">
-          {#if engine.run === 'stopped'}
-            <button class="primary" onclick={() => manga.start()}><Icon name="play" size={14} /> {tr('Start')}</button>
-          {:else}
-            <button onclick={() => manga.stop()} disabled={engine.run === 'starting'}>{tr('Stop')}</button>
+  {:else if tab === 'search'}
+    <form class="bar" onsubmit={search} in:rise={{ y: 6 }}>
+      <label class="field">
+        <Icon name="search" size={16} />
+        <input bind:this={field} bind:value={text} data-view-search placeholder={tr('Search in your sources')} aria-label={tr('Search in your sources')} spellcheck="false" />
+      </label>
+      <button class="primary" type="submit" disabled={!manga.shownSources.length}>{tr('Search')}</button>
+    </form>
+
+    {#if manga.loading && !manga.known}
+      <div class="center"><span class="spinner"></span><p class="hint">{tr('Waking up the manga engine…')}</p></div>
+    {:else if manga.error}
+      <div class="center"><p class="error">{manga.error}</p><button onclick={() => manga.know()}>{tr('Try again')}</button></div>
+    {:else if !manga.shownSources.length}
+      <div class="intro">
+        <div class="glow"><Icon name="search" size={36} strokeWidth={1.4} /></div>
+        <h2>{tr('No sources yet')}</h2>
+        <p>{tr('Add the sites you want to search, and they appear here together.')}</p>
+        <button class="primary" onclick={() => (tab = 'sources')}>{tr('Choose sources')}</button>
+      </div>
+    {:else}
+      <div class="shelves">
+        <p class="lead">{manga.searched ? tr('Results for “{text}”', { text: manga.searched }) : tr('Popular now')}</p>
+        {#each manga.shelves as shelf (shelf.source.id)}
+          {#if shelf.state !== 'done' || shelf.items.length}
+            <section class="shelf" aria-label={shelf.source.displayName}>
+              <h3>
+                <span class="mark" use:inSight={shelf.source.iconUrl}>
+                  {#if manga.covers[shelf.source.iconUrl]}<img src={manga.covers[shelf.source.iconUrl]} alt="" />{:else}{shelf.source.name.slice(0, 1)}{/if}
+                </span>
+                {shelf.source.name}
+                <small>{shelf.source.lang === 'all' ? tr('Several languages') : languageName(shelf.source.lang)}</small>
+              </h3>
+              {#if shelf.state === 'error'}
+                <p class="hint">{shelf.error}</p>
+              {:else}
+                <div class="row">
+                  {#if shelf.state === 'loading'}
+                    {#each { length: 6 } as _}
+                      <div class="manga ghost" aria-hidden="true"><span class="cover"></span><span class="line"></span></div>
+                    {/each}
+                  {:else}
+                    {#each shelf.items as m (m.id)}
+                      <div class="manga" title={m.title}>
+                        <span class="cover" use:inSight={m.thumbnailUrl}>
+                          {#if m.thumbnailUrl && manga.covers[m.thumbnailUrl]}
+                            <img src={manga.covers[m.thumbnailUrl]} alt="" draggable="false" />
+                          {:else}
+                            <span class="fallback">{m.title}</span>
+                          {/if}
+                        </span>
+                        <span class="name">{m.title}</span>
+                        {#if m.author}<small>{m.author}</small>{/if}
+                      </div>
+                    {/each}
+                  {/if}
+                </div>
+              {/if}
+            </section>
           {/if}
-          <button class="ghost danger" onclick={remove} disabled={engine.run === 'starting'}><Icon name="trash" size={14} /> {tr('Remove engine')}</button>
+        {/each}
+        {#if manga.shelves.length && manga.shelves.every((s) => s.state !== 'loading' && !s.items.length)}
+          <p class="hint none">{tr('Nothing found in your sources.')}</p>
+        {/if}
+      </div>
+    {/if}
+  {:else}
+    <div class="sources" in:rise={{ y: 6 }}>
+      <section class="lists" aria-label={tr('Extension lists')}>
+        <div>
+          <h2>{manga.lists.length ? tr('Your extension lists') : tr('First, a list of extensions')}</h2>
+          <p class="hint">{tr('Each source comes from an extension, and extensions come from lists that other people keep. Biblion brings none: paste the address of a list you trust.')}</p>
         </div>
-        {#if manga.error || engine.error}<p class="error" role="alert">{manga.error ?? engine.error}</p>{/if}
+        {#each manga.lists as l (l.indexUrl)}
+          <div class="list">
+            <Icon name="globe" size={15} />
+            <span><strong>{l.name}</strong><small>{host(l.indexUrl)}</small></span>
+            <button class="ghost bin" onclick={() => removeList(l.name, l.indexUrl)} aria-label={tr('Remove “{name}”', { name: l.name })} title={tr('Remove')}><Icon name="trash" size={14} /></button>
+          </div>
+        {/each}
+        <form class="add" onsubmit={addList}>
+          <label class="field">
+            <Icon name="globe" size={15} />
+            <input bind:value={address} placeholder="https://…/index.json" aria-label={tr('Address of the list')} spellcheck="false" disabled={adding} />
+          </label>
+          <button class="primary" type="submit" disabled={adding || !address.trim()}>{adding ? tr('Adding…') : tr('Add list')}</button>
+        </form>
+        {#if addError}<p class="error" role="alert">{addError}</p>{/if}
       </section>
+
+      {#if manga.loading && !manga.known}
+        <div class="center"><span class="spinner"></span><p class="hint">{tr('Waking up the manga engine…')}</p></div>
+      {:else if manga.error}
+        <div class="center"><p class="error">{manga.error}</p><button onclick={() => manga.know()}>{tr('Try again')}</button></div>
+      {:else if manga.lists.length}
+        <div class="tools">
+          <label class="field">
+            <Icon name="search" size={15} />
+            <input bind:value={filter} oninput={() => (shown = 60)} data-view-search placeholder={tr('Find a source')} aria-label={tr('Find a source')} spellcheck="false" />
+          </label>
+          <Select
+            label={tr('Language')}
+            value={chosen}
+            options={languageOptions}
+            onchange={(v) => {
+              language = v
+              shown = 60
+            }}
+          />
+        </div>
+        {#if changeError}<p class="error" role="alert">{changeError}</p>{/if}
+        <ul class="extensions">
+          {#each extensions.slice(0, shown) as e (e.pkgName)}
+            <li class:added={e.isInstalled}>
+              <span class="mark" use:inSight={e.iconUrl}>
+                {#if manga.covers[e.iconUrl]}<img src={manga.covers[e.iconUrl]} alt="" />{:else}{e.name.slice(0, 1)}{/if}
+              </span>
+              <span class="what">
+                <strong>{e.name}</strong>
+                <small>{e.lang === 'all' ? tr('Several languages') : languageName(e.lang)} · {e.versionName}</small>
+              </span>
+              {#if manga.working[e.pkgName]}
+                <span class="spinner small" role="status" aria-label={tr('Working…')}></span>
+              {:else if e.isInstalled}
+                {#if e.hasUpdate}<button onclick={() => change(e, 'update')}>{tr('Update')}</button>{/if}
+                <button class="ghost added-mark" onclick={() => change(e, 'uninstall')} aria-label={tr('Remove “{name}”', { name: e.name })} title={tr('Remove')}>
+                  <Icon name="check" size={14} />
+                  {tr('Added')}
+                </button>
+              {:else}
+                <button onclick={() => change(e, 'install')} aria-label={tr('Add “{name}”', { name: e.name })}><Icon name="plus" size={14} /> {tr('Add')}</button>
+              {/if}
+            </li>
+          {:else}
+            <li class="hint none">{tr('No sources match')}</li>
+          {/each}
+        </ul>
+        {#if extensions.length > shown}
+          <button class="more" onclick={() => (shown += 120)}>{tr('Show more')}</button>
+        {/if}
+      {/if}
     </div>
   {/if}
 </div>
@@ -149,9 +356,15 @@
     height: 100%;
     min-height: 0;
     overflow-y: auto;
+    container: manga / inline-size;
   }
 
   header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
     padding: 22px 28px 14px;
   }
 
@@ -164,22 +377,63 @@
   h1 {
     margin: 2px 0 0;
     font-family: var(--serif);
-    font-size: 28px;
+    font-size: 26px;
+    font-weight: 600;
   }
 
-  .intro {
+  .segmented {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+
+  .segmented button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .segmented button.on {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow);
+  }
+
+  .count {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .intro,
+  .center {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    max-width: 500px;
+    max-width: 480px;
     margin: auto;
     padding: 24px;
     text-align: center;
   }
 
   .intro h2,
-  .intro p {
+  .intro p,
+  .center p {
     margin: 0;
   }
 
@@ -187,172 +441,362 @@
     margin-top: 10px;
   }
 
+  .progress {
+    width: min(360px, 100%);
+    margin-top: 8px;
+    text-align: left;
+  }
+
+  /* A halo of print dots: the screentone of a manga page. */
   .glow {
     display: grid;
     place-items: center;
-    width: 120px;
-    height: 120px;
+    width: 128px;
+    height: 128px;
     border-radius: 50%;
     color: var(--accent);
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent);
+    background:
+      radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent),
+      radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent) 1.2px, transparent 1.6px) 0 0 / 7px 7px;
+    mask: radial-gradient(closest-side, #000 55%, transparent);
   }
 
-  .body {
+  .bar,
+  .add,
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .bar {
+    padding: 0 28px 8px;
+  }
+
+  .field {
+    flex: 1 1 220px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+  }
+
+  .field:focus-within {
+    border-color: var(--accent);
+  }
+
+  .field input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--text);
+  }
+
+  .shelves {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 10px 28px 40px;
+  }
+
+  .lead {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .shelf h3 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 10px;
+    font-size: 15px;
+  }
+
+  .shelf h3 small {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 12px;
+  }
+
+  .mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 132px;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 2px 2px 12px;
+    scroll-snap-type: x proximity;
+  }
+
+  .manga {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  .manga .cover {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--surface-2);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
+      0 8px 18px -12px rgb(0 0 0 / 0.5);
+    transition:
+      transform 0.35s var(--calm, ease),
+      box-shadow 0.35s var(--calm, ease);
+  }
+
+  .manga:not(.ghost):hover .cover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+      0 14px 24px -14px rgb(0 0 0 / 0.6);
+  }
+
+  .manga img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1.4px) 0 0 / 6px 6px;
+    color: var(--muted);
+    font-family: var(--serif);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .manga .name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .manga small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ghost .cover,
+  .ghost .line {
+    background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)) 0 0 / 300% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  .ghost .line {
+    height: 12px;
+    width: 80%;
+    border-radius: 6px;
+  }
+
+  @keyframes shimmer {
+    to {
+      background-position: -300% 0;
+    }
+  }
+
+  .sources {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 880px;
     padding: 6px 28px 40px;
   }
 
-  /* The engine as a machine plate: a crest, its parts, what it is doing. */
-  .engine {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 16px 20px;
-    max-width: 720px;
-    padding: 24px;
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    background:
-      radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
-      var(--surface);
-    overflow: hidden;
-  }
-
-  .crest {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-    color: var(--accent-text);
-    background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 80%, white), var(--accent));
-    box-shadow: 0 10px 24px -10px var(--accent);
-  }
-
-  .words h2 {
-    margin: 2px 0 6px;
-    font-family: var(--serif);
-    font-size: 21px;
-  }
-
-  .words p {
-    margin: 0;
-    color: var(--muted);
-    line-height: 1.5;
-  }
-
-  .parts,
-  .engine > :global(.download-progress),
-  .engine > .big,
-  .buttons,
-  .engine > .error {
-    grid-column: 1 / -1;
-  }
-
-  .parts {
+  .lists {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: 10px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background:
+      radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+      var(--surface);
   }
 
-  .parts li {
+  .lists h2 {
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-size: 19px;
+  }
+
+  .lists .hint {
+    margin: 0;
+  }
+
+  .list {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 2px;
+    gap: 10px;
+    padding: 8px 4px;
     border-top: 1px solid var(--border);
+    color: var(--muted);
   }
 
-  .parts li > span:nth-child(2) {
+  .list span {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
   }
 
-  .parts small {
+  .list strong {
+    color: var(--text);
+  }
+
+  .list small {
+    font-size: 12px;
+  }
+
+  .extensions {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .extensions li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    transition: border-color 0.3s var(--calm, ease);
+  }
+
+  .extensions li.added {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+
+  .extensions .mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .what strong,
+  .what small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .what small {
     color: var(--muted);
     font-size: 12px;
   }
 
-  .parts .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-
-  .size {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .big {
-    justify-self: start;
+  .extensions button {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
+    gap: 5px;
+    flex: none;
+    padding: 5px 11px;
+    font-size: 12px;
   }
 
-  .run {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+  .added-mark {
+    color: var(--accent);
   }
 
-  .run strong {
-    color: var(--text);
-  }
-
-  .pulse {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--muted);
-  }
-
-  .running .pulse {
-    background: #3fae6a;
-    box-shadow: 0 0 0 0 color-mix(in srgb, #3fae6a 60%, transparent);
-    animation: beat 2.4s var(--calm, ease) infinite;
-  }
-
-  .starting .pulse {
-    background: var(--accent);
-    animation: blink 1s ease-in-out infinite alternate;
-  }
-
-  @keyframes beat {
-    to {
-      box-shadow: 0 0 0 12px transparent;
-    }
-  }
-
-  @keyframes blink {
-    to {
-      opacity: 0.3;
-    }
-  }
-
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .buttons button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .buttons .danger {
-    margin-left: auto;
+  /* Hovering "Added" shows it is also the way back. */
+  .added-mark:hover,
+  .added-mark:focus-visible {
     color: var(--danger);
+  }
+
+  .none {
+    grid-column: 1 / -1;
+    padding: 20px;
+    border: none !important;
+    background: none !important;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .more {
+    align-self: center;
+  }
+
+  .spinner {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .spinner.small {
+    width: 16px;
+    height: 16px;
+    margin: 0 8px;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .error {
@@ -360,9 +804,28 @@
     color: var(--danger);
   }
 
+  .bin {
+    padding: 6px;
+  }
+
+  @container manga (max-width: 640px) {
+    header,
+    .bar,
+    .shelves,
+    .sources {
+      padding-inline: 16px;
+    }
+
+    .row {
+      grid-auto-columns: 112px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .pulse {
-      animation: none !important;
+    .ghost .cover,
+    .ghost .line,
+    .spinner {
+      animation: none;
     }
   }
 </style>

@@ -476,6 +476,39 @@ export interface MangaEngine {
   error: string | null
 }
 
+/** A list of manga extensions that the user added, by its address. */
+export interface MangaList {
+  name: string
+  indexUrl: string
+}
+
+export interface MangaExtension {
+  pkgName: string
+  name: string
+  lang: string
+  isNsfw: boolean
+  isInstalled: boolean
+  hasUpdate: boolean
+  iconUrl: string
+  versionName: string
+}
+
+export interface MangaSource {
+  id: string
+  name: string
+  lang: string
+  displayName: string
+  iconUrl: string
+  isNsfw: boolean
+}
+
+export interface MangaFound {
+  id: number
+  title: string
+  thumbnailUrl: string | null
+  author: string | null
+}
+
 /** A download service with a folder of its own. */
 export type FolderService = 'gutenberg' | 'librivox' | 'catalog'
 
