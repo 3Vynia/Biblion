@@ -169,7 +169,7 @@
       const ok = await confirm({
         title: tr('Look this book up online?'),
         message:
-          tr('Biblion will send its title, author and ISBN to Open Library (openlibrary.org) and AniList (anilist.co), and nothing else. You can turn this off any time in Settings, under Privacy & online.'),
+          tr('Biblion will send its title, author and ISBN to Open Library (openlibrary.org) and AniList (anilist.co), and nothing else. You can turn this off any time in Settings, under Online services.'),
         confirmLabel: tr('Turn on and search'),
       })
       if (!ok) return

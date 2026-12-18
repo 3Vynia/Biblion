@@ -56,7 +56,7 @@ test('a catalog is added, browsed, searched and its books downloaded; nothing go
 test('catalogs have their own switch under Privacy, off at first', async ({ page }) => {
   await page.goto('/dev/mock.html')
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Privacy & online', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Online services', exact: true }).click()
   const on = page.getByRole('switch', { name: 'Open book catalogs' })
   await expect(on).not.toBeChecked()
 })

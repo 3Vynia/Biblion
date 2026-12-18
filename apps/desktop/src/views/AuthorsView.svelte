@@ -54,7 +54,6 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div class="titles">
-      <span class="subtitle">{tr('Browse')}</span>
       <h1>{tr('Authors')}</h1>
     </div>
     <span class="count">{total !== null ? trn(total, '{n} author', '{n} authors') : ''}</span>
@@ -94,14 +93,6 @@
     align-items: center;
     gap: 14px;
     padding: 22px 28px 10px;
-  }
-
-  .subtitle {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
   }
 
   h1 {

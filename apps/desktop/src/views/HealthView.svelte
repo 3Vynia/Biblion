@@ -13,6 +13,7 @@
   import { FORMAT_LABEL, formatBytes, formatCount, formatDate } from '../lib/format'
   import { library } from '../lib/library.svelte'
   import { ms, rise } from '../lib/motion'
+  import { nav } from '../lib/nav.svelte'
   import type { DuplicateGroup, DuplicateKind, HealthBook, HealthCounts, ProblemKind } from '../lib/types'
 
   type Tab = 'duplicates' | ProblemKind
@@ -236,7 +237,7 @@
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
-    <span class="subtitle">{tr('Maintenance')}</span>
+    <button class="ghost back" onclick={() => nav.jump({ name: 'settings', panel: 'library' })}><Icon name="chevron-left" size={15} /> {tr('Settings')}</button>
     <h1>{tr('Library health')}</h1>
   </header>
 
@@ -405,12 +406,12 @@
     padding: 22px 28px 48px;
   }
 
-  .subtitle {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 4px -8px;
+    color: var(--muted);
   }
 
   h1 {

@@ -65,7 +65,7 @@ test('dictionaries are listed and removing one asks first; online lookups start 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dictionary' }).click()
   await expect(page.getByText('No offline dictionaries yet.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Privacy & online' }).last().click()
+  await page.getByRole('button', { name: 'Online services' }).last().click()
   const online = page.getByRole('switch', { name: /Look words up online/ })
   await expect(online).not.toBeChecked()
   await page.getByText('Look words up online').click()
@@ -121,14 +121,14 @@ test('books added in quick succession are announced together', async ({ page }) 
 test('settings are grouped and can be searched', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const index = page.getByRole('navigation', { name: 'Settings sections' })
-  await expect(index.locator('.group')).toHaveText(['General', 'While you read', 'Your data', 'Help'])
+  await expect(index.getByRole('button')).toHaveText(['Appearance', 'Library', 'Reading', 'Online services', 'Keyboard', 'About'])
 
   // "/" searches the settings while they are open.
   await page.locator('h1').click()
   await page.keyboard.press('/')
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeFocused()
   await page.keyboard.type('wiktionary')
-  await expect(index.getByRole('button')).toHaveText(['Privacy & online'])
+  await expect(index.getByRole('button')).toHaveText(['Online services'])
   await expect(page.locator('#privacy')).toBeVisible()
   await expect(page.locator('#appearance')).toBeHidden()
 
@@ -148,7 +148,7 @@ test('each section says what it is set to', async ({ page }) => {
   await expect(summary).toContainText('watching on')
   await page.getByText('Watch folders for changes').click()
   await expect(summary).toContainText('watching off')
-  await openPanel(page, 'Privacy & online')
+  await openPanel(page, 'Online services')
   await expect(page.locator('#privacy .summary')).toHaveText('Nothing leaves this computer')
   await page.getByText('Look words up online').click()
   await expect(page.locator('#privacy .summary')).toHaveText('Only single words go online, to Wiktionary')
@@ -173,8 +173,7 @@ test('one panel at a time, and links open the right one', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const index = page.getByRole('navigation', { name: 'Settings sections' })
   for (const [name, id] of [['Ambience', 'ambience'], ['Backup', 'backup'], ['About', 'about'], ['Library', 'library']]) {
-    await index.getByRole('button', { name, exact: true }).click()
-    await expect(index.locator('[aria-current="true"]')).toHaveText(name)
+    await openPanel(page, name)
     await expect(page.locator('.scroller > section:visible')).toHaveCount(1)
     await expect(page.locator(`#${id}`)).toBeVisible()
   }
@@ -187,7 +186,7 @@ test('one panel at a time, and links open the right one', async ({ page }) => {
 
   // Picking a panel ends a search.
   await page.getByRole('searchbox', { name: 'Search settings' }).fill('wiktionary')
-  await index.getByRole('button', { name: 'Privacy & online' }).click()
+  await index.getByRole('button', { name: 'Online services' }).click()
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('')
   await expect(page.locator('#privacy')).toBeVisible()
 })

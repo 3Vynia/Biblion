@@ -18,6 +18,13 @@
   const off = $derived(all.filter((s) => isOff(s) && s !== section))
   const pinned = $derived(ui.value.pinned.includes(section))
 
+  let strip = $state<HTMLElement>()
+  // In narrow windows the tabs scroll: the open one stays in view.
+  $effect(() => {
+    void section
+    strip?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+
   $effect(() => {
     if (hub) remember(hub, section)
     if (hub === 'discover') void loadServices()
@@ -30,7 +37,7 @@
 
 {#if hub}
   <div class="bar">
-    <nav aria-label={name(hub)}>
+    <nav bind:this={strip} aria-label={name(hub)}>
       {#each tabs as s (s)}
         {#if s === 'authors'}<span class="by">{tr('View by')}</span>{/if}
         {@const count = SECTIONS[s].count?.()}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 import { visit } from './menu'
 
 const saved = (page: Page) =>
@@ -10,7 +11,7 @@ const saved = (page: Page) =>
 async function openAmbience(page: Page) {
   await page.goto('/dev/mock.html')
   await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Ambience', exact: true }).click()
+  await openPanel(page, 'Ambience')
   return page.locator('#ambience')
 }
 

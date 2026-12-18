@@ -132,7 +132,7 @@ test('define a word: offline first, Wiktionary as a fallback', async ({ page }) 
     await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Define' }).click()
   }
   await define()
-  await expect(page.getByRole('dialog', { name: 'Definition of kept' })).toContainText('or turn on online lookups in Privacy & online')
+  await expect(page.getByRole('dialog', { name: 'Definition of kept' })).toContainText('or turn on online lookups in Online services')
   await page.keyboard.press('Escape')
   await page.evaluate(async () => {
     const path = '/src/lib/uiSettings.svelte.ts'

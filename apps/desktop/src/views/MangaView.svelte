@@ -169,7 +169,6 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">{tr('Discover')}</span>
       <h1>{tr('Manga')}</h1>
     </div>
     {#if manga.enabled && manga.ready}
@@ -409,12 +408,6 @@
     justify-content: space-between;
     gap: 12px;
     padding: 22px 28px 14px;
-  }
-
-  .subtitle {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent);
   }
 
   h1 {

@@ -26,7 +26,7 @@ class Voices {
   readonly some = $derived(!!this.packs?.some((p) => p.installed))
   /** Seconds of voice made in each second here, by model, in the last sample. */
   measured = $state<Partial<Record<EngineId, number>>>({})
-  /** Downloading them is allowed, in Privacy & online. */
+  /** Downloading them is allowed, in Online services. */
   enabled = $state(false)
   error = $state<string | null>(null)
   /** A sample is being made or played. */

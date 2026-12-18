@@ -98,7 +98,6 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">{tr('Discover')}</span>
       <h1>{tr('Free books')}</h1>
     </div>
     <div class="segmented" role="radiogroup" aria-label={tr('Source')}>
@@ -260,14 +259,6 @@
     justify-content: space-between;
     gap: 14px;
     padding: 22px 28px 12px;
-  }
-
-  .subtitle {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
   }
 
   h1 {

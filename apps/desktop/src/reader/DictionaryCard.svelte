@@ -95,7 +95,7 @@
         <p class="hint">{tr('The online dictionary could not be reached ({error}).', { error: result.error })}</p>
       {/if}
       <p class="hint">
-        {online ? tr('Add offline dictionaries in Settings → Dictionaries.') : tr('Add offline dictionaries in Settings → Dictionaries, or turn on online lookups in Privacy & online.')}
+        {online ? tr('Add offline dictionaries in Settings → Reading → Dictionaries.') : tr('Add offline dictionaries in Settings → Reading → Dictionaries, or turn on online lookups in Online services.')}
       </p>
     </div>
   {/if}

@@ -64,39 +64,32 @@
     keywords: string
   }
 
-  const GROUPS: { title: string; sections: Section[] }[] = [
-    {
-      title: msg('General'),
-      sections: [
-        { id: 'appearance', label: msg('Appearance'), icon: 'sparkle', keywords: msg('language english translation theme dark light system accent colour color cover size titles captions audiobooks cd disc cassette animations motion sidebar compact') },
-        { id: 'library', label: msg('Library'), icon: 'folder', keywords: msg('folders audiobooks audio listen mp3 m4b scan rescan watch startup new books health duplicates') },
-      ],
-    },
-    {
-      title: msg('While you read'),
-      sections: [
-        { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction pdf djvu scans brightness audiobooks speed yearly goal') },
-        { id: 'voice', label: msg('Read aloud'), icon: 'headphones', keywords: msg('voice voices listen speak tts text to speech narrator speed mystery download languages') },
-        { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup download languages') },
-        { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
-      ],
-    },
-    {
-      title: msg('Your data'),
-      sections: [
-        { id: 'backup', label: msg('Backup'), icon: 'save', keywords: msg('restore export notes markdown automatic copy highlights progress data folder') },
-        { id: 'privacy', label: msg('Privacy & online'), icon: 'globe', keywords: msg('internet network wiktionary online offline open library anilist manga manhwa metadata covers details free gutenberg librivox download') },
-      ],
-    },
-    {
-      title: msg('Help'),
-      sections: [
-        { id: 'keyboard', label: msg('Keyboard'), icon: 'keyboard', keywords: msg('shortcuts keys hotkeys') },
-        { id: 'about', label: msg('About'), icon: 'info', keywords: msg('version licences licenses open source credits') },
-      ],
-    },
+  /** The entries of the index; those with several parts show them as tabs. */
+  const ENTRIES: Section[][] = [
+    [
+      { id: 'appearance', label: msg('Appearance'), icon: 'sparkle', keywords: msg('language english translation theme dark light system accent colour color cover size titles captions audiobooks cd disc cassette animations motion sidebar compact') },
+      { id: 'ambience', label: msg('Ambience'), icon: 'sound', keywords: msg('sound soundscape rain fireplace sea scenes music folder songs shuffle sleep timer page turn volume') },
+    ],
+    [
+      { id: 'library', label: msg('Library'), icon: 'folder', keywords: msg('folders audiobooks audio listen mp3 m4b scan rescan watch startup new books health duplicates') },
+      { id: 'backup', label: msg('Backup'), icon: 'save', keywords: msg('restore export notes markdown automatic copy highlights progress data folder') },
+    ],
+    [
+      { id: 'reading', label: msg('Reading'), icon: 'reading', keywords: msg('font size line spacing margins justify hyphenation theme day sepia night console preview comics manga strip direction pdf djvu scans brightness audiobooks speed yearly goal') },
+      { id: 'voice', label: msg('Read aloud'), icon: 'headphones', keywords: msg('voice voices listen speak tts text to speech narrator speed mystery download languages') },
+      { id: 'dictionaries', label: msg('Dictionaries'), icon: 'define', keywords: msg('define word stardict freedict lookup download languages') },
+    ],
+    [
+      { id: 'privacy', label: msg('Online services'), icon: 'globe', keywords: msg('internet network wiktionary online offline open library anilist manga manhwa metadata covers details free gutenberg librivox download') },
+    ],
+    [
+      { id: 'keyboard', label: msg('Keyboard'), icon: 'keyboard', keywords: msg('shortcuts keys hotkeys') },
+    ],
+    [
+      { id: 'about', label: msg('About'), icon: 'info', keywords: msg('version licences licenses open source credits') },
+    ],
   ]
-  const SECTIONS = GROUPS.flatMap((g) => g.sections)
+  const SECTIONS = ENTRIES.flat()
 
   let scroller = $state<HTMLDivElement>()
   let current = $state<SettingsPanelId>(last)
@@ -117,6 +110,8 @@
   const shown = $derived(new Set(SECTIONS.filter(matches).map((s) => s.id)))
   /** One panel at a time; a search shows every panel that matches. */
   const visible = (id: SettingsPanelId) => (terms.length ? shown.has(id) : current === id)
+
+  const entry = $derived(ENTRIES.find((e) => e.some((s) => s.id === current))!)
 
   function show(id: SettingsPanelId) {
     query = ''
@@ -569,22 +564,28 @@
       {#if !query}<kbd>/</kbd>{/if}
     </label>
     <div class="chips">
-    {#each GROUPS as g (g.title)}
-      {#if g.sections.some((s) => shown.has(s.id))}
-        <span class="group">{tr(g.title)}</span>
-        {#each g.sections.filter((s) => shown.has(s.id)) as s (s.id)}
-          <button class="ghost" class:current={!terms.length && current === s.id} aria-current={!terms.length && current === s.id ? 'true' : undefined} onclick={() => show(s.id)}>
-            <Icon name={s.icon} size={16} />
-            {tr(s.label)}
-          </button>
-        {/each}
-      {/if}
+    {#each terms.length ? SECTIONS.filter((s) => shown.has(s.id)) : ENTRIES.map((e) => e[0]) as s (s.id)}
+      {@const on = !terms.length && entry[0].id === s.id}
+      <button class="ghost" class:current={on} aria-current={on ? 'true' : undefined} onclick={() => show(s.id)}>
+        <Icon name={s.icon} size={16} />
+        {tr(s.label)}
+      </button>
     {/each}
     </div>
     {#if shown.size === 0}<p class="no-match">{tr('No settings match “{query}”.', { query: query.trim() })}</p>{/if}
   </nav>
 
   <div class="scroller" bind:this={scroller}>
+    {#if !terms.length && entry.length > 1}
+      <nav class="parts" aria-label={tr(entry[0].label)}>
+        {#each entry as s (s.id)}
+          <button class:on={current === s.id} aria-current={current === s.id ? 'page' : undefined} onclick={() => show(s.id)}>
+            <Icon name={s.icon} size={14} />
+            {tr(s.label)}
+          </button>
+        {/each}
+      </nav>
+    {/if}
     {#snippet head(id: string, title: string)}
       {@const icon = SECTIONS.find((s) => s.id === id)!.icon}
       <header>
@@ -906,7 +907,7 @@
       <h3>{tr('When a word is not found')}</h3>
       <div class="card">
         <SettingRow label={tr('Online lookups')} description={ui.value.onlineWords ? tr('On: Wiktionary is asked.') : tr('Off: nothing is asked online.')}>
-          <button onclick={() => show('privacy')}>{tr('Privacy & online')}</button>
+          <button onclick={() => show('privacy')}>{tr('Online services')}</button>
         </SettingRow>
       </div>
     </section>
@@ -988,7 +989,7 @@
 
     <!-- Privacy -->
     <section id="privacy" hidden={!visible('privacy')}>
-      {@render head('privacy', tr('Privacy & online'))}
+      {@render head('privacy', tr('Online services'))}
       <p class="hint">
         {tr('Biblion works offline. It has no account and sends no usage data. These are the only things that can reach the internet, and only if you allow them.')}
       </p>
@@ -1174,16 +1175,6 @@
     display: contents;
   }
 
-  .group {
-    margin: 14px 0 4px 10px;
-    font-size: 10.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    opacity: 0.8;
-  }
-
   .no-match {
     margin: 12px 10px;
     font-size: 12.5px;
@@ -1233,6 +1224,36 @@
     overflow-x: hidden;
     overflow-y: auto;
     padding: 22px 36px 80px 12px;
+  }
+
+  /* The parts of an entry, such as Reading: on paper, aloud, dictionaries. */
+  .parts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-bottom: 18px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+
+  .parts button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border: none;
+    border-radius: 9px;
+    background: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .parts button.on {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow);
   }
 
   section {
@@ -1814,10 +1835,6 @@
       overflow-x: auto;
       scrollbar-width: none;
       mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent);
-    }
-
-    .group {
-      display: none;
     }
 
     .index button {

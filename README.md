@@ -154,7 +154,7 @@ left open by mistake.
 
 Biblion works offline. It has no account and sends no usage data. Only these
 things can reach the internet, and all stay off until you turn them on in
-*Settings → Privacy & online*:
+*Settings → Online services*:
 
 - looking up a word on Wiktionary (only that word is sent);
 - searching Open Library and AniList for a book you choose (only the title,

@@ -22,7 +22,7 @@ test('free books ask nothing until a source is turned on', async ({ page }) => {
   // The other source stays off, and Settings shows both.
   await page.getByRole('radio', { name: 'LibriVox' }).click()
   await expect(page.getByRole('button', { name: 'Turn on LibriVox' })).toBeVisible()
-  await openPanel(page, 'Privacy & online')
+  await openPanel(page, 'Online services')
   await expect(page.getByRole('switch', { name: /from Project Gutenberg/ })).toBeChecked()
   await expect(page.getByRole('switch', { name: /from LibriVox/ })).not.toBeChecked()
   await expect(page.locator('#privacy .summary')).toContainText('Project Gutenberg')

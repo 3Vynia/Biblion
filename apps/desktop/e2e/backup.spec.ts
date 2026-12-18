@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPanel } from './settings'
 
 const nextPath = (page: Page, path: string) => page.evaluate((p) => ((window as unknown as { __nextPath?: string }).__nextPath = p), path)
 const calls = (page: Page, cmd: string) =>
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
   await expect(page.getByRole('button', { name: /^Library/ })).toBeVisible()
   await page.keyboard.press('Control+,')
-  await page.getByRole('button', { name: 'Backup', exact: true }).click()
+  await openPanel(page, 'Backup')
 })
 
 test('back up to a file', async ({ page }) => {

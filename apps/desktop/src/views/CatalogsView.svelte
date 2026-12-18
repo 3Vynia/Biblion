@@ -133,7 +133,6 @@
 <div class="screen">
   <header in:rise={{ y: 6 }}>
     <div>
-      <span class="subtitle">{tr('Your servers')}</span>
       <h1>{tr('Catalogs')}</h1>
     </div>
     {#if catalogs.enabled && !adding}
@@ -331,12 +330,6 @@
     justify-content: space-between;
     gap: 14px;
     padding: 22px 28px 14px;
-  }
-
-  .subtitle {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent);
   }
 
   h1 {

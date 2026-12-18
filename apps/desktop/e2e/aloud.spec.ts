@@ -52,7 +52,7 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await expect.poll(async () => (await said(page)).at(-1)?.voice).toBe('af_bella')
 
   // What was downloaded can be seen and removed in one place.
-  await openPanel(page, 'Privacy & online')
+  await openPanel(page, 'Online services')
   const kept = page.locator('#privacy .thing').filter({ hasText: 'Voices,' })
   await expect(kept).toHaveCount(2)
   await page.getByRole('button', { name: 'Remove “Kokoro”' }).click()
@@ -64,7 +64,7 @@ test('the voices are downloaded when asked, and the download can wait', async ({
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove voices' }).click()
   await expect(panel.getByRole('button', { name: 'Download Supertonic 3' })).toBeVisible()
 
-  await openPanel(page, 'Privacy & online')
+  await openPanel(page, 'Online services')
   const allowed = page.getByRole('switch', { name: 'Download voices' })
   await expect(allowed).toBeChecked()
   await page.getByText('Download voices', { exact: true }).click()

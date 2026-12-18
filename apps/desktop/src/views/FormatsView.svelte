@@ -32,7 +32,6 @@
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
-    <span class="subtitle">{tr('Browse')}</span>
     <h1>{tr('Formats')}</h1>
   </header>
   <div class="grid">
@@ -69,14 +68,6 @@
     height: 100%;
     overflow-y: auto;
     padding: 22px 28px 40px;
-  }
-
-  .subtitle {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
   }
 
   h1 {

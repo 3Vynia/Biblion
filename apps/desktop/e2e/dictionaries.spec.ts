@@ -41,7 +41,7 @@ test('dictionaries are downloaded only once it is turned on', async ({ page }) =
   await expect(panel.locator('.folder', { hasText: 'FreeDict deu-eng' })).toBeVisible()
 
   // Privacy says so, and turning it off there hides the list.
-  await openPanel(page, 'Privacy & online')
+  await openPanel(page, 'Online services')
   await expect(page.locator('#privacy .summary')).toContainText('dictionaries')
   await page.locator('#privacy').getByText('Download dictionaries', { exact: true }).click()
   await expect(page.locator('#privacy .summary')).toHaveText('Nothing leaves this computer')

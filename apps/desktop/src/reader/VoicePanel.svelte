@@ -196,7 +196,7 @@
 {#snippet models()}
   <VoiceModels chosen={v.engine} {lang} onpick={(engine) => set({ engine })} />
   {#if voices.some && !voices.enabled}
-    <p class="note off">{tr('To get more voices, turn on “Download voices” in Settings → Privacy & online.')}</p>
+    <p class="note off">{tr('To get more voices, turn on “Download voices” in Settings → Online services.')}</p>
   {/if}
 {/snippet}
 
@@ -210,7 +210,7 @@
     {#if !voices.enabled && !voices.some}
       <div class="enable">
         <button class="start" onclick={() => voices.set(true).catch(() => (voices.error = tr('The setting could not be saved.')))}>{tr('Turn on downloads')}</button>
-        <p class="note">{tr('The voices are downloaded once from Hugging Face, and then work offline. You can turn downloads off again in Settings → Privacy & online.')}</p>
+        <p class="note">{tr('The voices are downloaded once from Hugging Face, and then work offline. You can turn downloads off again in Settings → Online services.')}</p>
       </div>
     {/if}
     {#if voices.some && onstart && !speaker}

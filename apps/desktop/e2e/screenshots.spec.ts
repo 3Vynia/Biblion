@@ -64,9 +64,9 @@ test('online details', async ({ page }) => {
 
 test('ambience', async ({ page }) => {
   await open(page, 'dark')
-  await page.getByRole('button', { name: 'Ambience', exact: true }).click()
+  await openPanel(page, 'Ambience')
   await page.waitForTimeout(1200)
-  await page.getByRole('button', { name: 'Ambience', exact: true }).click()
+  await openPanel(page, 'Ambience')
   await page.locator('#ambience').getByRole('button', { name: 'Rainy library' }).click()
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${OUT}/ambience.png` })
