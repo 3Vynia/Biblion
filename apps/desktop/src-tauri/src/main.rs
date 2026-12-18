@@ -18,6 +18,7 @@ mod online;
 mod openlibrary;
 mod protocols;
 mod sound;
+mod manga;
 mod suwayomi;
 mod settings;
 mod voice;
@@ -257,6 +258,7 @@ fn main() {
             commands::start_manga_engine,
             commands::manga_query,
             commands::manga_image,
+            commands::manga_saved,
             commands::stop_manga_engine,
             commands::remove_manga_engine,
             commands::set_download_folder,

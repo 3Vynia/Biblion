@@ -170,6 +170,8 @@ pub enum Kind {
     Catalog,
     /// The manga engine.
     Suwayomi,
+    /// A manga chapter, by the engine's id; counted in pages.
+    Manga,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -490,6 +492,7 @@ fn clean(item: &Item) {
         Kind::Dictionary => dir.parent().is_some_and(|p| p.ends_with(".download")),
         Kind::Voice => dir.parent().is_some_and(|p| p.ends_with("voices")),
         Kind::Suwayomi => dir.ends_with("suwayomi/download"),
+        Kind::Manga => dir.parent().is_some_and(|p| p.ends_with("manga-pages")),
     };
     if ours && item.state != State::Done {
         let _ = fs::remove_dir_all(dir);

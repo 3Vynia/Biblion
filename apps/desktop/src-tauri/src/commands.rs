@@ -28,6 +28,7 @@ use crate::backup::{self, AutoBackup, BackupSummary};
 use crate::free::{self, FreeDetails, FreeError, FreePage, FreeSources, Source};
 use crate::downloads::{Downloads, Item, Kind, Stop, Work};
 use crate::folders::{self, FolderInfo, Service};
+use crate::manga;
 use crate::freedict;
 use crate::opds::{self, Catalog, CatalogInfo, Feed, Wanted};
 use crate::voice;
@@ -1427,7 +1428,7 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             Kind::Dictionary => s.online_dictionaries.unwrap_or(false),
             Kind::Voice => s.online_voices.unwrap_or(false),
             Kind::Catalog => s.online_catalogs.unwrap_or(false),
-            Kind::Suwayomi => s.online_manga.unwrap_or(false),
+            Kind::Suwayomi | Kind::Manga => s.online_manga.unwrap_or(false),
         }
     };
     if !allowed {
@@ -1449,7 +1450,49 @@ pub fn run_download(state: &AppState, item: &Item, work: &Work) -> Result<Option
             suwayomi::install(state.data_dir(), work.cancel, work.progress)?;
             Ok(None)
         }
+        Kind::Manga => download_chapter(state, &item.id, work),
     }
+}
+
+/// A chapter, page by page through the engine, into the manga folder.
+fn download_chapter(state: &AppState, id: &str, work: &Work) -> Result<Option<BookId>, Stop> {
+    let folder = ready_folder(state, Service::Manga)?;
+    let chapter: i64 = id.parse().map_err(|_| Stop::Failed("Not a chapter".into()))?;
+    let engine = state.engine.clone();
+    engine.touch();
+    let port = engine.start(state.data_dir()).map_err(Stop::Cut)?;
+    watch_engine(&engine);
+    let temp = state.data_dir().join("manga-pages").join(id);
+    let plan = |pages: u64| (work.plan)(temp.clone(), pages);
+    let progress = |n: u64| {
+        engine.touch();
+        (work.progress)(n)
+    };
+    let path = manga::download(port, chapter, &folder, &temp, work.cancel, &plan, &progress).map_err(|e| match e {
+        manga::Fail::Cancelled => Stop::Cancelled,
+        manga::Fail::Cut(e) => Stop::Cut(e),
+        manga::Fail::Failed(e) => Stop::Failed(e),
+    })?;
+    if let Err(e) = manga::remember(state.data_dir(), id, &path) {
+        tracing::warn!("the saved chapter was not noted: {e}");
+    }
+    let root = path.parent().map(Path::to_path_buf).unwrap_or(folder);
+    if let Err(e) = state.lib.scan(&ScanOptions { roots: vec![root], light: true, ..Default::default() }, &|_| {}) {
+        tracing::warn!("the new chapter was not added at once: {e}");
+    }
+    Ok(state.lib.book_at(&path).ok().flatten())
+}
+
+/// Chapters already kept, among these, with their book once in the library.
+#[tauri::command]
+pub fn manga_saved(state: State<'_, AppState>, ids: Vec<String>) -> std::collections::HashMap<String, Option<BookId>> {
+    let saved = manga::saved(state.data_dir());
+    ids.into_iter()
+        .filter_map(|id| {
+            let path = saved.get(&id).filter(|p| p.is_file())?;
+            Some((id, state.lib.book_at(path).ok().flatten()))
+        })
+        .collect()
 }
 
 // ── Manga engine ─────────────────────────────────────────────────────────
@@ -1468,6 +1511,7 @@ pub fn set_online_manga(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
     })?;
     if !on {
         state.downloads.pause_kind(Kind::Suwayomi);
+        state.downloads.pause_kind(Kind::Manga);
         let engine = state.engine.clone();
         std::thread::spawn(move || engine.stop());
     }
@@ -1477,6 +1521,24 @@ pub fn set_online_manga(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
 #[tauri::command]
 pub fn manga_engine(state: State<'_, AppState>) -> suwayomi::Status {
     state.engine.status(state.data_dir())
+}
+
+/// Once started, the engine rests by itself when nothing used it for a while.
+fn watch_engine(engine: &Arc<suwayomi::Engine>) {
+    if !engine.begin_watch() {
+        return;
+    }
+    let engine = engine.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(30));
+        if !engine.running() {
+            break engine.end_watch();
+        }
+        if engine.idle_for() > suwayomi::IDLE {
+            engine.stop();
+            break engine.end_watch();
+        }
+    });
 }
 
 /// Runs `f` with the engine's port, starting it if needed; while it is
@@ -1489,19 +1551,7 @@ async fn with_engine<T: Send + 'static>(state: &State<'_, AppState>, f: impl FnO
     tauri::async_runtime::spawn_blocking(move || {
         engine.touch();
         let port = engine.start(&data).map_err(|e| CmdError::new("engine", e))?;
-        if engine.begin_watch() {
-            let engine = engine.clone();
-            std::thread::spawn(move || loop {
-                std::thread::sleep(Duration::from_secs(30));
-                if !engine.running() {
-                    break engine.end_watch();
-                }
-                if engine.idle_for() > suwayomi::IDLE {
-                    engine.stop();
-                    break engine.end_watch();
-                }
-            });
-        }
+        watch_engine(&engine);
         let out = f(port).map_err(|e| CmdError::new("engine", e));
         engine.touch();
         out

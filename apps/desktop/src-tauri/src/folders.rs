@@ -14,10 +14,11 @@ pub enum Service {
     Gutenberg,
     Librivox,
     Catalog,
+    Manga,
 }
 
 impl Service {
-    pub const ALL: [Service; 3] = [Service::Gutenberg, Service::Librivox, Service::Catalog];
+    pub const ALL: [Service; 4] = [Service::Gutenberg, Service::Librivox, Service::Catalog, Service::Manga];
 
     /// Audiobooks: their folder has to be one of the audiobook folders.
     pub fn audio(self) -> bool {
@@ -31,6 +32,7 @@ impl Service {
             Service::Gutenberg => "Project Gutenberg",
             Service::Librivox => "LibriVox",
             Service::Catalog => "Catalogs",
+            Service::Manga => "Manga",
         }
     }
 }
