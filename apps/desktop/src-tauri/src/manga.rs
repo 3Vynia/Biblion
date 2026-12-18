@@ -77,15 +77,21 @@ fn says_only_number(name: &str, n: &str) -> bool {
     name.is_empty() || rest == n || rest.trim_start_matches('0') == n
 }
 
-/// "Capítulo 12", or "Capítulo 12 - The Hawk": the same for every source.
+/// "Solo Leveling - Capítulo 12", or "… - Capítulo 12 - The Hawk": in the
+/// library each chapter says which series it belongs to.
 pub fn title(c: &Chapter) -> String {
     let n = number(c.chapter_number);
     let name = c.name.trim();
-    if n.is_empty() {
-        return name.to_string();
-    }
+    let series = c.manga.title.trim();
     let word = chapter_word(c.manga.source.as_ref().map_or("", |s| s.lang.as_str()));
-    if says_only_number(name, &n) { format!("{word} {n}") } else { format!("{word} {n} - {name}") }
+    let chapter = if n.is_empty() {
+        name.to_string()
+    } else if says_only_number(name, &n) {
+        format!("{word} {n}")
+    } else {
+        format!("{word} {n} - {name}")
+    };
+    if series.is_empty() { chapter } else { format!("{series} - {chapter}") }
 }
 
 /// `folder/Series/Series - Chapter 012 - Name.cbz`: the series and the
@@ -269,7 +275,7 @@ mod tests {
         let x = comic_info(&chapter(3.5, "The Hawk"), 20);
         assert!(x.contains("<Series>Berserk: The Black</Series>"));
         assert!(x.contains("<Number>3.5</Number>"));
-        assert!(x.contains("<Title>Chapter 3.5 - The Hawk</Title>"));
+        assert!(x.contains("<Title>Berserk: The Black - Chapter 3.5 - The Hawk</Title>"));
         assert!(x.contains("<Translator>Team &lt;A&amp;B&gt;</Translator>"));
         assert!(x.contains("<Genre>Action, Dark</Genre>"));
         assert!(x.contains("<PageCount>20</PageCount>"));
