@@ -27,9 +27,6 @@
     { section: 'home' },
     { hub: 'library', label: tr('Library'), icon: 'books' },
     { hub: 'mine', label: tr('My reading'), icon: 'reading' },
-    { section: 'collections' },
-    { section: 'notes' },
-    { section: 'stats' },
     { hub: 'discover', label: tr('Discover'), icon: 'globe' },
   ])
 
@@ -45,9 +42,8 @@
     if (opened === 'discover') void loadServices()
   })
 
+  /** Services that are off stay in their place, a step from being on. */
   const isOff = (s: Section) => SECTIONS[s].on?.() === false
-  /** Services that are off wait at the end, a step from being on. */
-  const children = (h: Hub): Section[] => [...HUBS[h]].sort((a, b) => Number(isOff(a) && a !== section) - Number(isOff(b) && b !== section))
 
   async function pressHub(e: MouseEvent, h: Hub, label: string) {
     if (collapsed) {
@@ -58,7 +54,7 @@
         x: box.right + 10,
         y: box.top - 4,
         title: label,
-        items: children(h).map((s) => ({ label: tr(SECTIONS[s].label), icon: SECTIONS[s].icon, checked: s === section, run: () => openSection(s) })),
+        items: HUBS[h].map((s) => ({ label: tr(SECTIONS[s].label), icon: SECTIONS[s].icon, checked: s === section, run: () => openSection(s) })),
       }
     } else if (hub === h) opened = opened === h ? null : h
     else {
@@ -126,7 +122,7 @@
       {:else}
         {@const h = entry.hub}
         {@const open = opened === h && !collapsed}
-        {@const list = children(h)}
+        {@const list = HUBS[h] as readonly Section[]}
         {@const at = hub === h ? list.indexOf(section!) : -1}
         <div class="hub" class:open>
           <button
@@ -166,9 +162,7 @@
                     oncontextmenu={(e) => sectionMenu(e, s)}
                   >
                     <span class="label">{tr(SECTIONS[s].label)}</span>
-                    {#if s === 'downloads' && downloads.moving.length}
-                      <span class="count live">{Math.floor(downloads.fraction * 100)}%</span>
-                    {:else if off}<Icon name="plus" size={13} />
+                    {#if off}<Icon name="plus" size={13} />
                     {:else if count}<span class="count" class:live={s === 'reading'}>{formatCount(count)}</span>{/if}
                   </button>
                 {/each}
@@ -201,21 +195,20 @@
         {/if}
       </div>
     {/if}
-    <!-- Unless the open group shows them already. -->
-    {#if unfinished && (collapsed || opened !== 'discover')}
-      <button
-        class="item"
-        aria-label={collapsed ? tr('Downloads') : undefined}
-        title={collapsed ? tr('Downloads') : undefined}
-        onclick={() => nav.jump({ name: 'downloads' })}
-      >
-        {#if downloads.moving.length}<ProgressRing value={downloads.fraction} size={18} stroke={2.5} label={false} />{:else}<Icon name="save" size={18} />{/if}
-        {#if !collapsed}
-          <span class="label">{tr('Downloads')}</span>
-          {#if downloads.moving.length}<span class="count">{Math.floor(downloads.fraction * 100)}%</span>{/if}
-        {/if}
-      </button>
-    {/if}
+    <button
+      class="item"
+      class:active={section === 'downloads'}
+      aria-current={section === 'downloads' ? 'page' : undefined}
+      aria-label={collapsed ? tr('Downloads') : undefined}
+      title={collapsed ? tr('Downloads') : undefined}
+      onclick={() => openSection('downloads')}
+    >
+      {#if downloads.moving.length}<ProgressRing value={downloads.fraction} size={18} stroke={2.5} label={false} />{:else}<Icon name="save" size={18} />{/if}
+      {#if !collapsed}
+        <span class="label">{tr('Downloads')}</span>
+        {#if downloads.moving.length}<span class="count live">{Math.floor(downloads.fraction * 100)}%</span>{:else if unfinished}<span class="count live">{formatCount(downloads.items.filter((d) => d.state !== 'done').length)}</span>{/if}
+      {/if}
+    </button>
     {#if scan.running}
       <button class="item scanning" onclick={() => nav.jump({ name: 'settings', panel: 'library' })} title={scanLabel}>
         <span class="spinner" aria-hidden="true"></span>

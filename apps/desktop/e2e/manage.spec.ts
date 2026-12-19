@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { visit } from './menu'
 
 type Win = { __calls: { cmd: string; args: Record<string, unknown> }[]; __nextPath?: string }
 const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Win).__calls.filter((x) => x.cmd === c).map((x) => x.args), cmd)
@@ -109,7 +110,7 @@ test('copying waits for a folder', async ({ page }) => {
 test('back and forward with the mouse and the touchpad', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1 })
   const library = await heading.textContent()
-  await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('button', { name: 'Collections' }).click()
+  await visit(page, 'Library', 'Collections')
   await expect(heading).not.toHaveText(library!)
   const side = (button: number) => page.evaluate((b) => window.dispatchEvent(new MouseEvent('mouseup', { button: b, cancelable: true })), button)
   await side(3)

@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function createCollection(page: Page, name: string) {
-  await page.getByRole('button', { name: /Collections/ }).click()
+  await visit(page, 'Library', 'Collections')
   await page.getByRole('button', { name: 'New collection' }).click()
   await page.getByPlaceholder('Collection name').fill(name)
   await page.getByRole('button', { name: 'Create' }).click()
@@ -79,7 +79,7 @@ test('the compact sidebar centres its icons and has no folders button', async ({
   const sidebar = page.locator('.sidebar')
   await expect.poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBe(68)
   const centre = await sidebar.evaluate((el) => el.getBoundingClientRect().width / 2)
-  for (const name of ['Home', 'Collections', 'Settings', 'Show sidebar']) {
+  for (const name of ['Home', 'Library', 'Downloads', 'Settings', 'Show sidebar']) {
     const box = (await page.getByRole('button', { name, exact: true }).locator('svg').boundingBox())!
     expect(Math.abs(box.x + box.width / 2 - centre)).toBeLessThanOrEqual(1.5)
   }
@@ -96,7 +96,7 @@ test('books can be taken out of a collection, after confirming', async ({ page }
   await expect(page.locator('.books .count')).toHaveText('3 books')
 
   // Collection cards stay clean: no edit buttons on hover.
-  await page.getByRole('button', { name: /Collections/ }).click()
+  await visit(page, 'Library', 'Collections')
   await expect(page.getByRole('button', { name: /^(Rename|Delete) / })).toHaveCount(0)
   await page.locator('.tile', { hasText: 'To read' }).click()
 

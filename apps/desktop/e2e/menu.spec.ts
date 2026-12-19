@@ -49,12 +49,18 @@ test('a section can be pinned to the menu and taken out', async ({ page }) => {
   await expect(manga).toHaveCount(1)
 })
 
-test('services that are off wait at the end of Discover until turned on', async ({ page }) => {
-  const list = page.getByRole('group', { name: 'Discover', exact: true }).getByRole('button')
-  await visit(page, 'Discover', 'Downloads')
-  await expect(list.first()).toContainText('Downloads')
+test('every section keeps its place, also the services that are off', async ({ page }) => {
+  const names = () => page.getByRole('group', { name: 'Discover', exact: true }).getByRole('button').allInnerTexts()
   await visit(page, 'Discover', 'Catalogs')
+  const before = await names()
   await page.getByRole('button', { name: 'Turn on catalogs' }).click()
-  await visit(page, 'Discover', 'Downloads')
-  await expect(list.first()).toContainText('Catalogs')
+  await expect(page.getByRole('button', { name: 'Turn on catalogs' })).toHaveCount(0)
+  expect(await names()).toEqual(before)
+  expect(before.map((n) => n.trim())).toEqual(['Free books', 'Free audiobooks', 'Catalogs', 'Manga'])
+})
+
+test('downloads are always at hand', async ({ page }) => {
+  await page.locator('.sidebar').getByRole('button', { name: 'Downloads' }).click()
+  await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible()
+  await expect(page.locator('.sidebar [aria-current="page"]')).toContainText('Downloads')
 })

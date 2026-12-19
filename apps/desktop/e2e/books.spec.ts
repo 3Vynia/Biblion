@@ -75,12 +75,11 @@ test('no runtime errors while browsing', async ({ page }) => {
     ['Library', 'Formats'],
     ['My reading', 'Reading now'],
     ['My reading', 'Finished'],
-    ['Collections'],
-    ['Notes'],
-    ['Stats'],
+    ['Library', 'Collections'],
+    ['My reading', 'Notes'],
+    ['My reading', 'Stats'],
     ['Discover', 'Free books'],
     ['Discover', 'Free audiobooks'],
-    ['Discover', 'Downloads'],
     ['Home'],
   ]
   for (const [entry, tab] of places) {

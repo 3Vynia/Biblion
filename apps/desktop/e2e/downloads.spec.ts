@@ -5,8 +5,6 @@ const offline = (page: Page, on: boolean) => page.evaluate((v) => ((window as un
 
 test('downloads survive a cut, wait in line and can be paused', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  // Nothing to see until there is something.
-  await expect(page.getByRole('button', { name: /^Downloads/ })).toHaveCount(0)
   await visit(page, 'Discover', 'Free books')
   await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
   const about = page.getByRole('complementary', { name: 'About this book' })

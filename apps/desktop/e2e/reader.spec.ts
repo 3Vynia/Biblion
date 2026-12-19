@@ -84,7 +84,7 @@ test('the Notes screen lists, filters, opens and deletes highlights', async ({ p
   await page.getByRole('button', { name: 'Highlight in pink' }).click()
   await page.getByRole('button', { name: 'Back to the library' }).click()
 
-  await page.getByRole('button', { name: /^Notes/ }).click()
+  await visit(page, 'My reading', 'Notes')
   const quote = page.locator('article.quote')
   await expect(quote).toHaveCount(1)
   await expect(quote).toContainText('The keeper kept a lo')

@@ -150,7 +150,7 @@ test('highlights, notes, areas and bookmarks stay on the page and in Notes', asy
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Notes' }).first().click()
+  await visit(page, 'My reading', 'Notes')
   await expect(page.locator('article', { hasText: 'Bookmark' })).toContainText('Page 3')
   await expect(page.locator('article', { hasText: 'Who is it?' })).toContainText('keeper')
   await page.locator('article', { hasText: 'Bookmark' }).getByTitle('Open the book here').click()

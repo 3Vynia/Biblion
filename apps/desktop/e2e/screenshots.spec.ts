@@ -74,7 +74,7 @@ test('ambience', async ({ page }) => {
 
 test('stats', async ({ page }) => {
   await open(page, 'light')
-  await page.getByRole('button', { name: 'Stats' }).click()
+  await visit(page, 'My reading', 'Stats')
   await page.waitForTimeout(2200)
   await page.screenshot({ path: `${OUT}/stats.png` })
 })

@@ -65,11 +65,11 @@ export type Section =
   | 'downloads'
   | 'settings'
 
-/** The entries of the menu that gather several sections, shown as tabs. */
+/** The entries of the menu that gather several sections, shown as its branches. */
 export const HUBS = {
-  library: ['all', 'audiobooks', 'authors', 'series', 'subjects', 'formats'],
-  mine: ['reading', 'to-read', 'favorites', 'finished'],
-  discover: ['free', 'free-audio', 'catalogs', 'manga', 'downloads'],
+  library: ['all', 'audiobooks', 'collections', 'authors', 'series', 'subjects', 'formats'],
+  mine: ['reading', 'to-read', 'favorites', 'finished', 'notes', 'stats'],
+  discover: ['free', 'free-audio', 'catalogs', 'manga'],
 } as const satisfies Record<string, readonly Section[]>
 
 export type Hub = keyof typeof HUBS

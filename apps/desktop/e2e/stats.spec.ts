@@ -3,7 +3,7 @@ import { visit } from './menu'
 
 test('the stats screen shows a month, a week or a year, and goals', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Stats', exact: true }).click()
+  await visit(page, 'My reading', 'Stats')
   await expect(page.getByRole('heading', { name: 'Reading stats', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.month-big .mday').first()).toBeVisible()
@@ -38,7 +38,7 @@ test('the stats screen shows a month, a week or a year, and goals', async ({ pag
 
 test('reading time can be put right, asking first', async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('button', { name: 'Stats', exact: true }).click()
+  await visit(page, 'My reading', 'Stats')
   await page.getByRole('button', { name: 'Year', exact: true }).click()
   const before = await page.locator('.hero').getAttribute('aria-label')
   await page.getByRole('button', { name: 'Correct time' }).click()
