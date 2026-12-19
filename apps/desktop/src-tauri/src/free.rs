@@ -42,6 +42,45 @@ pub fn language(code: &str) -> Option<&'static (&'static str, &'static str, &'st
     LANGUAGES.iter().find(|l| l.0 == code)
 }
 
+/// Kinds of books to look through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Topic {
+    Adventure,
+    Mystery,
+    Horror,
+    Scifi,
+    Fantasy,
+    Romance,
+    Humor,
+    Stories,
+    Children,
+    Poetry,
+    Drama,
+    History,
+    Philosophy,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sort {
+    #[default]
+    Popular,
+    Newest,
+    Title,
+}
+
+/// What the user is looking for; everything empty is the most popular.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Search {
+    pub text: String,
+    pub language: String,
+    pub topic: Option<Topic>,
+    pub sort: Sort,
+    pub page: u32,
+}
+
 pub fn is_language(name: &str) -> bool {
     LANGUAGES.iter().any(|l| l.2 == name)
 }
@@ -127,11 +166,11 @@ impl Default for FreeSources {
 
 impl FreeSources {
     /// Matches for the words, or the most popular books when there are none.
-    pub fn search(&self, source: Source, text: &str, lang: &str, page: u32) -> Result<FreePage, NetError> {
-        let words = words(text);
+    pub fn search(&self, source: Source, search: &Search) -> Result<FreePage, NetError> {
+        let words = words(&search.text);
         match source {
-            Source::Gutenberg => self.gutenberg.search(&words, lang, page),
-            Source::Librivox => self.librivox.search(&words, lang, page),
+            Source::Gutenberg => self.gutenberg.search(&words, search),
+            Source::Librivox => self.librivox.search(&words, search),
         }
     }
 
@@ -305,12 +344,12 @@ mod tests {
         let (free, tmp, go) = (FreeSources::default(), tempfile::tempdir().unwrap(), AtomicBool::new(false));
         let lib = biblion_core::Library::open(&tmp.path().join("data")).unwrap();
         for (source, text) in [(Source::Gutenberg, "Galdós marianela"), (Source::Librivox, "Galdós theros")] {
-            let page = free.search(source, text, "es", 0).unwrap();
+            let page = free.search(source, &Search { text: text.into(), language: "es".into(), ..Default::default() }).unwrap();
             println!("{page:#?}");
-            let popular = free.search(source, "", "", 1).unwrap();
+            let popular = free.search(source, &Search { page: 1, ..Default::default() }).unwrap();
             println!("popular, page 2: {} more={} {:?}", popular.items.len(), popular.more, popular.items.first());
             assert!(popular.more && popular.items.len() > 10);
-            assert!(free.search(source, "zzzqqqxxy", "", 0).unwrap().items.is_empty());
+            assert!(free.search(source, &Search { text: "zzzqqqxxy".into(), ..Default::default() }).unwrap().items.is_empty());
 
             let book = free.details(source, &page.items[0].id).unwrap();
             println!("{book:#?}\ncover: {}", free.cover(source, &book.id).unwrap().len());

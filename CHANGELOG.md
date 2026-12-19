@@ -4,6 +4,7 @@
 
 ### New
 
+- **Free books and free audiobooks**, each in its own screen. Once turned on, they open with the most popular and can be filtered by subject and language, and sorted.
 - **Work with many books at once.** Pick them with the select button, <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click for a whole stretch or <kbd>Ctrl</kbd>+<kbd>A</kbd>. Then add them to a collection or to favourites, mark them as finished or not read, or send them to the trash.
 - **Edit many books together**: author, series with its numbers in order, subjects, language and publisher. What you leave empty stays as it was.
 - **Look after the files**: copy books to a folder or a USB drive, move them inside your library or give them tidy names. You see every change before it happens, nothing is overwritten, and moves and new names can be undone.

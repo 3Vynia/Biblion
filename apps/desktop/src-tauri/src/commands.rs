@@ -1520,8 +1520,9 @@ pub fn set_download_folder(app: tauri::AppHandle, state: State<'_, AppState>, se
 }
 
 #[tauri::command]
-pub async fn free_search(state: State<'_, AppState>, source: Source, text: String, language: String, page: u32) -> CmdResult<FreePage> {
-    free(&state, source, move |s| Ok(s.search(source, &text, &language, page.min(200))?)).await
+pub async fn free_search(state: State<'_, AppState>, source: Source, search: free::Search) -> CmdResult<FreePage> {
+    let search = free::Search { page: search.page.min(200), ..search };
+    free(&state, source, move |s| Ok(s.search(source, &search)?)).await
 }
 
 #[tauri::command]

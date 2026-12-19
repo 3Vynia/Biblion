@@ -79,6 +79,7 @@ test('no runtime errors while browsing', async ({ page }) => {
     ['Notes'],
     ['Stats'],
     ['Discover', 'Free books'],
+    ['Discover', 'Free audiobooks'],
     ['Discover', 'Downloads'],
     ['Home'],
   ]

@@ -1,9 +1,10 @@
 <script lang="ts">
   import Select from '../components/Select.svelte'
-  // Finds free books (Project Gutenberg) and audiobooks (LibriVox) and adds
-  // them to the library. Nothing is asked for until a source is turned on and
-  // the user searches; covers are only fetched for the book being looked at.
-  import { tr, trn } from '../lib/i18n.svelte'
+  // Finds free books (Project Gutenberg) or audiobooks (LibriVox), each in a
+  // screen of its own, and adds them to the library. Nothing is asked for until
+  // the source is turned on; then it opens with the most popular. Covers, only
+  // those in sight.
+  import { msg, tr, trn } from '../lib/i18n.svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { onMount } from 'svelte'
   import { asObject } from '../lib/uiSettings.svelte'
@@ -13,21 +14,29 @@
   import { formatBytes, formatDuration, languageName, plainText } from '../lib/format'
   import DownloadProgress from '../components/DownloadProgress.svelte'
   import { downloads } from '../lib/downloads.svelte'
-  import { free, SOURCES } from '../lib/free.svelte'
+  import { free, SOURCES, TOPICS } from '../lib/free.svelte'
   import { rise } from '../lib/motion'
   import { nav } from '../lib/nav.svelte'
-  import type { BookId, FreeBook, FreeDetails, FreeSource } from '../lib/types'
+  import type { BookId, FreeBook, FreeDetails, FreeQuery, FreeSource } from '../lib/types'
 
   interface Props {
+    source: FreeSource
     onopen: (id: BookId) => void
   }
 
-  let { onopen }: Props = $props()
+  let { source, onopen }: Props = $props()
 
+  const SORTS: { value: FreeQuery['sort']; label: string }[] = [
+    { value: 'popular', label: msg('Most popular') },
+    { value: 'newest', label: msg('Newest||books') },
+    { value: 'title', label: msg('Title') },
+  ]
   const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'fi', 'ru', 'zh', 'la', 'ca']
 
-  const info = $derived(SOURCES.find((s) => s.id === free.source)!)
-  const isOn = $derived(free.on.includes(free.source))
+  const info = $derived(SOURCES.find((s) => s.id === source)!)
+  const find = $derived(free.searches[source])
+  const audio = $derived(source === 'librivox')
+  const isOn = $derived(free.on.includes(source))
 
   let picked = $state<FreeBook | null>(null)
   let details = $state<FreeDetails | null>(null)
@@ -36,30 +45,29 @@
   let field = $state<HTMLInputElement>()
 
   /** LibriVox has audiobooks, shown the way chosen in Settings. */
-  const drawn = $derived(asObject(free.source === 'librivox'))
-  const cover = $derived(picked && free.cover(free.source, picked.id))
-  const download = $derived(picked ? downloads.find(free.source, picked.id) : undefined)
+  const drawn = $derived(asObject(audio))
+  const cover = $derived(picked && free.cover(source, picked.id))
+  const download = $derived(picked ? downloads.find(source, picked.id) : undefined)
   const ownedId = $derived(download?.book ?? details?.owned ?? null)
 
   /** Only the books on screen (or about to be) ask for their cover. */
   function coverInSight(node: HTMLElement, id: string) {
-    const source = free.source
+    const from = source
     const observer = new IntersectionObserver(
-      ([e]) => (e.isIntersecting ? free.wantCover(source, id) : free.skipCover(source, id)),
+      ([e]) => (e.isIntersecting ? free.wantCover(from, id) : free.skipCover(from, id)),
       { rootMargin: '120px' },
     )
     observer.observe(node)
     return {
       destroy() {
         observer.disconnect()
-        free.skipCover(source, id)
+        free.skipCover(from, id)
       },
     }
   }
 
   async function pick(b: FreeBook) {
-    const source = free.source
-    const still = () => picked?.id === b.id && free.source === source
+    const still = () => picked?.id === b.id
     picked = b
     details = detailsError = null
     try {
@@ -71,15 +79,22 @@
     }
   }
 
+  /** Everything by an author. */
+  function more(author: string) {
+    find.text = author
+    find.topic = null
+    search()
+  }
+
   function unpick() {
     picked = null
   }
 
-  async function turnOn(source: FreeSource) {
+  async function turnOn() {
     turnError = null
     try {
       await free.turn(source, true)
-      free.show(source)
+      find.begin()
       setTimeout(() => field?.focus())
     } catch (e) {
       turnError = errorMessage(e)
@@ -89,24 +104,25 @@
   function search(e?: Event) {
     e?.preventDefault()
     unpick()
-    free.search()
+    find.search()
   }
 
-  onMount(() => void free.load())
+  onMount(() => void free.load().then(() => isOn && find.begin()))
+
+  const filtered = $derived(!!(find.text || find.topic || find.language))
+  function reset() {
+    find.text = find.language = ''
+    find.topic = null
+    search()
+  }
 </script>
 
 <div class="screen">
   <header in:rise={{ y: 6 }}>
+    <span class="stamp" aria-hidden="true"><Icon name={audio ? 'headphones' : 'reading'} size={22} /></span>
     <div>
-      <h1>{tr('Free books')}</h1>
-    </div>
-    <div class="segmented" role="radiogroup" aria-label={tr('Source')}>
-      {#each SOURCES as s (s.id)}
-        <button role="radio" aria-checked={free.source === s.id} class:on={free.source === s.id} onclick={() => (unpick(), free.show(s.id))}>
-          <Icon name={s.id === 'librivox' ? 'headphones' : 'reading'} size={14} />
-          {s.name}
-        </button>
-      {/each}
+      <h1>{tr(info.title)}</h1>
+      <p>{info.name} · {tr(info.what)}</p>
     </div>
   </header>
 
@@ -115,54 +131,67 @@
       <div class="glow"><Icon name={info.id === 'librivox' ? 'headphones' : 'reading'} size={40} strokeWidth={1.4} /></div>
       <h2>{info.name}</h2>
       <p>{tr(info.what)}</p>
-      <p class="hint">{tr(info.sends)} {tr('No account, and nothing about you or your library. You can turn it off in Settings.')}</p>
-      <button class="primary" onclick={() => turnOn(info.id)}>{tr('Turn on {name}', { name: info.name })}</button>
+      <p class="hint">{tr(info.sends)} {tr('This screen asks it for a list of books when you open it. No account, and nothing about you or your library. You can turn it off in Settings.')}</p>
+      <button class="primary" onclick={() => turnOn()}>{tr('Turn on {name}', { name: info.name })}</button>
       {#if turnError}<p class="error">{turnError}</p>{/if}
     </div>
   {:else}
     <form onsubmit={search} in:rise={{ y: 6, delay: 40 }}>
       <label class="field">
         <Icon name="search" size={16} />
-        <input bind:this={field} data-view-search bind:value={free.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
+        <input bind:this={field} data-view-search bind:value={find.text} placeholder={tr('Title or author')} aria-label={tr('Title or author')} spellcheck="false" />
       </label>
       <Select
         label={tr('Language')}
-        value={free.language}
+        value={find.language}
         options={[{ value: '', label: tr('Any language') }, ...LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))]}
         onchange={(v) => {
-          free.language = v
-          if (free.shown) search()
+          find.language = v
+          search()
         }}
       />
-      <button class="primary" type="submit" disabled={free.searching}>{free.text.trim() ? tr('Search') : tr('Most popular')}</button>
+      <Select
+        label={tr('Sort')}
+        value={find.sort}
+        options={SORTS.map((o) => ({ ...o, label: tr(o.label) }))}
+        onchange={(v) => {
+          find.sort = v
+          search()
+        }}
+      />
+      <button class="primary" type="submit" disabled={find.searching}>{tr('Search')}</button>
+      <div class="topics" role="radiogroup" aria-label={tr('Subject')}>
+        {#each [{ id: null, label: msg('Everything') }, ...TOPICS] as t (t.id)}
+          <button type="button" role="radio" aria-checked={find.topic === t.id} class:on={find.topic === t.id} onclick={() => ((find.topic = t.id), search())}>{tr(t.label)}</button>
+        {/each}
+      </div>
     </form>
 
     <div class="body" class:split={picked}>
       <div class="results">
-        {#if free.error}
+        {#if find.error}
           <div class="empty">
             <Icon name="globe" size={30} />
-            <p>{free.error}</p>
+            <p>{find.error}</p>
             <button onclick={() => search()}>{tr('Try again')}</button>
           </div>
-        {:else if free.searching && !free.items.length}
+        {:else if !find.items.length && (find.searching || !find.shown)}
           <div class="empty"><span class="spinner" aria-label={tr('Searching')}></span></div>
-        {:else if !free.shown}
-          <div class="empty">
-            <Icon name="sparkle" size={34} strokeWidth={1.3} />
-            <p>{tr('Search for a title or an author, or leave it empty to see the most popular.')}</p>
-          </div>
-        {:else if !free.items.length}
+        {:else if !find.items.length}
           <div class="empty">
             <Icon name="search" size={30} />
             <p>{tr('Nothing found. Try fewer words, or any language.')}</p>
+            {#if filtered}<button class="primary" onclick={reset}>{tr('Clear the filters')}</button>{/if}
+            <div class="authors" role="group" aria-label={tr('Authors to begin with')}>
+              {#each info.authors as a (a)}<button onclick={() => more(a)}>{a}</button>{/each}
+            </div>
           </div>
         {:else}
-          <div class="grid" class:audio={drawn} class:dim={free.searching}>
-            {#each free.items as b, i (b.id)}
-              {@const d = downloads.find(free.source, b.id)}
+          <div class="grid" class:audio={drawn} class:dim={find.searching}>
+            {#each find.items as b, i (b.id)}
+              {@const d = downloads.find(source, b.id)}
               <button class="book" class:on={picked?.id === b.id} onclick={() => pick(b)} in:rise={{ y: 12, delay: (i % 25) * 22 }}>
-                <span class="cover" class:audio-holder={drawn} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(free.source, b.id)} audio={drawn} /></span>
+                <span class="cover" class:audio-holder={drawn} use:coverInSight={b.id}><BookCover title={b.title} author={b.authors[0]} coverKey={null} src={free.cover(source, b.id)} audio={drawn} /></span>
                 <strong>{b.title}</strong>
                 <span class="by">{b.authors.slice(0, 2).join(', ')}</span>
                 {#if d?.state === 'done'}
@@ -175,8 +204,8 @@
               </button>
             {/each}
           </div>
-          {#if free.more}
-            <button class="more" disabled={free.searching} onclick={() => free.search(true)}>{free.searching ? tr('Loading…') : tr('Show more')}</button>
+          {#if find.more}
+            <button class="more" disabled={find.searching} onclick={() => find.search(true)}>{find.searching ? tr('Loading…') : tr('Show more')}</button>
           {/if}
         {/if}
       </div>
@@ -185,11 +214,13 @@
         {#key picked.id}
           <aside aria-label={tr('About this book')} in:rise={{ y: 14 }}>
             <button class="ghost close" onclick={unpick} aria-label={tr('Close')}><Icon name="close" size={16} /></button>
-            <div class="big-cover" class:square={free.source === 'librivox' && !drawn && cover} class:audio-holder={drawn}>
+            <div class="big-cover" class:square={audio && !drawn && cover} class:audio-holder={drawn}>
               {#if drawn}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} src={cover} audio />{:else if cover}<img src={cover} alt="" />{:else}<BookCover title={picked.title} author={picked.authors[0]} coverKey={null} />{/if}
             </div>
             <h2>{details?.title ?? picked.title}</h2>
-            <p class="by">{(details?.authors ?? picked.authors).join(', ')}</p>
+            <p class="by">
+              {#each details?.authors ?? picked.authors as a (a)}<button class="author" title={tr('More by {author}', { author: a })} onclick={() => more(a)}>{a}</button>{/each}
+            </p>
 
             {#if detailsError}
               <p class="error">{detailsError}</p>
@@ -200,7 +231,7 @@
               <p class="facts">
                 {[
                   details.languages.map(languageName).join(', '),
-                  free.source === 'librivox' && details.parts ? trn(details.parts, '{n} chapter', '{n} chapters') : '',
+                  audio && details.parts ? trn(details.parts, '{n} chapter', '{n} chapters') : '',
                   picked.duration ? formatDuration(picked.duration * 1000) : '',
                   details.size ? formatBytes(details.size) : '',
                 ]
@@ -210,8 +241,8 @@
 
               {#if ownedId !== null}
                 <button class="primary wide" onclick={() => ownedId !== null && onopen(ownedId)}>
-                  <Icon name={free.source === 'librivox' ? 'headphones' : 'reading'} size={16} />
-                  {free.source === 'librivox' ? tr('Listen') : tr('Read')}
+                  <Icon name={audio ? 'headphones' : 'reading'} size={16} />
+                  {audio ? tr('Listen') : tr('Read')}
                 </button>
               {:else if download?.state === 'done'}
                 <p class="hint">{tr('Downloaded. It will show up in your library after the next scan.')}</p>
@@ -223,7 +254,7 @@
                 <p class="hint">{info.one === 'audiobook' ? tr('Choose a folder for your audiobooks first, under Library in Settings.') : tr('Choose a folder for your books first, under Library in Settings.')}</p>
                 <button class="wide" onclick={() => nav.go({ name: 'settings', panel: 'library' })}>{tr('Open Settings')}</button>
               {:else}
-                <button class="primary wide" onclick={() => details && free.start(free.source, details)}>
+                <button class="primary wide" onclick={() => details && free.start(source, details)}>
                   <Icon name="save" size={16} /> {tr('Add to library')}
                 </button>
                 <p class="where" title={details.path}>{tr('Goes to {path}', { path: details.path })}</p>
@@ -255,44 +286,86 @@
   header {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
+    align-items: center;
     gap: 14px;
     padding: 22px 28px 12px;
   }
 
   h1 {
-    margin: 2px 0 0;
+    margin: 0;
     font-family: var(--serif);
     font-size: 26px;
     font-weight: 600;
   }
 
-  .segmented {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--surface-2);
-  }
-
-  .segmented button {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 14px;
-    border: none;
-    border-radius: 999px;
-    background: none;
-    font-size: 13px;
+  header p {
+    margin: 2px 0 0;
     color: var(--muted);
+    font-size: 13px;
   }
 
-  .segmented button.on {
-    background: var(--surface);
+  .stamp {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .topics {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding-top: 2px;
+  }
+
+  .topics button {
+    padding: 5px 13px;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .topics button.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
     color: var(--text);
     font-weight: 600;
-    box-shadow: var(--shadow);
+  }
+
+  .author {
+    margin-right: 10px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: inherit;
+    text-align: left;
+  }
+
+  .author:hover:not(:disabled) {
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .authors {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 460px;
+    margin-top: 8px;
+  }
+
+  .authors button {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
   }
 
   .intro {

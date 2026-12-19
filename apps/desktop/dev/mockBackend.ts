@@ -1109,7 +1109,13 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'free_cover': {
       const source = args.source as string
       if (!freeSources.includes(source)) throw { code: 'disabled', message: 'This source is turned off in Settings' }
-      if (cmd === 'free_search') return freeBooks(source, args.text as string, args.page as number)
+      if (cmd === 'free_search') {
+        const q = args.search as { text: string; language: string; topic: string | null; page: number }
+        const found = freeBooks(source, q.text, q.page)
+        // Every third book is of any topic.
+        if (q.topic) return { items: found.items.filter((_, i) => i % 3 === 0), more: false }
+        return q.language ? { items: found.items.filter((b) => b.language === q.language), more: false } : found
+      }
       const id = args.id as string
       if (cmd === 'free_cover') return mockCover(Number(id))
       const found = [...freeBooks(source, '', 0).items, ...freeBooks(source, '', 1).items].find((b) => b.id === id)!

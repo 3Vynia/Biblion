@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use roxmltree::{Document, Node};
 
-use crate::free::{is_language, FreeBook, FreeDetails, FreePage, Part};
+use crate::free::{is_language, FreeBook, FreeDetails, FreePage, Part, Search, Sort, Topic};
 use crate::online::{Http, NetError, MAX_COVER_BYTES, MAX_JSON_BYTES};
 
 const SITE: &str = "https://www.gutenberg.org";
@@ -32,13 +32,15 @@ impl Client {
         }
     }
 
-    pub fn search(&self, words: &[String], lang: &str, page: u32) -> Result<FreePage, NetError> {
-        let mut query = words.join(" ");
-        if crate::free::language(lang).is_some() {
-            query = format!("{query} l.{lang}").trim().to_owned();
-        }
-        let start = (page * PAGE + 1).to_string();
-        let mut params = vec![("sort_order", "downloads"), ("start_index", start.as_str())];
+    pub fn search(&self, words: &[String], search: &Search) -> Result<FreePage, NetError> {
+        let query = query(words, search);
+        let start = (search.page * PAGE + 1).to_string();
+        let sort = match search.sort {
+            Sort::Popular => "downloads",
+            Sort::Newest => "release_date",
+            Sort::Title => "title",
+        };
+        let mut params = vec![("sort_order", sort), ("start_index", start.as_str())];
         if !query.is_empty() {
             params.push(("query", &query));
         }
@@ -59,6 +61,30 @@ impl Client {
         let bytes = self.http.get(url, query, MAX_JSON_BYTES)?;
         String::from_utf8(bytes).map_err(|e| NetError::Invalid(NAME, e.to_string()))
     }
+}
+
+/// Plain words, then "s." before words of a subject and "l." before a language.
+fn query(words: &[String], search: &Search) -> String {
+    let mut q = words.to_vec();
+    q.extend(search.topic.map(|t| match t {
+        Topic::Adventure => "s.adventure",
+        Topic::Mystery => "s.detective",
+        Topic::Horror => "s.horror",
+        Topic::Scifi => "s.science s.fiction",
+        Topic::Fantasy => "s.fantasy",
+        Topic::Romance => "s.love",
+        Topic::Humor => "s.humor",
+        Topic::Stories => "s.short s.stories",
+        Topic::Children => "s.juvenile",
+        Topic::Poetry => "s.poetry",
+        Topic::Drama => "s.drama",
+        Topic::History => "s.history",
+        Topic::Philosophy => "s.philosophy",
+    }.to_owned()));
+    if crate::free::language(&search.language).is_some() {
+        q.push(format!("l.{}", search.language));
+    }
+    q.join(" ")
 }
 
 fn check(id: &str) -> Result<(), NetError> {
@@ -165,6 +191,13 @@ mod tests {
     use super::*;
 
     const HEAD: &str = r#"<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/">"#;
+
+    #[test]
+    fn filters_go_in_the_query() {
+        let s = Search { language: "es".into(), topic: Some(Topic::Scifi), ..Default::default() };
+        assert_eq!(query(&["verne".into()], &s), "verne s.science s.fiction l.es");
+        assert_eq!(query(&[], &Search { language: "xx".into(), ..Default::default() }), "");
+    }
 
     #[test]
     fn only_books_are_results() {

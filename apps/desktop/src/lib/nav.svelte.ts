@@ -30,6 +30,7 @@ export type Route =
   | { name: 'formats' }
   | { name: 'health' }
   | { name: 'free' }
+  | { name: 'free-audio' }
   | { name: 'catalogs' }
   | { name: 'manga' }
   | { name: 'downloads' }
@@ -58,6 +59,7 @@ export type Section =
   | 'formats'
   | 'health'
   | 'free'
+  | 'free-audio'
   | 'catalogs'
   | 'manga'
   | 'downloads'
@@ -67,7 +69,7 @@ export type Section =
 export const HUBS = {
   library: ['all', 'audiobooks', 'authors', 'series', 'subjects', 'formats'],
   mine: ['reading', 'to-read', 'favorites', 'finished'],
-  discover: ['free', 'catalogs', 'manga', 'downloads'],
+  discover: ['free', 'free-audio', 'catalogs', 'manga', 'downloads'],
 } as const satisfies Record<string, readonly Section[]>
 
 export type Hub = keyof typeof HUBS

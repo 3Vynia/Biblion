@@ -394,7 +394,9 @@
             {:else if route.name === 'health'}
               <HealthView />
             {:else if route.name === 'free'}
-              <FreeBooksView onopen={openBookId} />
+              <FreeBooksView source="gutenberg" onopen={openBookId} />
+            {:else if route.name === 'free-audio'}
+              <FreeBooksView source="librivox" onopen={openBookId} />
             {:else if route.name === 'catalogs'}
               <CatalogsView onopen={openBookId} />
             {:else if route.name === 'manga'}

@@ -28,6 +28,7 @@ import type {
   DownloadItem,
   DownloadKind,
   FreeDetails,
+  FreeQuery,
   FreeSource,
   LibraryStats,
   NewAnnotation,
@@ -116,8 +117,8 @@ export const api = {
   setOnlineMetadata: (on: boolean) => invoke<void>('set_online_metadata', { on }),
   getFreeSources: () => invoke<FreeSource[]>('get_free_sources'),
   setFreeSource: (source: FreeSource, on: boolean) => invoke<FreeSource[]>('set_free_source', { source, on }),
-  freeSearch: (source: FreeSource, text: string, language: string, page: number) =>
-    invoke<{ items: FreeBook[]; more: boolean }>('free_search', { source, text, language, page }),
+  freeSearch: (source: FreeSource, search: FreeQuery) =>
+    invoke<{ items: FreeBook[]; more: boolean }>('free_search', { source, search }),
   freeDetails: (source: FreeSource, id: string) => invoke<FreeDetails>('free_details', { source, id }),
   freeCover: (source: FreeSource, id: string) => invoke<ArrayBuffer>('free_cover', { source, id }),
   /** Downloads into the library; the book's id, or null until the next scan. */

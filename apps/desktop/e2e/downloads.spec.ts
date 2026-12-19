@@ -9,7 +9,6 @@ test('downloads survive a cut, wait in line and can be paused', async ({ page })
   await expect(page.getByRole('button', { name: /^Downloads/ })).toHaveCount(0)
   await visit(page, 'Discover', 'Free books')
   await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
-  await page.getByRole('button', { name: 'Most popular' }).click()
   const about = page.getByRole('complementary', { name: 'About this book' })
   for (const title of ['Frankenstein', 'Dracula']) {
     await page.locator('.book', { hasText: title }).first().click()

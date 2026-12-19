@@ -448,6 +448,16 @@ export interface FreeBook {
   duration: number | null
 }
 
+export type FreeTopic = 'adventure' | 'mystery' | 'horror' | 'scifi' | 'fantasy' | 'romance' | 'humor' | 'stories' | 'children' | 'poetry' | 'drama' | 'history' | 'philosophy'
+
+export interface FreeQuery {
+  text: string
+  language: string
+  topic: FreeTopic | null
+  sort: 'popular' | 'newest' | 'title'
+  page: number
+}
+
 export interface FreeDetails {
   id: string
   title: string

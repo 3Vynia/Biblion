@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::free::{language, FreeBook, FreeDetails, FreePage, Part};
+use crate::free::{language, FreeBook, FreeDetails, FreePage, Part, Search, Sort, Topic};
 use crate::online::{strings, text, Http, NetError, MAX_COVER_BYTES};
 use crate::openlibrary::iso639_1;
 
@@ -26,10 +26,15 @@ impl Client {
         Self { http: Http::new(NAME, Duration::from_millis(500)), covers: Http::new(NAME, Duration::from_millis(200)) }
     }
 
-    pub fn search(&self, words: &[String], lang: &str, page: u32) -> Result<FreePage, NetError> {
-        let (rows, page) = (PAGE.to_string(), (page + 1).to_string());
-        let q = query(words, lang);
-        let mut params = vec![("q", q.as_str()), ("sort[]", "downloads desc"), ("rows", &rows), ("page", &page), ("output", "json")];
+    pub fn search(&self, words: &[String], search: &Search) -> Result<FreePage, NetError> {
+        let (rows, page) = (PAGE.to_string(), (search.page + 1).to_string());
+        let q = query(words, &search.language, search.topic);
+        let sort = match search.sort {
+            Sort::Popular => "downloads desc",
+            Sort::Newest => "publicdate desc",
+            Sort::Title => "titleSorter asc",
+        };
+        let mut params = vec![("q", q.as_str()), ("sort[]", sort), ("rows", &rows), ("page", &page), ("output", "json")];
         params.extend(["identifier", "title", "creator", "language", "runtime"].map(|f| ("fl[]", f)));
         Ok(parse_search(&self.http.get_json(&format!("{SITE}/advancedsearch.php"), &params)?))
     }
@@ -51,10 +56,29 @@ fn check(id: &str) -> Result<(), NetError> {
 }
 
 /// Every word must be in the title or the author. Words come already clean.
-fn query(words: &[String], lang: &str) -> String {
+fn query(words: &[String], lang: &str, topic: Option<Topic>) -> String {
     let mut q = format!("collection:{COLLECTION} AND mediatype:audio");
     for w in words {
         q += &format!(" AND (title:{w} OR creator:{w})");
+    }
+    if let Some(t) = topic {
+        // Volunteers write the subjects in English or in the book's language.
+        let subjects = match t {
+            Topic::Adventure => "adventure OR aventuras",
+            Topic::Mystery => "mystery OR detective OR misterio",
+            Topic::Horror => "horror OR terror",
+            Topic::Scifi => "\"science fiction\" OR \"ciencia ficción\"",
+            Topic::Fantasy => "fantasy OR fantasía",
+            Topic::Romance => "romance OR love OR amor",
+            Topic::Humor => "humor OR humour OR comedy",
+            Topic::Stories => "\"short stories\" OR cuentos",
+            Topic::Children => "children OR infantil OR fábulas",
+            Topic::Poetry => "poetry OR poesía OR poemas",
+            Topic::Drama => "drama OR play OR teatro",
+            Topic::History => "history OR historia",
+            Topic::Philosophy => "philosophy OR filosofía",
+        };
+        q += &format!(" AND subject:({subjects})");
     }
     if let Some((_, code, name)) = language(lang) {
         q += &format!(" AND language:({code} OR {name})");
@@ -160,9 +184,10 @@ mod tests {
     #[test]
     fn searches_and_results() {
         assert_eq!(
-            query(&["galdós".into(), "miau".into()], "es"),
+            query(&["galdós".into(), "miau".into()], "es", None),
             "collection:librivoxaudio AND mediatype:audio AND (title:galdós OR creator:galdós) AND (title:miau OR creator:miau) AND language:(spa OR Spanish)"
         );
+        assert!(query(&[], "", Some(Topic::Scifi)).ends_with(" AND subject:(\"science fiction\" OR \"ciencia ficción\")"));
         let page = parse_search(&json!({ "response": { "numFound": 51, "start": 0, "docs": [
             { "identifier": "gerona_1105_librivox", "title": "Gerona", "creator": "Benito Pérez Galdós", "language": "spa", "runtime": "6:40:51" },
             { "identifier": "duo", "title": ["Duo"], "creator": ["A", "B"], "language": ["English"] },
