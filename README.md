@@ -38,6 +38,14 @@ screen you are on.
 
 ![The cover grid with a book's details](docs/screenshots/library.png)
 
+### Your files, in order
+
+Pick as many books as you like and add them to a collection, mark them as
+finished or change their author, series or subjects together. Copy books to a
+USB drive, move them between folders or give their files tidy names: you see
+every change before it happens, nothing is overwritten, and moves and new names
+can be undone. Everything is also in the menu of the right button.
+
 ### Comfortable reading
 
 - **EPUB, MOBI and AZW3** with day, sepia, night and console themes, your
@@ -54,6 +62,8 @@ screen you are on.
 - **Comics and manga** (CBZ, CBR, CB7, CBT): single pages, spreads,
   right-to-left, or a long strip.
 - **DjVu**, for scanned books.
+- **Gestures** for the touchpad and the mouse: turn pages, change the size of the
+  text, go back and forward. Each can be tried, changed or turned off.
 
 ![Reading Frankenstein in the sepia theme](docs/screenshots/reader.png)
 
@@ -81,12 +91,20 @@ what you read is never sent anywhere.
 ### Free books, when you ask
 
 Turn on **Project Gutenberg** (classic books) or **LibriVox** (classics read
-aloud by volunteers), search, and add what you like to your library with one
-click. Their rights are checked for the United States; elsewhere, check your
+aloud by volunteers). Each has its own screen, where you browse by subject and
+language or search, and add what you like to your library with one click. Their rights are checked for the United States; elsewhere, check your
 country's law.
 
 Downloads can be paused, and go on from where they were if the connection is
 cut or Biblion is closed.
+
+### Manga, when you ask
+
+Search manga, manhwa and comics on all the sources you choose at once, or open
+one and use its own filters. Download a chapter, a few or a whole series: each
+becomes a comic file in your manga folder, read like any other comic. Biblion
+brings no sources: you add the lists of extensions you want, and the engine that
+does the work, Suwayomi, starts and rests by itself on your computer.
 
 ### Your own catalogs
 
@@ -175,18 +193,20 @@ things can reach the internet, and all stay off until you turn them on in
 - searching and downloading from Project Gutenberg, which is also told the name
   and web page of Biblion, as its rules ask;
 - searching and downloading LibriVox audiobooks, kept at archive.org;
-- browsing and downloading from the OPDS catalogs you add, and only those.
+- browsing and downloading from the OPDS catalogs you add, and only those;
 - downloading the manga engine, [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server)
   (MPL 2.0) from GitHub with its Java, [Eclipse Temurin](https://adoptium.net)
   (GPL 2.0 with the Classpath exception), both checked before use. The engine
-  runs on your computer, listening only there, and only while you use it.
+  runs on your computer, listening only there, and only while you use it. It
+  contacts the lists and sources you add.
 
 Biblion is not affiliated with any of these services.
 
 ## Download
 
 Installers for **Windows** (`.exe`) and **Linux** (`.AppImage`, `.deb`, `.rpm`)
-are on the [releases page](https://github.com/3Vynia/Biblion/releases).
+are on the [releases page](https://github.com/3Vynia/Biblion/releases). On Linux
+you need a system from 2024 on, such as Ubuntu 24.04, Debian 13 or Fedora 40.
 
 > The Windows installer is not signed yet, so Windows may show a SmartScreen
 > warning the first time: choose *More info → Run anyway*.

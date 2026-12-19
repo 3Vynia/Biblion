@@ -22,6 +22,13 @@
 
   const SECTION_NAMES: Record<string, string> = {
     New: msg('New||changes'),
+    Library: msg('Library'),
+    Reading: msg('Reading'),
+    'Read aloud': msg('Read aloud'),
+    Discover: msg('Discover'),
+    Ambience: msg('Ambience'),
+    Stats: msg('Stats'),
+    'And also': msg('And also'),
     Better: msg('Better'),
     Fixed: msg('Fixed'),
     Privacy: msg('Privacy'),

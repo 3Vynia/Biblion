@@ -1,52 +1,75 @@
 # Changelog
 
-## Next
+## 0.3.0 (18 December 2026)
 
-### New
+This version brings manga, natural voices that read to you, and the tools to put your whole library in order.
 
-- **Free books and free audiobooks**, each in its own screen. Once turned on, they open with the most popular and can be filtered by subject and language, and sorted.
+### Library
+
+- **A shorter menu.** Sections are gathered in Library, My reading and Discover, which unfold like the branches of a tree and open where you left them. Pin the ones you use most with the right button. Settings has fewer entries, and Library health is under Settings → Library.
 - **Work with many books at once.** Pick them with the select button, <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click for a whole stretch or <kbd>Ctrl</kbd>+<kbd>A</kbd>. Then add them to a collection or to favourites, mark them as finished or not read, or send them to the trash.
 - **Edit many books together**: author, series with its numbers in order, subjects, language and publisher. What you leave empty stays as it was.
 - **Look after the files**: copy books to a folder or a USB drive, move them inside your library or give them tidy names. You see every change before it happens, nothing is overwritten, and moves and new names can be undone.
 - **A menu on the right button** for books, collections and sections.
+- **Each screen has its own search.** Books, each collection, series and format, authors, series, subjects and notes search only what they show (<kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd>); the whole library is <kbd>Ctrl</kbd>+<kbd>K</kbd>. Names are found by any part and without accents: *guin* finds *Le Guin*, *cortazar* finds *Cortázar*.
+- The library search can stay hidden until you call it, in *Settings → Appearance*.
+- **The Biblion folder.** The first time it opens, Biblion asks where to make its own folder, with `Books`, `Audiobooks`, `Manga` and `Data` inside, and moves its data there. Everything it downloads goes into it; your own library folders, anywhere, stay as they are unless you ask. Settings → Library → *Locations* shows every place with its full path, opens it, and changes it after showing the old and new path; what Biblion downloaded can move along (with reading progress and notes). An unplugged drive is noticed at start instead of starting an empty library.
+- **One list of library folders.** Book and audiobook folders are one list now; each folder says what it holds (books, audiobooks or both), and Biblion's own folders are marked as such.
+
+### Reading
+
+- **Much more to set while reading.** Books of text now have a theme of your own colours, any font on your computer, weight, space between letters, words and paragraphs, indent, margins and the longest line as sliders, warmth and brightness for the evening, pages that slide or not, and what the bar under the page shows, clock included. In the reader they come in tabs; each slider can be put back alone.
+- PDF files, comics and scanned books have contrast besides brightness.
+- *Settings → Reading* has a tab for each kind of book, next to a page that shows what you change as you change it.
 - **Touchpad and mouse gestures**: go back and forward with two fingers or the side buttons, and turn the pages of a book or pinch to change its size. *Settings → Touchpad & mouse* has a place to try them and lets you change or turn off each one.
+
+### Read aloud
+
 - **Read aloud.** Press the headphones while you read a book made of text (<kbd>L</kbd>) and a natural voice reads it to you, marks each sentence and turns the pages. The voice is made on your computer, so your books are never sent anywhere, and the voices are only downloaded when you ask.
 - Three voice models to choose from, each with its clarity, speed and memory in sight: *Supertonic 3* (quick, 31 languages), *Kokoro* (Spanish and English) and *Pocket TTS* (Spanish, English, German, Italian and Portuguese). Each book is read by one that speaks its language.
 - Choose the voice, its speed, the pause between paragraphs, and the language of each book. The *Mystery* style is deep and slow, with an echo, and goes well with the new ambience *Abandoned place*.
 - Select some text and choose *Listen* to start there. The ambience gets quieter while the voice speaks.
+
+### Discover
+
+- **Manga.** A new *Manga* screen searches manga, manhwa and comics on every source you choose at once, starting with what is popular. Open a series to see its story and chapters, and download one, a few (Shift+click ticks a run) or all of them: each chapter becomes a comic file in your manga folder, one folder for each series, and is read in the library like any comic. You add a list of extensions by its address and pick sources by language; those for adults stay hidden unless a switch in Settings shows them. Turning it on downloads the engine that does the work (Suwayomi, with its own Java) once; after that it starts when needed and rests by itself, on your computer only. Off until you turn it on.
+- **Each manga source on its own.** Open a source to see what is popular or new there, search it, and use its own filters: genres to ask for or leave out, kinds, order, status. The search across sources can keep to the languages you pick.
+- **Free books and free audiobooks**, each in its own screen. Once turned on, they open with the most popular and can be filtered by subject and language, and sorted.
+- **Catalogs.** Add the OPDS catalog of a server you use, such as Calibre-Web, Komga, Kavita or Suwayomi, with its login if it asks. Browse its shelves, search it and add its books to your library; they go to *Downloads* like the rest. Biblion brings no catalogs, and they stay off until you turn them on.
 - **Downloads.** Free books, audiobooks, dictionaries and voices now share one screen, where you can pause them, go on or cancel. If the connection is cut, they go on by themselves; if Biblion is closed, they go on when you open it. Nothing starts again from zero, unless the site does not allow it.
+- **A folder for each download service.** Before the first download from Project Gutenberg, LibriVox or a catalog, Biblion asks where it should go and suggests a folder (where earlier downloads already are). Inside, it names everything for you, by author and title. *Settings → Library* shows and changes them; what was downloaded before stays where it is.
+
+### Ambience
+
 - **A new ambience.** Recorded guitar, piano, harp, cello and a soft electric guitar now play pieces that Biblion writes as it goes, each with its own key, chords and tune. Choose who plays, how lively and how big the room is, or ask for another piece.
 - The ambience has a new panel: scenes with their own light, sounds as tiles that fill with their volume, and *Surprise me*, which makes a mix at random.
 - New sounds: birds, stream, wind chimes, purring cat, night train, old record and green noise. They come and go a little, as outside. New scenes: *Forest path*, *Night train*, *Sofa and cat* and *Quiet temple*.
 - Your own music is now read by Biblion itself, so MP3, M4A, FLAC, OGG and WAV play without installing anything. Songs mix into each other, you can move along them, and they can take turns with the instruments.
-- *Settings → Privacy & online* has a switch for downloading voices, off until you turn it on, and a list of everything that was downloaded, to remove what you do not want.
+
+### Stats
+
 - **Reading stats, redone.** See a week, a month or a year. Today has its own ring and streak, the month is a calendar you can read, and the year shows twelve small months that open with a click.
 - **More goals**: minutes a day and pages a week, besides books a year.
 - **Correct reading time**: a book left open all night, or time counted twice, can be changed or removed day by day. Biblion asks before saving.
-- The downloads screen shows the one on its way in large, with how much is left, and the rest in line below.
-- **Much more to set while reading.** Books of text now have a theme of your own colours, any font on your computer, weight, space between letters, words and paragraphs, indent, margins and the longest line as sliders, warmth and brightness for the evening, pages that slide or not, and what the bar under the page shows, clock included. In the reader they come in tabs; each slider can be put back alone.
-- PDF files, comics and scanned books have contrast besides brightness.
-- *Settings → Reading* has a tab for each kind of book, next to a page that shows what you change as you change it.
+
+### And also
+
 - Audiobooks: choose how far back and forward the buttons and arrows go.
-- **Catalogs.** Add the OPDS catalog of a server you use, such as Calibre-Web, Komga, Kavita or Suwayomi, with its login if it asks. Browse its shelves, search it and add its books to your library; they go to *Downloads* like the rest. Biblion brings no catalogs, and they stay off until you turn them on.
-- **A new look for read aloud**: the chosen voice with its own face, voices as tiles, a volume of its own, and tabs in the reader for the voice, the sound and the models.
 - *Settings → About* shows what is new in each version, how Biblion is made and how to help.
-- **Each screen has its own search.** Books, each collection, series and format, authors, series, subjects and notes search only what they show (<kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd>); the whole library is <kbd>Ctrl</kbd>+<kbd>K</kbd>. Names are found by any part and without accents: *guin* finds *Le Guin*, *cortazar* finds *Cortázar*.
-- The library search can stay hidden until you call it, in *Settings → Appearance*.
-- Biblion's own drop-down lists, that show whole names and work with the keyboard.
+- *Settings → Online services* has a switch for downloading voices, off until you turn it on, and a list of everything that was downloaded, to remove what you do not want.
 - Narrow windows: the sidebar keeps to its icons, and Settings, Catalogs and the audiobook player rearrange to fit.
-- Notes light up slowly in their own colour when the pointer is over them.
-- **A folder for each download service.** Before the first download from Project Gutenberg, LibriVox or a catalog, Biblion asks where it should go and suggests a folder (where earlier downloads already are). Inside, it names everything for you, by author and title. *Settings → Library* shows and changes them; what was downloaded before stays where it is.
-- **Manga.** A new *Manga* screen searches manga, manhwa and comics on every source you choose at once, starting with what is popular. Open a series to see its story and chapters, and download one, a few (Shift+click ticks a run) or all of them: each chapter becomes a comic file in your manga folder, one folder for each series, and is read in the library like any comic. You add a list of extensions by its address and pick sources by language; those for adults stay hidden unless a switch in Settings shows them. Turning it on downloads the engine that does the work (Suwayomi, with its own Java) once; after that it starts when needed and rests by itself, on your computer only. Off until you turn it on.
-- **A shorter menu.** Sections are gathered in Library, My reading and Discover, which unfold like the branches of a tree and open where you left them. Pin the ones you use most with the right button. Settings has fewer entries, and Library health is under Settings → Library.
-- **The Biblion folder.** The first time it opens, Biblion asks where to make its own folder, with `Books`, `Audiobooks`, `Manga` and `Data` inside, and moves its data there. Everything it downloads goes into it; your own library folders, anywhere, are only read. Settings → Library → *Locations* shows every place with its full path, opens it, and changes it after showing the old and new path; what Biblion downloaded can move along (with reading progress and notes), and nothing of yours is ever moved. An unplugged drive is noticed at start instead of starting an empty library.
-- **One list of library folders.** Book and audiobook folders are one list now; each folder says what it holds (books, audiobooks or both), and Biblion's own folders are marked as such.
-- **Each manga source on its own.** Open a source to see what is popular or new there, search it, and use its own filters: genres to ask for or leave out, kinds, order, status. The search across sources can keep to the languages you pick.
 
 ### Fixed
 
 - Big downloads no longer fail after half an hour on slow connections.
 - The disc and the cassette of an audiobook slow down and stop where they are, and start again from there, instead of jumping back and shrinking.
+
+### Good to know
+
+- On Linux it now needs a system from 2024 on, such as Ubuntu 24.04, Debian 13 or Fedora 40. Older ones can stay on 0.2.1.
+- Tested on Linux. The Windows installer is built automatically and has not been tried by hand yet.
+- Every touchpad is different: if the gestures feel too quick or too slow, change them in *Settings → Touchpad & mouse*.
+- On Linux, M4B audiobooks need an AAC decoder. The `.deb` and `.rpm` packages recommend one; the AppImage does not include it, so it may play MP3 but not M4B.
 
 ## 0.2.1 (13 December 2026)
 
