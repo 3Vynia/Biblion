@@ -116,7 +116,7 @@ test('going to another section ends the search', async ({ page }) => {
   await visit(page, 'Library', 'Authors')
   await expect(box).toHaveValue('')
   await expect(page.getByRole('heading', { name: 'Authors', level: 1 })).toBeVisible()
-  await expect(sidebar.locator('[aria-current="page"]')).toContainText('Library')
+  await expect(sidebar.locator('[aria-current="page"]')).toContainText('Authors')
 
   // Also with the keyboard, and when picking the section already shown.
   await box.fill('abyss')

@@ -44,7 +44,8 @@ test('deleting a collection needs confirmation and keeps the books', async ({ pa
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete collection' }).click()
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Temporary/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Library/ })).toContainText('3,000')
+  await visit(page, 'Library', 'Books')
+  await expect(page.locator('.books .count')).toHaveText('3,000 books')
 })
 
 test('books can be filtered by subject, language and format', async ({ page }) => {
@@ -113,7 +114,8 @@ test('books can be taken out of a collection, after confirming', async ({ page }
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove from collection' }).click()
   await expect(page.locator('.books .count')).toHaveText('1 book')
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Library/ })).toContainText('3,000')
+  await visit(page, 'Library', 'Books')
+  await expect(page.locator('.books .count')).toHaveText('3,000 books')
 })
 
 test('select all picks every book, Esc leaves selection', async ({ page }) => {

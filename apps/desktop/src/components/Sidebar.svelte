@@ -3,8 +3,9 @@
   import { ui } from '../lib/uiSettings.svelte'
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
-  import { hubOf, nav, sectionOf, type Hub } from '../lib/nav.svelte'
-  import { openHub, openSection, sectionMenu, SECTIONS } from '../lib/sections.svelte'
+  import { HUBS, hubOf, nav, sectionOf, type Hub, type Section } from '../lib/nav.svelte'
+  import { loadServices, openHub, openSection, remember, sectionMenu, SECTIONS } from '../lib/sections.svelte'
+  import { contextMenu } from '../lib/contextMenu.svelte'
   import { library } from '../lib/library.svelte'
   import { formatCount } from '../lib/format'
   import { downloads } from '../lib/downloads.svelte'
@@ -13,70 +14,58 @@
   import { ambience } from '../lib/ambience/store.svelte'
   import { MODES, sceneName } from '../lib/ambience/settings'
 
-  interface Item {
-    id: string
-    label: string
-    icon: IconName
-    open: () => void
-    menu?: (e: MouseEvent) => void
-    count?: number | null
-  }
+  type Entry = { hub: Hub; label: string; icon: IconName } | { section: Section }
 
-  // While search results are shown, no section is the current one. A pinned
-  // section lights up itself; the others light up the entry they are in.
+  // While search results are shown, no section is the current one.
   const section = $derived(nav.searching ? null : sectionOf(nav.route))
-  const active = $derived(!section ? null : section === 'health' ? 'settings' : ui.value.pinned.includes(section) ? section : (hubOf(section) ?? section))
+  const hub = $derived(section && hubOf(section))
   const collapsed = $derived(layout.sidebarCollapsed)
   const unfinished = $derived(downloads.items.some((d) => d.state !== 'done'))
+  const inSettings = $derived(section === 'settings' || section === 'health')
 
-  const hub = (id: Hub, label: string, icon: IconName, count?: number | null): Item => ({ id, label, icon, count, open: () => openHub(id) })
-
-  const groups = $derived<{ title?: string; items: Item[] }[]>([
-    {
-      items: [
-        { id: 'home', label: tr('Home'), icon: 'home', open: () => nav.jump({ name: 'home' }) },
-        hub('library', tr('Library'), 'books', library.stats && library.books + library.audiobooks),
-        hub('mine', tr('My reading'), 'reading', library.counts.reading),
-        { id: 'collections', label: tr('Collections'), icon: 'collection', open: () => nav.jump({ name: 'collections' }), count: library.custom.length || null },
-        { id: 'notes', label: tr('Notes'), icon: 'quote', open: () => nav.jump({ name: 'notes' }), count: library.counts.highlights + library.counts.bookmarks || null },
-        { id: 'stats', label: tr('Stats'), icon: 'chart', open: () => nav.jump({ name: 'stats' }) },
-        hub('discover', tr('Discover'), 'globe'),
-      ],
-    },
-    ...(ui.value.pinned.length
-      ? [
-          {
-            title: tr('Pinned'),
-            items: ui.value.pinned.map((id) => ({ id, label: tr(SECTIONS[id].label), icon: SECTIONS[id].icon, count: SECTIONS[id].count?.(), open: () => openSection(id), menu: (e: MouseEvent) => sectionMenu(e, id) })),
-          },
-        ]
-      : []),
+  const entries = $derived<Entry[]>([
+    { section: 'home' },
+    { hub: 'library', label: tr('Library'), icon: 'books' },
+    { hub: 'mine', label: tr('My reading'), icon: 'reading' },
+    { section: 'collections' },
+    { section: 'notes' },
+    { section: 'stats' },
+    { hub: 'discover', label: tr('Discover'), icon: 'globe' },
   ])
 
-  // Sliding highlight behind the active entry (main list only).
-  let navEl: HTMLElement
-  // Separate values so the effect below only writes them (never reads).
-  let indicatorTop = $state(0)
-  let indicatorHeight = $state(0)
-  let indicatorVisible = $state(false)
-
+  // One group open at a time, so the menu stays short. Arriving at a section
+  // any way (a shortcut, a link, going back) opens its group.
+  let opened = $state<Hub | null>(null)
   $effect(() => {
-    void active
-    void groups
-    void collapsed
-    const update = () => {
-      const el = navEl?.querySelector<HTMLElement>(`[data-section="${active}"]`)
-      indicatorVisible = !!el
-      if (el) {
-        indicatorTop = el.offsetTop
-        indicatorHeight = el.offsetHeight
-      }
-    }
-    update()
-    // Group titles change height when collapsing: measure again once settled.
-    const t = setTimeout(update, 320)
-    return () => clearTimeout(t)
+    if (!section || !hub) return
+    opened = hub
+    remember(hub, section)
   })
+  $effect(() => {
+    if (opened === 'discover') void loadServices()
+  })
+
+  const isOff = (s: Section) => SECTIONS[s].on?.() === false
+  /** Services that are off wait at the end, a step from being on. */
+  const children = (h: Hub): Section[] => [...HUBS[h]].sort((a, b) => Number(isOff(a) && a !== section) - Number(isOff(b) && b !== section))
+
+  async function pressHub(e: MouseEvent, h: Hub, label: string) {
+    if (collapsed) {
+      // Only icons fit: its sections open beside it.
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      if (h === 'discover') await loadServices()
+      contextMenu.current = {
+        x: box.right + 10,
+        y: box.top - 4,
+        title: label,
+        items: children(h).map((s) => ({ label: tr(SECTIONS[s].label), icon: SECTIONS[s].icon, checked: s === section, run: () => openSection(s) })),
+      }
+    } else if (hub === h) opened = opened === h ? null : h
+    else {
+      opened = h
+      void openHub(h)
+    }
+  }
 
   const scanLabel = $derived(
     scan.phase === 'processing' ? tr('Scanning {fraction}%', { fraction: Math.floor((scan.fraction ?? 0) * 100) }) : tr('Looking for books…'),
@@ -110,36 +99,89 @@
     </button>
   {/if}
 
-  <nav bind:this={navEl} aria-label={tr('Sections')}>
-    <div
-      class="indicator"
-      class:visible={indicatorVisible}
-      style:transform="translateY({indicatorTop}px)"
-      style:height="{indicatorHeight}px"
-    ></div>
-    {#each groups as group, gi (gi)}
-      {#if group.title}
-        {#if collapsed}<hr />{:else}<h2>{group.title}</h2>{/if}
+  {#snippet row(id: Section)}
+    {@const info = SECTIONS[id]}
+    {@const count = info.count?.()}
+    <button
+      class="item"
+      class:active={section === id}
+      aria-current={section === id ? 'page' : undefined}
+      aria-label={collapsed ? tr(info.label) : undefined}
+      title={collapsed ? tr(info.label) : undefined}
+      onclick={() => openSection(id)}
+      oncontextmenu={hubOf(id) ? (e) => sectionMenu(e, id) : undefined}
+    >
+      <Icon name={info.icon} size={18} />
+      {#if !collapsed}
+        <span class="label">{tr(info.label)}</span>
+        {#if count}<span class="count">{formatCount(count)}</span>{/if}
       {/if}
-      {#each group.items as item (item.id)}
-        <button
-          class="item"
-          class:active={active === item.id}
-          data-section={item.id}
-          aria-current={active === item.id ? 'page' : undefined}
-          aria-label={collapsed ? item.label : undefined}
-          title={collapsed ? item.label : undefined}
-          onclick={item.open}
-          oncontextmenu={item.menu}
-        >
-          <Icon name={item.icon} size={18} />
+    </button>
+  {/snippet}
+
+  <nav aria-label={tr('Sections')}>
+    {#each entries as entry ('hub' in entry ? entry.hub : entry.section)}
+      {#if 'section' in entry}
+        {@render row(entry.section)}
+      {:else}
+        {@const h = entry.hub}
+        {@const open = opened === h && !collapsed}
+        {@const list = children(h)}
+        {@const at = hub === h ? list.indexOf(section!) : -1}
+        <div class="hub" class:open>
+          <button
+            class="item"
+            class:inside={hub === h}
+            class:active={hub === h && !open}
+            aria-expanded={collapsed ? undefined : open}
+            aria-haspopup={collapsed ? 'menu' : undefined}
+            aria-label={collapsed ? entry.label : undefined}
+            title={collapsed ? entry.label : undefined}
+            onclick={(e) => pressHub(e, h, entry.label)}
+          >
+            <Icon name={entry.icon} size={18} />
+            {#if !collapsed}
+              <span class="label">{entry.label}</span>
+              <span class="chevron"><Icon name="chevronDown" size={15} /></span>
+            {/if}
+          </button>
           {#if !collapsed}
-            <span class="label">{item.label}</span>
-            {#if item.count}<span class="count">{formatCount(item.count)}</span>{/if}
+            <div class="fold" inert={!open}>
+              <div class="branches" role="group" aria-label={entry.label} style:--at={at}>
+                {#if at >= 0}
+                  <span class="card" aria-hidden="true"></span>
+                  <span class="trail" aria-hidden="true"></span>
+                {/if}
+                {#each list as s, i (s)}
+                  {@const count = SECTIONS[s].count?.()}
+                  {@const off = isOff(s) && s !== section}
+                  <button
+                    class="leaf"
+                    class:active={s === section}
+                    class:off
+                    style:--i={i}
+                    aria-current={s === section ? 'page' : undefined}
+                    title={off ? tr('Turned off. Open it to turn it on.') : undefined}
+                    onclick={() => openSection(s)}
+                    oncontextmenu={(e) => sectionMenu(e, s)}
+                  >
+                    <span class="label">{tr(SECTIONS[s].label)}</span>
+                    {#if s === 'downloads' && downloads.moving.length}
+                      <span class="count live">{Math.floor(downloads.fraction * 100)}%</span>
+                    {:else if off}<Icon name="plus" size={13} />
+                    {:else if count}<span class="count" class:live={s === 'reading'}>{formatCount(count)}</span>{/if}
+                  </button>
+                {/each}
+              </div>
+            </div>
           {/if}
-        </button>
-      {/each}
+        </div>
+      {/if}
     {/each}
+    {#if ui.value.pinned.length}
+      {#if collapsed}<hr />{:else}<h2>{tr('Pinned')}</h2>{/if}
+      {#each ui.value.pinned as id (id)}{@render row(id)}{/each}
+    {/if}
   </nav>
 
   <div class="footer">
@@ -159,7 +201,8 @@
         {/if}
       </div>
     {/if}
-    {#if unfinished}
+    <!-- Unless the open group shows them already. -->
+    {#if unfinished && (collapsed || opened !== 'discover')}
       <button
         class="item"
         aria-label={collapsed ? tr('Downloads') : undefined}
@@ -181,8 +224,8 @@
     {/if}
     <button
       class="item"
-      class:active={active === 'settings'}
-      aria-current={active === 'settings' ? 'page' : undefined}
+      class:active={inSettings}
+      aria-current={inSettings ? 'page' : undefined}
       aria-label={collapsed ? tr('Settings') : undefined}
       title={collapsed ? tr('Settings') : undefined}
       onclick={() => nav.jump({ name: 'settings' })}
@@ -195,9 +238,11 @@
 
 <style>
   .sidebar {
+    /* A card above the menu: lighter than it, in light and in dark. */
+    --raised: color-mix(in srgb, var(--surface) 92%, white);
     display: flex;
     flex-direction: column;
-    width: 232px;
+    width: 244px;
     height: 100%;
     padding: 14px 10px 12px;
     background: var(--sidebar);
@@ -270,27 +315,139 @@
   }
 
   nav {
-    position: relative;
     flex: 1;
   }
 
-  .indicator {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    border-radius: 9px;
-    background: var(--accent-soft);
+  /* A group unfolds its sections on branches that grow from its icon. */
+  .chevron {
+    display: grid;
+    transition: transform 320ms var(--ease);
+  }
+
+  .open .chevron {
+    transform: rotate(180deg);
+  }
+
+  .fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 340ms var(--ease);
+  }
+
+  .open .fold {
+    grid-template-rows: 1fr;
+  }
+
+  .branches {
+    --row: 36px;
+    --gap: 4px;
+    --line: color-mix(in srgb, var(--text) 16%, var(--sidebar));
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-height: 0;
+    overflow: hidden;
+    margin-left: 19px;
+    padding: 0 2px 0 17px;
+  }
+
+  .open .branches {
+    margin-bottom: 8px;
+  }
+
+  .leaf {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: var(--row);
+    padding: 0 10px 0 12px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    color: var(--muted);
+    font-size: 13.5px;
+    text-align: left;
     opacity: 0;
+    transform: translateX(-8px);
     transition:
-      transform 320ms var(--ease),
-      height 320ms var(--ease),
-      opacity 160ms ease;
+      opacity 220ms ease,
+      transform 300ms var(--ease),
+      color 160ms ease;
+  }
+
+  .open .leaf {
+    opacity: 1;
+    transform: none;
+    /* One after another, as the branch reaches them. */
+    transition-delay: calc(var(--i) * 32ms), calc(var(--i) * 32ms), 0ms;
+  }
+
+  .open .leaf.off {
+    opacity: 0.7;
+  }
+
+  .leaf::before,
+  .trail {
+    content: '';
+    position: absolute;
+    box-sizing: border-box;
+    width: 15px;
+    border: solid var(--line);
+    border-width: 0 0 1.5px 1.5px;
+    border-bottom-left-radius: 10px;
     pointer-events: none;
   }
 
-  .indicator.visible {
-    opacity: 1;
+  .leaf::before {
+    bottom: 50%;
+    left: -17px;
+    height: calc(var(--row) + var(--gap) + 10px);
+  }
+
+  .leaf:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text);
+  }
+
+  .leaf.active,
+  .leaf.active:hover:not(:disabled) {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .leaf:focus-visible,
+  .item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The way from the group to where you are. */
+  .trail {
+    top: -10px;
+    left: 0;
+    z-index: 1;
+    height: calc(var(--at) * (var(--row) + var(--gap)) + var(--row) / 2 + 10.75px);
+    border-color: var(--accent);
+    transition: height 360ms var(--ease);
+  }
+
+  .card {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    left: 17px;
+    height: var(--row);
+    border-radius: 10px;
+    background: var(--raised);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent),
+      0 2px 6px rgb(0 0 0 / 0.1);
+    transform: translateY(calc(var(--at) * (var(--row) + var(--gap))));
+    transition: transform 360ms var(--ease);
   }
 
   h2 {
@@ -315,14 +472,17 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    height: 38px;
+    height: 40px;
     padding: 0 10px;
-    margin-bottom: 2px;
+    margin-bottom: 6px;
     border: none;
-    border-radius: 9px;
+    border-radius: 10px;
     background: transparent;
     color: var(--muted);
     text-align: left;
+    transition:
+      background 200ms ease,
+      color 200ms ease;
   }
 
   /* The library search, when its bar is hidden: a quiet field-like row. */
@@ -356,18 +516,23 @@
     color: var(--text);
   }
 
-  .item.active {
-    color: var(--accent);
+  .item.inside {
+    color: var(--text);
     font-weight: 600;
   }
 
-  nav .item.active:hover {
-    background: transparent;
-    color: var(--accent);
+  .item.active,
+  .item.active:hover:not(:disabled) {
+    background: var(--raised);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent),
+      0 2px 6px rgb(0 0 0 / 0.1);
+    color: var(--text);
+    font-weight: 600;
   }
 
-  .footer .item.active {
-    background: var(--accent-soft);
+  .item:is(.inside, .active) > :global(svg:first-child) {
+    color: var(--accent);
   }
 
   .label {
@@ -379,18 +544,19 @@
   }
 
   .count {
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    padding: 1px 7px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--text) 7%, transparent);
     color: var(--muted);
+    font-size: 11.5px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 
-  .item.active .count {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    color: var(--accent);
+  /* What is going on now stands out; the rest are quiet numbers. */
+  .count.live {
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--text);
+    font-weight: 600;
   }
 
   .footer {

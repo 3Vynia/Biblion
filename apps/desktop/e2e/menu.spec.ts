@@ -3,43 +3,58 @@ import { visit } from './menu'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
+  await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible()
 })
 
-test('the menu gathers the sections in groups, and opens each where it was left', async ({ page }) => {
+test('groups unfold one at a time, and open where they were left', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Sections', exact: true })
-  await expect(menu.getByRole('button')).toHaveCount(7)
+  const library = menu.getByRole('button', { name: 'Library' })
   await visit(page, 'Library', 'Series')
   await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
-  await visit(page, 'Notes')
-  await expect(page.getByRole('navigation', { name: 'Library', exact: true })).toHaveCount(0)
+  await expect(menu.locator('[aria-current="page"]')).toContainText('Series')
+  await visit(page, 'My reading')
+  await expect(library).toHaveAttribute('aria-expanded', 'false')
   await visit(page, 'Library')
   await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
-  // Pressed again from inside, it goes to its first tab.
-  await visit(page, 'Library')
-  await expect(page.getByRole('heading', { name: 'Books', level: 1 })).toBeVisible()
+  // Pressed again from inside, it only folds.
+  await library.click()
+  await expect(library).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
+})
+
+test('arriving at a section from elsewhere unfolds its group', async ({ page }) => {
+  await page.keyboard.press('Control+2')
+  await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('button', { name: 'Library' })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('with only icons, a group shows its sections beside it', async ({ page }) => {
+  await page.keyboard.press('Control+b')
+  await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('button', { name: 'Library' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Authors' }).click()
+  await expect(page.getByRole('heading', { name: 'Authors', level: 1 })).toBeVisible()
 })
 
 test('a section can be pinned to the menu and taken out', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Sections', exact: true })
   await visit(page, 'Discover', 'Manga')
-  const pin = page.getByRole('button', { name: 'Pin “Manga” to the menu' })
-  await pin.click()
-  await expect(pin).toHaveAttribute('aria-pressed', 'true')
-  await expect(menu.locator('[aria-current="page"]')).toHaveText('Manga')
+  const manga = menu.getByRole('button', { name: 'Manga' })
+  await manga.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Pin to the menu' }).click()
+  await expect(manga).toHaveCount(2)
   await visit(page, 'Home')
-  await menu.getByRole('button', { name: 'Manga' }).click()
+  await manga.last().click()
   await expect(page.getByRole('heading', { name: 'Manga', level: 1 })).toBeVisible()
-  await pin.click()
-  await expect(menu.getByRole('button', { name: 'Manga' })).toHaveCount(0)
-  await expect(menu.locator('[aria-current="page"]')).toContainText('Discover')
+  await manga.last().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Unpin from the menu' }).click()
+  await expect(manga).toHaveCount(1)
 })
 
 test('services that are off wait at the end of Discover until turned on', async ({ page }) => {
-  const tabs = page.getByRole('navigation', { name: 'Discover', exact: true }).getByRole('button')
+  const list = page.getByRole('group', { name: 'Discover', exact: true }).getByRole('button')
   await visit(page, 'Discover', 'Downloads')
-  await expect(tabs.first()).toContainText('Downloads')
+  await expect(list.first()).toContainText('Downloads')
   await visit(page, 'Discover', 'Catalogs')
   await page.getByRole('button', { name: 'Turn on catalogs' }).click()
   await visit(page, 'Discover', 'Downloads')
-  await expect(tabs.first()).toContainText('Catalogs')
+  await expect(list.first()).toContainText('Catalogs')
 })
