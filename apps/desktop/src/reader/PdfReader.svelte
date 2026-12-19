@@ -3,6 +3,7 @@
   // near the screen is drawn. The file is read in ranges, the position is
   // saved as "page:N", and pages carry a text layer for selection, copy and
   // the dictionary.
+  import { readerGestures } from '../lib/gestures'
   import { msg, tr, trn } from '../lib/i18n.svelte'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Icon from '../components/Icon.svelte'
@@ -365,11 +366,15 @@
     if (next) zoomTo('custom', next)
   }
 
-  function onWheel(e: WheelEvent) {
-    if (!e.ctrlKey) return
-    e.preventDefault()
-    zoomStep(e.deltaY < 0 ? 1 : -1)
-  }
+  const gestures = readerGestures({
+    settings: () => ui.value.gestures,
+    // Up and down it scrolls; sideways too, when the page is wider than the window.
+    turns: (axis) => axis === 'x' && status === 'ready' && !!scroller && scroller.scrollWidth <= scroller.clientWidth + 1,
+    turn: (dir) => goToPage(current + dir),
+    step: (dir) => status === 'ready' && goToPage(current + dir),
+    zoom: zoomStep,
+    close: () => onclose(),
+  })
 
   const togglePanel = (p: Exclude<Panel, null>) => {
     panel = panel === p ? null : p
@@ -607,6 +612,7 @@
 
   onMount(() => {
     window.addEventListener('keydown', onKey)
+    window.addEventListener('mouseup', gestures.mouseup)
     ambience.bookOpened()
     ;(async () => {
       await readerSettings.load()
@@ -637,6 +643,7 @@
 
   onDestroy(() => {
     window.removeEventListener('keydown', onKey)
+    window.removeEventListener('mouseup', gestures.mouseup)
     flush()
     searchRun++
     closed = true
@@ -730,7 +737,7 @@
         saveAnchor()
         notes.moved()
       }}
-      onwheel={onWheel}
+      onwheel={gestures.wheel}
       onpointerup={onPointerUp}
       ondblclick={() => (barsVisible = !barsVisible)}
     >

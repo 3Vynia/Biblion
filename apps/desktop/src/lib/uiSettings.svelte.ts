@@ -5,6 +5,7 @@ import { AUDIO_RATIO, type AudioLook } from './audioArt'
 import { msg } from './i18n.svelte'
 import { api } from './api'
 import { DEFAULT_VOICE, normalizeVoice, type VoiceSettings } from './narrator/settings'
+import { DEFAULT_GESTURES, normalizeGestures, type GestureSettings } from './gestures'
 import { i18n, LANGUAGES } from './i18n.svelte'
 import { PINNABLE, type Section } from './nav.svelte'
 
@@ -48,6 +49,8 @@ export interface UiSettings {
   listenForward: number
   /** How books are read aloud. */
   voice: VoiceSettings
+  /** What the touchpad and the mouse do. */
+  gestures: GestureSettings
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -71,6 +74,7 @@ export const DEFAULT_UI: UiSettings = {
   listenBack: 15,
   listenForward: 30,
   voice: DEFAULT_VOICE,
+  gestures: DEFAULT_GESTURES,
 }
 
 /** Light / dark variants of each accent. */
@@ -116,6 +120,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     listenBack: whole(r.listenBack, 120, d.listenBack) || d.listenBack,
     listenForward: whole(r.listenForward, 300, d.listenForward) || d.listenForward,
     voice: normalizeVoice(r.voice),
+    gestures: normalizeGestures(r.gestures),
   }
 }
 

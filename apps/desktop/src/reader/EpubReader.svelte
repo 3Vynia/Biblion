@@ -2,6 +2,7 @@
   // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
+  import { edgeWidth, readerGestures } from '../lib/gestures'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
@@ -503,6 +504,16 @@
   }
 
 
+  const gestures = readerGestures({
+    settings: () => ui.value.gestures,
+    // A book that scrolls keeps doing so.
+    turns: () => status === 'ready' && settings.flow === 'paginated',
+    turn: (dir) => (dir < 0 ? view.goLeft() : view.goRight()),
+    step: (dir) => status === 'ready' && (dir < 0 ? view.prev() : view.next()),
+    zoom: (dir) => status === 'ready' && fontStep(dir),
+    close: () => onclose(),
+  })
+
   /** Clicks inside the book: side zones turn pages, the centre toggles the bars. */
   function onDocClick(e: MouseEvent) {
     const target = e.target as Element | null
@@ -517,13 +528,14 @@
       if (Date.now() - lastAnnotationClick < 80) return
       const bounds = host.getBoundingClientRect()
       const rel = (x - bounds.left) / bounds.width
+      const edge = edgeWidth(ui.value.gestures.edges, TAP_ZONE)
       if (card || selection || defining) {
         card = null
         selection = null
         defining = null
       } else if (panel) panel = null
-      else if (rel < TAP_ZONE) view.goLeft()
-      else if (rel > 1 - TAP_ZONE) view.goRight()
+      else if (rel < edge) view.goLeft()
+      else if (rel > 1 - edge) view.goRight()
       else barsVisible = !barsVisible
     }, 0)
   }
@@ -617,6 +629,8 @@
       const index: number = e.detail?.index
       doc?.addEventListener('keydown', onKey)
       doc?.addEventListener('click', onDocClick)
+      doc?.addEventListener('wheel', gestures.wheel, { passive: false })
+      doc?.addEventListener('mouseup', gestures.mouseup)
       doc?.addEventListener('pointerup', () => setTimeout(() => checkSelection(doc, index), 10))
     })
     host.append(view)
@@ -643,6 +657,7 @@
 
   onMount(() => {
     window.addEventListener('keydown', onKey)
+    window.addEventListener('mouseup', gestures.mouseup)
     ambience.bookOpened()
     load().catch((e) => {
       status = 'error'
@@ -653,6 +668,7 @@
   onDestroy(() => {
     narrator.stop()
     window.removeEventListener('keydown', onKey)
+    window.removeEventListener('mouseup', gestures.mouseup)
     flushProgress()
     closeFootnote()
     view?.close?.()
@@ -741,7 +757,7 @@
   </header>
 
   <div class="stage">
-    <div class="book" bind:this={host} bind:clientWidth={bookWidth} bind:clientHeight={bookHeight} style:filter={lightFilter(settings.warmth, settings.textBrightness)}>
+    <div class="book" onwheel={gestures.wheel} bind:this={host} bind:clientWidth={bookWidth} bind:clientHeight={bookHeight} style:filter={lightFilter(settings.warmth, settings.textBrightness)}>
       {#if status === 'loading'}
         <p class="message">{tr('Opening book…')}</p>
       {:else if status === 'error'}

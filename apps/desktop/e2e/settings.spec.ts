@@ -121,7 +121,7 @@ test('books added in quick succession are announced together', async ({ page }) 
 test('settings are grouped and can be searched', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   const index = page.getByRole('navigation', { name: 'Settings sections' })
-  await expect(index.getByRole('button')).toHaveText(['Appearance', 'Library', 'Reading', 'Online services', 'Keyboard', 'About'])
+  await expect(index.getByRole('button')).toHaveText(['Appearance', 'Library', 'Reading', 'Online services', 'Touchpad & mouse', 'Keyboard', 'About'])
 
   // "/" searches the settings while they are open.
   await page.locator('h1').click()

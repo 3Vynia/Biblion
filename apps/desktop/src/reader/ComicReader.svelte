@@ -1,6 +1,8 @@
 <script lang="ts">
   // Comic reader (CBZ, CBR, CB7, CBT), and of scanned books (DjVu). Pages load as images from the `comic://` scheme; the
   // position is saved as "page:N".
+  import { edgeWidth, readerGestures } from '../lib/gestures'
+  import { ui } from '../lib/uiSettings.svelte'
   import { msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
@@ -236,6 +238,20 @@
     e.preventDefault()
   }
 
+  const gestures = readerGestures({
+    settings: () => ui.value.gestures,
+    turns: (axis, dir) => {
+      if (s.mode !== 'pages' || !pagesArea) return false
+      // A page larger than the window scrolls to its end first.
+      if (axis === 'x') return pagesArea.scrollWidth <= pagesArea.clientWidth + 1
+      const left = dir > 0 ? pagesArea.scrollHeight - pagesArea.clientHeight - pagesArea.scrollTop : pagesArea.scrollTop
+      return left <= 1
+    },
+    turn: (dir) => (dir < 0 ? goLeft() : goRight()),
+    step: (dir) => (s.mode === 'strip' ? goTo(page + dir) : dir < 0 ? prev() : next()),
+    close: () => onclose(),
+  })
+
   function onStageClick(e: MouseEvent) {
     if (panel === 'settings') {
       panel = null
@@ -247,8 +263,9 @@
     if ((at && notes.openAt(at.page, at, e.clientX, e.clientY)) || open) return
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const rel = (e.clientX - rect.left) / rect.width
-    if (s.mode === 'pages' && rel < TAP_ZONE) goLeft()
-    else if (s.mode === 'pages' && rel > 1 - TAP_ZONE) goRight()
+    const edge = s.mode === 'pages' ? edgeWidth(ui.value.gestures.edges, TAP_ZONE) : 0
+    if (rel < edge) goLeft()
+    else if (rel > 1 - edge) goRight()
     else barsVisible = !barsVisible
   }
 
@@ -353,6 +370,7 @@
 
   onMount(() => {
     window.addEventListener('keydown', onKey)
+    window.addEventListener('mouseup', gestures.mouseup)
     ambience.bookOpened()
     Promise.all([readerSettings.load(), api.comicPages(book.id)])
       .then(([, pages]) => {
@@ -372,6 +390,7 @@
 
   onDestroy(() => {
     window.removeEventListener('keydown', onKey)
+    window.removeEventListener('mouseup', gestures.mouseup)
     retries.forEach(clearTimeout)
     flush()
   })
@@ -452,7 +471,7 @@
       </div>
     {:else if s.mode === 'pages'}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="pages fit-{s.fit}" bind:this={pagesArea} role="presentation" onclick={onStageClick}>
+      <div class="pages fit-{s.fit}" onwheel={gestures.wheel} bind:this={pagesArea} role="presentation" onclick={onStageClick}>
         {#key spreadIndex}
           <div
             class="spread"

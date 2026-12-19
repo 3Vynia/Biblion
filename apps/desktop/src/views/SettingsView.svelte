@@ -33,6 +33,7 @@
   import Switch from '../components/Switch.svelte'
   import SettingRow from '../components/SettingRow.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
+  import GestureSettings from '../components/GestureSettings.svelte'
   import ShortcutList from '../components/ShortcutList.svelte'
   import { FONTS, themeOf } from '../reader/readerSettings'
   import ReadingSettings from '../reader/ReadingSettings.svelte'
@@ -81,6 +82,9 @@
     ],
     [
       { id: 'privacy', label: msg('Online services'), icon: 'globe', keywords: msg('internet network wiktionary online offline open library anilist manga manhwa metadata covers details free gutenberg librivox download') },
+    ],
+    [
+      { id: 'gestures', label: msg('Touchpad & mouse'), icon: 'touchpad', keywords: msg('touchpad trackpad mouse gestures swipe slide two fingers pinch zoom wheel scroll side buttons back forward turn page click edges') },
     ],
     [
       { id: 'keyboard', label: msg('Keyboard'), icon: 'keyboard', keywords: msg('shortcuts keys hotkeys') },
@@ -541,6 +545,7 @@
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
     privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...(manga.enabled ? [tr('manga')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    gestures: tr('Two fingers, the wheel, pinching and the side buttons'),
     keyboard: tr('Press ? anywhere to see them'),
     about: `Biblion ${version}`,
   })
@@ -1079,6 +1084,12 @@
 
       <h3>{tr('On this computer')}</h3>
       <div class="card"><Downloaded onstore={(id) => show(id)} /></div>
+    </section>
+
+    <!-- Touchpad & mouse -->
+    <section id="gestures" hidden={!visible('gestures')}>
+      {@render head('gestures', tr('Touchpad & mouse'))}
+      <GestureSettings />
     </section>
 
     <!-- Keyboard -->
