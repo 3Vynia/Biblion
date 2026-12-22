@@ -1098,31 +1098,42 @@ pub struct TrashReport {
     pub removed: usize,
     /// (path, reason) of files that could not be moved.
     pub failed: Vec<(String, String)>,
+    /// Books left in the library, as their files were not moved.
+    pub kept: Vec<BookId>,
 }
 
+/// Why a book whose file is not found stays: its drive may only be unplugged.
+pub const NOT_THERE: &str = "The file is not there. If it is on a drive, connect it and try again; to forget books whose files are gone, use Library health in Settings → Library.";
+
 /// Moves the books' files to the system trash (so they can be restored)
-/// and takes the books out of the library.
+/// and takes the books out of the library. A book whose file is not found
+/// stays, with its notes and progress: its drive may be unplugged.
 #[tauri::command]
 pub async fn trash_books(state: State<'_, AppState>, ids: Vec<BookId>) -> CmdResult<TrashReport> {
     let lib = state.lib.clone();
     blocking(move || {
         let mut gone = Vec::new();
         let mut failed = Vec::new();
+        let mut kept = Vec::new();
         for id in ids {
             let book = lib.get_book(id)?;
             let path = PathBuf::from(&book.path);
             if !path.exists() {
-                gone.push(id);
+                kept.push(id);
+                failed.push((book.path, NOT_THERE.to_string()));
                 continue;
             }
             match trash::delete(&path) {
                 Ok(()) => gone.push(id),
-                Err(e) => failed.push((book.path, e.to_string())),
+                Err(e) => {
+                    kept.push(id);
+                    failed.push((book.path, e.to_string()));
+                }
             }
         }
         let removed = lib.remove_books(&gone)?;
         tracing::info!(removed, failed = failed.len(), "moved books to the trash");
-        Ok(TrashReport { removed, failed })
+        Ok(TrashReport { removed, failed, kept })
     })
     .await
 }

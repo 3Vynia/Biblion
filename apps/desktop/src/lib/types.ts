@@ -326,6 +326,8 @@ export interface TrashReport {
   removed: number
   /** [path, reason] */
   failed: [string, string][]
+  /** Books left in the library, as their files were not moved. */
+  kept: BookId[]
 }
 
 // ── Reading statistics (crates/biblion-core/src/stats.rs) ──

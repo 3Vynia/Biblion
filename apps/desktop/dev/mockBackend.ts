@@ -728,6 +728,7 @@ declare global {
     __calls: { cmd: string; args: Record<string, unknown> }[]
     __nextPath?: string
     __update?: string
+    __unplugged?: boolean
     __offline?: boolean
   }
 }
@@ -1065,9 +1066,14 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       forget([...missingIds])
       return n
     }
-    case 'trash_books':
-      forget(args.ids as number[])
-      return { removed: (args.ids as number[]).length, failed: [] }
+    case 'trash_books': {
+      // With window.__unplugged, the files are on a drive that is not there.
+      const ids = args.ids as number[]
+      const kept = window.__unplugged ? ids : []
+      forget(ids.filter((id) => !kept.includes(id)))
+      const failed = kept.map((id) => [mockBook(rows[id - 1], id).path, 'The file is not there. If it is on a drive, connect it and try again; to forget books whose files are gone, use Library health in Settings → Library.'])
+      return { removed: ids.length - kept.length, failed, kept }
+    }
     case 'reread_books': {
       const ids = (args.ids as number[] | null) ?? [...unreadable.keys()]
       ids.forEach((id) => unreadable.delete(id))

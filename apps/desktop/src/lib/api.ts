@@ -298,6 +298,7 @@ export interface UpdateFound {
 // Messages of the backend that carry a name, a path or a system error.
 const BACKEND = [
   msg('Choose a folder'),
+  msg('The file is not there. If it is on a drive, connect it and try again; to forget books whose files are gone, use Library health in Settings → Library.'),
   msg('Could not look for a new version: {reason}'),
   msg('Biblion could not reach GitHub. Check the connection and try again.'),
   msg('The download was cut. Check the connection and try again.'),

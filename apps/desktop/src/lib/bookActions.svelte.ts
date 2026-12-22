@@ -132,13 +132,17 @@ class BookActions {
     if (!ok) return false
     return this.#try(async () => {
       const report = await api.trashBooks(ids)
-      this.gone = new Set(ids)
+      const kept = new Set(report.kept)
+      this.gone = new Set(ids.filter((id) => !kept.has(id)))
       library.changed()
-      notices.say(trn(report.removed, '{n} book moved to the trash', '{n} books moved to the trash'))
+      if (report.removed) notices.say(trn(report.removed, '{n} book moved to the trash', '{n} books moved to the trash'))
       if (report.failed.length)
         await confirm({
           title: trn(report.failed.length, '{n} file could not be moved', '{n} files could not be moved'),
-          message: report.failed.slice(0, 5).map(([p, why]) => `${p}: ${why}`).join('\n'),
+          message: [
+            ...report.failed.slice(0, 5).map(([p, why]) => `${p}: ${tr(why)}`),
+            trn(report.failed.length, 'This book stays in Biblion, with its notes and progress.', 'These books stay in Biblion, with their notes and progress.'),
+          ].join('\n\n'),
           confirmLabel: 'OK',
         })
     })

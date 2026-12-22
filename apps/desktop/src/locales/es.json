@@ -1414,6 +1414,7 @@
   "The file could not be read.": "No se pudo leer el archivo.",
   "The file goes to the system trash, so you can still restore it. Biblion forgets its progress and notes.": "El archivo va a la papelera del sistema, así que aún puedes restaurarlo. Biblion olvida su progreso y sus notas.",
   "The file is missing from disk. It will be matched again if it reappears.": "El archivo ya no está en el disco. Si reaparece, Biblion lo reconocerá.",
+  "The file is not there. If it is on a drive, connect it and try again; to forget books whose files are gone, use Library health in Settings → Library.": "El archivo no está. Si está en un disco, conéctalo y vuelve a intentarlo; para olvidar los libros cuyos archivos ya no existen, usa Salud de la biblioteca en Ajustes → Biblioteca.",
   "The files get a tidy name from their details. Progress, notes and collections stay.": "Los archivos reciben un nombre ordenado según sus datos. El progreso, las notas y las colecciones se conservan.",
   "The files go to the system trash, where you can get them back. The books leave Biblion, with their notes and progress.": {
     "one": "El archivo va a la papelera del sistema, de donde puedes recuperarlo. El libro sale de Biblion, con sus notas y su progreso.",
@@ -1475,6 +1476,10 @@
   "There is not enough free space in {path} ({reason} more needed)": "No hay espacio libre suficiente en {path} (faltan {reason})",
   "There is nothing to change.": "No hay nada que cambiar.",
   "There is nothing to write: these comics have their CBZ copies already.": "No hay nada que escribir: estos cómics ya tienen sus copias en CBZ.",
+  "These books stay in Biblion, with their notes and progress.": {
+    "one": "Este libro se queda en Biblion, con sus notas y su progreso.",
+    "other": "Estos libros se quedan en Biblion, con sus notas y su progreso."
+  },
   "These files are no longer where they were. If they come back (a drive plugged in again, say), they are matched with their progress and notes.": "Estos archivos ya no están donde estaban. Si vuelven (al conectar otra vez un disco, por ejemplo), recuperan su progreso y sus notas.",
   "These voices are artificial. They are free to use, but never to deceive, to harm or to pass for someone.": "Estas voces son artificiales. Son de uso libre, pero nunca para engañar, hacer daño o hacerse pasar por alguien.",
   "They are made from Wiktionary (by the project wiktionary_stardict, kept on GitHub and Hugging Face) and by FreeDict. These sites only see which dictionary you download, and nothing about you or your books.": "Están hechos con Wikcionario (por el proyecto wiktionary_stardict, alojado en GitHub y Hugging Face) y por FreeDict. Esos sitios solo ven qué diccionario descargas, y nada sobre ti ni sobre tus libros.",

@@ -67,6 +67,20 @@ test('the trash asks first', async ({ page }) => {
   await expect(bar(page)).toBeVisible()
 })
 
+test('a book whose drive is unplugged keeps its notes', async ({ page }) => {
+  await page.evaluate(() => ((window as unknown as { __unplugged: boolean }).__unplugged = true))
+  const title = await card(page, 0).locator('.title').first().textContent()
+  await card(page, 0).click({ button: 'right' })
+  await entry(page, 'Move to the trash…').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Move to the trash' }).click()
+  const told = page.getByRole('alertdialog')
+  await expect(told).toContainText('1 file could not be moved')
+  await expect(told).toContainText('connect it and try again')
+  await expect(told).toContainText('This book stays in Biblion, with its notes and progress.')
+  await told.getByRole('button', { name: 'OK' }).click()
+  await expect(card(page, 0).locator('.title').first()).toHaveText(title!)
+})
+
 test('editing many only sends what was filled in', async ({ page }) => {
   await card(page, 2).click({ modifiers: ['ControlOrMeta'] })
   await card(page, 0).click()
