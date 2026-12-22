@@ -565,7 +565,7 @@
   },
   {
    "name": "cookie",
-   "version": "0.18.2",
+   "version": "0.18.4",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/SergioBenitez/cookie-rs",
    "texts": [
@@ -1208,7 +1208,7 @@
   },
   {
    "name": "form_urlencoded",
-   "version": "1.2.2",
+   "version": "1.2.3",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/servo/rust-url",
    "texts": [
@@ -2552,7 +2552,7 @@
   },
   {
    "name": "pin-project-lite",
-   "version": "0.2.17",
+   "version": "0.2.19",
    "licence": "Apache-2.0 OR MIT",
    "url": "https://github.com/taiki-e/pin-project-lite",
    "texts": [
@@ -3041,7 +3041,7 @@
   },
   {
    "name": "serde",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/serde-rs/serde",
    "texts": [
@@ -3050,7 +3050,7 @@
   },
   {
    "name": "serde_core",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/serde-rs/serde",
    "texts": [
@@ -3059,7 +3059,7 @@
   },
   {
    "name": "serde_derive",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/serde-rs/serde",
    "texts": [
@@ -3077,7 +3077,7 @@
   },
   {
    "name": "serde_json",
-   "version": "1.0.154",
+   "version": "1.0.157",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/serde-rs/json",
    "texts": [
@@ -4067,7 +4067,7 @@
   },
   {
    "name": "url",
-   "version": "2.5.8",
+   "version": "2.5.9",
    "licence": "MIT OR Apache-2.0",
    "url": "https://github.com/servo/rust-url",
    "texts": [
