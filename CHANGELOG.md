@@ -1,6 +1,8 @@
 # Changelog
 
-## Next
+## 0.3.1 (22 December 2026)
+
+This version lets Biblion update itself from now on, and makes it safer.
 
 ### New
 
@@ -13,6 +15,7 @@
 ### Privacy
 
 - The passwords of your catalogs are kept in a settings file that only your user can read.
+- The libraries Biblion is built with are up to date, with their security fixes, and every change is now tested on GitHub before it is released.
 - The manga engine gets a new password each time it starts, so no other program on your computer can use it. Biblion also tells you what extensions are before you add a list of them.
 - Biblion opens folders for you, never other files, so it cannot be used to start a program.
 

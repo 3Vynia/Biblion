@@ -1,6 +1,8 @@
 # Novedades
 
-## Next
+## 0.3.1 (22 December 2026)
+
+Esta versión permite que Biblion se actualice solo a partir de ahora, y lo hace más seguro.
 
 ### New
 
@@ -13,6 +15,7 @@
 ### Privacy
 
 - Las contraseñas de tus catálogos se guardan en un archivo de ajustes que solo tu usuario puede leer.
+- Las bibliotecas de código con las que se hace Biblion están al día, con sus arreglos de seguridad, y cada cambio se prueba en GitHub antes de publicarse.
 - El motor de manga recibe una contraseña nueva cada vez que arranca, así que ningún otro programa de tu ordenador puede usarlo. Biblion también te explica qué son las extensiones antes de que añadas una lista de ellas.
 - Biblion te abre carpetas, nunca otros archivos, así que no se puede usar para arrancar un programa.
 
