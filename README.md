@@ -106,6 +106,10 @@ becomes a comic file in your manga folder, read like any other comic. Biblion
 brings no sources: you add the lists of extensions you want, and the engine that
 does the work, Suwayomi, starts and rests by itself on your computer.
 
+Extensions are small programs made by other people, so add only lists you
+trust. What you download from the sites they read is up to you and the law of
+your country.
+
 ### Your own catalogs
 
 Add the OPDS catalog of a server you use (Calibre-Web, Komga, Kavita,
@@ -200,8 +204,9 @@ things can reach the internet, and all stay off until you turn them on in
 - downloading the manga engine, [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server)
   (MPL 2.0) from GitHub with its Java, [Eclipse Temurin](https://adoptium.net)
   (GPL 2.0 with the Classpath exception), both checked before use. The engine
-  runs on your computer, listening only there, and only while you use it. It
-  contacts the lists and sources you add.
+  runs on your computer, listening only there, only while you use it, and with
+  a new password each time, so no other program can use it. It contacts the
+  lists and sources you add.
 
 Biblion is not affiliated with any of these services.
 
@@ -211,7 +216,8 @@ Installers for **Windows** (`.exe`) and **Linux** (`.AppImage`, `.deb`, `.rpm`)
 are on the [releases page](https://github.com/3Vynia/Biblion/releases). On Linux
 you need a system from 2024 on, such as Ubuntu 24.04, Debian 13 or Fedora 40.
 
-Once installed, Biblion updates itself from *Settings → About*.
+Once installed, Biblion updates itself from *Settings → About*. Each release
+also has `SHA256SUMS.txt`, to check that a download arrived whole.
 
 > The Windows installer is not signed yet, so Windows may show a SmartScreen
 > warning the first time: choose *More info → Run anyway*.

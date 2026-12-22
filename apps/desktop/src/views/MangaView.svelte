@@ -71,6 +71,12 @@
   async function addList(e: SubmitEvent) {
     e.preventDefault()
     if (!address.trim()) return
+    const ok = await confirm({
+      title: tr('Add this list of extensions?'),
+      message: tr('Extensions are small programs made by other people. They run on this computer, inside the manga engine, and reach the sites they read. Add only lists you trust. What you download from those sites is up to you and the law of your country.'),
+      confirmLabel: tr('Add list'),
+    })
+    if (!ok) return
     adding = true
     addError = null
     try {

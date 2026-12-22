@@ -18,6 +18,7 @@ test('manga: one switch, then a list, sources and a search across them', async (
 
   await lists.getByLabel('Address of the list').fill('https://example.org/index.json')
   await lists.getByRole('button', { name: 'Add list' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Add list' }).click()
   await expect(lists).toContainText('Community list')
 
   // The user's language first; adult sources stay hidden.
@@ -65,6 +66,7 @@ test('a source on its own: popular, latest, its search and its filters', async (
   const lists = page.getByRole('region', { name: 'Extension lists' })
   await lists.getByLabel('Address of the list').fill('https://example.org/index.json', { timeout: 15_000 })
   await lists.getByRole('button', { name: 'Add list' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Add list' }).click()
   await page.getByRole('button', { name: 'Add “Inkwell Comics”' }).click()
   await page.getByRole('region', { name: 'Your sources' }).getByRole('button', { name: /Inkwell Comics/ }).click()
 

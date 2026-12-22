@@ -10,6 +10,12 @@
 
 - Moving to the trash a book whose drive was unplugged took it out of Biblion with its notes and progress. Now it stays, and Biblion says to connect the drive.
 
+### Privacy
+
+- The passwords of your catalogs are kept in a settings file that only your user can read.
+- The manga engine gets a new password each time it starts, so no other program on your computer can use it. Biblion also tells you what extensions are before you add a list of them.
+- Biblion opens folders for you, never other files, so it cannot be used to start a program.
+
 ## 0.3.0 (18 December 2026)
 
 This version brings manga, natural voices that read to you, and the tools to put your whole library in order.

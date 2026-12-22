@@ -10,6 +10,12 @@
 
 - Enviar a la papelera un libro de un disco desconectado lo quitaba de Biblion con sus notas y su progreso. Ahora se queda, y Biblion pide conectar el disco.
 
+### Privacy
+
+- Las contraseñas de tus catálogos se guardan en un archivo de ajustes que solo tu usuario puede leer.
+- El motor de manga recibe una contraseña nueva cada vez que arranca, así que ningún otro programa de tu ordenador puede usarlo. Biblion también te explica qué son las extensiones antes de que añadas una lista de ellas.
+- Biblion te abre carpetas, nunca otros archivos, así que no se puede usar para arrancar un programa.
+
 ## 0.3.0 (18 December 2026)
 
 Esta versión trae manga, voces naturales que te leen y las herramientas para poner en orden toda tu biblioteca.
