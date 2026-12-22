@@ -1,6 +1,7 @@
 // Word lookups: offline StarDict dictionaries first, then (optionally)
 // Wiktionary. Definitions are always turned into plain text before display.
 
+import { version } from '../../package.json'
 import { api } from './api'
 import type { Definition } from './types'
 
@@ -61,7 +62,7 @@ interface WiktionaryEntry {
 async function wiktionary(word: string, bookLanguage: string | null): Promise<LookupResult['online']> {
   for (const candidate of [word, word.toLowerCase()]) {
     const res = await fetch(WIKTIONARY + encodeURIComponent(candidate.replace(/ /g, '_')), {
-      headers: { 'Api-User-Agent': 'Biblion/0.2 (desktop e-book reader)' },
+      headers: { 'Api-User-Agent': `Biblion/${version} (local library manager)` },
     })
     if (res.status === 404) continue
     if (!res.ok) throw new Error(`Wiktionary answered ${res.status}`)

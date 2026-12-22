@@ -16,7 +16,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::backup;
 use crate::commands::{AppState, CmdError};
 
-const USER_AGENT: &str = "Biblion/0.3 (local library manager)";
+use crate::online::USER_AGENT;
 
 /// The version found by the last look, ready to be installed.
 #[derive(Default)]

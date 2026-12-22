@@ -13,7 +13,7 @@ use crate::online::{Http, NetError, MAX_COVER_BYTES, MAX_JSON_BYTES};
 const SITE: &str = "https://www.gutenberg.org";
 pub const NAME: &str = "Project Gutenberg";
 /// Its terms for OPDS apps ask for a page where the developer can be reached.
-const USER_AGENT: &str = "Biblion/0.2 (+https://github.com/3Vynia/Biblion)";
+const USER_AGENT: &str = concat!("Biblion/", env!("CARGO_PKG_VERSION"), " (+https://github.com/3Vynia/Biblion)");
 const PAGE: u32 = 25;
 
 pub struct Client {
