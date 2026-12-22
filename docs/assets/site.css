@@ -435,3 +435,24 @@ footer p {
 .morning .toc .group > span {
   color: #9a5a1c;
 }
+
+/* The video: one night in a minute, under the lamp. */
+.film {
+  min-height: auto;
+  padding: 6vh 0 10vh;
+  gap: 2rem;
+  justify-items: center;
+}
+.film h2 {
+  margin: 0;
+}
+.film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: #0f1320;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.55),
+    0 0 140px rgba(217, 162, 74, 0.16);
+}

@@ -32,6 +32,7 @@ const PAGES = {
       note: `Version ${version}. Nothing to sign up for, nothing sent anywhere.`,
       alt: 'Biblion at home: the book being read, the ones in progress and the latest added',
     },
+    film: { title: 'One night, in a minute.', label: 'A minute-long video of Biblion through one night, with the sound of its rainy library ambience' },
     hours: [
       {
         at: '22:00',
@@ -130,6 +131,7 @@ const PAGES = {
       note: `Versión ${version}. Sin registrarte y sin enviar nada a ninguna parte.`,
       alt: 'Biblion en el inicio: el libro que se está leyendo, los que van a medias y los últimos añadidos',
     },
+    film: { title: 'Una noche, en un minuto.', label: 'Un vídeo de un minuto de Biblion a lo largo de una noche, con el sonido de su ambiente de biblioteca lluviosa' },
     hours: [
       {
         at: '22:00',
@@ -286,6 +288,12 @@ function page(p) {
       <p class="note">${esc(p.hero.note)}</p>
     </div>
     <figure class="shot hero-shot"><img src="${shot('home.png')}" alt="${esc(p.hero.alt)}" width="1440" height="900" fetchpriority="high"></figure>
+  </section>
+  <section class="film">
+    <h2>${text(p.film.title)}</h2>
+    <video controls preload="none" playsinline width="1920" height="1080" poster="${root}video/poster-${p.lang}.jpg" aria-label="${esc(p.film.label)}">
+      <source src="${root}video/biblion-${p.lang}.mp4" type="video/mp4">
+    </video>
   </section>
 ${hours}
   <section class="hour privacy" data-hour="${p.privacy.at}">
