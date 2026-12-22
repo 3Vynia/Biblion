@@ -194,6 +194,9 @@ things can reach the internet, and all stay off until you turn them on in
   and web page of Biblion, as its rules ask;
 - searching and downloading LibriVox audiobooks, kept at archive.org;
 - browsing and downloading from the OPDS catalogs you add, and only those;
+- looking for a new version of Biblion on GitHub, when you press the button
+  or turn on looking at each start, and downloading it when you choose to
+  update (it is installed only if it carries Biblion's signature);
 - downloading the manga engine, [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server)
   (MPL 2.0) from GitHub with its Java, [Eclipse Temurin](https://adoptium.net)
   (GPL 2.0 with the Classpath exception), both checked before use. The engine
@@ -207,6 +210,8 @@ Biblion is not affiliated with any of these services.
 Installers for **Windows** (`.exe`) and **Linux** (`.AppImage`, `.deb`, `.rpm`)
 are on the [releases page](https://github.com/3Vynia/Biblion/releases). On Linux
 you need a system from 2024 on, such as Ubuntu 24.04, Debian 13 or Fedora 40.
+
+Once installed, Biblion updates itself from *Settings → About*.
 
 > The Windows installer is not signed yet, so Windows may show a SmartScreen
 > warning the first time: choose *More info → Run anyway*.

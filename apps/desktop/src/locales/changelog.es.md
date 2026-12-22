@@ -1,5 +1,11 @@
 # Novedades
 
+## Next
+
+### New
+
+- **Actualizaciones desde Biblion.** *Ajustes → Acerca de* busca una versión nueva cuando lo pides y la instala con un clic, sin volver a descargar Biblion: el AppImage y Windows se sustituyen solos y se abren de nuevo, y los paquetes `.deb` y `.rpm` piden tu contraseña para instalarla. Cada actualización debe llevar la firma de Biblion, o no se instala, y antes se hace una copia de seguridad. Para que te avise al abrirse, activa *Buscar versiones nuevas al abrir Biblion*; está apagado hasta que lo enciendas. Las copias de la 0.3.0 y anteriores tienen que instalar esta versión a mano una vez.
+
 ## 0.3.0 (18 December 2026)
 
 Esta versión trae manga, voces naturales que te leen y las herramientas para poner en orden toda tu biblioteca.

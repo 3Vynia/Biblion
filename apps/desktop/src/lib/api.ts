@@ -196,6 +196,16 @@ export const api = {
   catalogFeed: (id: string, url: string) => invoke<CatalogFeed>('catalog_feed', { id, url }),
   catalogCover: (id: string, url: string) => invoke<ArrayBuffer>('catalog_cover', { id, url }),
   catalogHave: (wanted: CatalogWanted[]) => invoke<(BookId | null)[]>('catalog_have', { wanted }),
+  updateHow: () => invoke<UpdateHow>('update_how'),
+  updateCheck: () => invoke<UpdateFound | null>('update_check'),
+  updateInstall: (onProgress: (done: number, total: number | null) => void) => {
+    const progress = new Channel<{ done: number; total: number | null }>()
+    progress.onmessage = (p) => onProgress(p.done, p.total)
+    return invoke<void>('update_install', { progress })
+  },
+  updateRestart: () => invoke<void>('update_restart'),
+  getCheckUpdates: () => invoke<boolean>('get_check_updates'),
+  setCheckUpdates: (on: boolean) => invoke<void>('set_check_updates', { on }),
   getOnlineVoices: () => invoke<boolean>('get_online_voices'),
   setOnlineVoices: (on: boolean) => invoke<void>('set_online_voices', { on }),
   setOnlineDictionaries: (on: boolean) => invoke<void>('set_online_dictionaries', { on }),
@@ -274,9 +284,27 @@ export const BACKEND_PARTS = [
   msg('not a web address'),
 ]
 
+/** How this copy updates: by itself, with the system's password, or only by hand. */
+export type UpdateHow = 'itself' | 'password' | 'manual'
+
+export interface UpdateFound {
+  version: string
+  current: string
+  date: number | null
+  notes: string | null
+  how: UpdateHow
+}
+
 // Messages of the backend that carry a name, a path or a system error.
 const BACKEND = [
   msg('Choose a folder'),
+  msg('Could not look for a new version: {reason}'),
+  msg('Biblion could not reach GitHub. Check the connection and try again.'),
+  msg('The download was cut. Check the connection and try again.'),
+  msg('The system did not install the new version. Without the password, Biblion stays as it is.'),
+  msg('This copy of Biblion cannot update itself; download the new version from its page'),
+  msg('Look for a new version first'),
+  msg('The new version was not installed: {reason}'),
   msg('That folder does not exist'),
   msg('That folder is already in your library, so the copies would show up as duplicates. Move the books instead, or choose a folder outside.'),
   msg('Biblion would lose sight of the books there. Choose a folder inside your library, or add that one first in Settings → Library.'),

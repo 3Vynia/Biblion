@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+### New
+
+- **Updates from inside Biblion.** *Settings → About* looks for a new version when you ask and installs it with one click, without downloading Biblion again: the AppImage and Windows replace themselves and open again, and the `.deb` and `.rpm` packages ask for your password to install. Each update must carry Biblion's signature, or it is not installed, and a backup is made first. To be told at each start, turn on *Look for new versions when Biblion opens*; it is off until you do. Copies of 0.3.0 and older need to install this version by hand once.
+
 ## 0.3.0 (18 December 2026)
 
 This version brings manga, natural voices that read to you, and the tools to put your whole library in order.

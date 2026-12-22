@@ -10,6 +10,8 @@
   import { api } from '../lib/api'
   import { inline, parseChangelog } from '../lib/changelog'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
+  import { RELEASES, updates } from '../lib/updates.svelte'
+  import Switch from './Switch.svelte'
 
   let { onlicences }: { onlicences: () => void } = $props()
 
@@ -62,6 +64,12 @@
     { icon: 'globe', title: msg('Help translate'), text: msg('Biblion speaks English and Spanish for now.'), url: `${REPO}/tree/master/apps/desktop/src/locales` },
   ]
 
+  $effect(() => {
+    updates.load().catch(() => {})
+  })
+
+  const dateOf = (s: number) => new Date(s * 1000).toLocaleDateString(i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' })
+
   let dataDir = $state('')
   let copied = $state(false)
   $effect(() => {
@@ -108,6 +116,61 @@
       <button class="primary" onclick={() => openUrl(REPO)}><Icon name="globe" size={15} /> {tr('Source code')}</button>
       <button onclick={onlicences}><Icon name="file" size={15} /> {tr('Licences')}</button>
     </div>
+  </section>
+
+  <section class="update" class:fresh={updates.step === 'found' || updates.step === 'ready'} aria-label={tr('Updates')} aria-live="polite">
+    <div class="state">
+      <span class="badge">
+        {#if updates.step === 'checking' || updates.step === 'installing'}<span class="spinner"></span>
+        {:else if updates.step === 'found' || updates.step === 'ready'}<Icon name="sparkle" size={18} />
+        {:else if updates.step === 'failed'}<Icon name="info" size={18} />
+        {:else if updates.step === 'newest'}<Icon name="check" size={18} />{:else}<Icon name="sparkle" size={18} />{/if}
+      </span>
+      <div class="what">
+        {#if updates.step === 'checking'}
+          <strong>{tr('Looking for a new version…')}</strong>
+        {:else if updates.step === 'found' && updates.found}
+          <strong>{tr('Biblion {version} is out', { version: updates.found.version })}</strong>
+          <span>
+            {updates.found.date ? tr('Released on {date}. You have {current}.', { date: dateOf(updates.found.date), current: updates.found.current }) : tr('You have {current}.', { current: updates.found.current })}
+            {#if updates.how === 'manual'}{tr('This copy cannot update itself: download the new version from its page.')}{/if}
+          </span>
+        {:else if updates.step === 'installing'}
+          <strong>{updates.progress === null ? tr('Downloading the new version…') : tr('Downloading the new version… {percent}%', { percent: Math.floor(updates.progress * 100) })}</strong>
+          <span class="bar"><span style:width={`${(updates.progress ?? 0.5) * 100}%`} class:unknown={updates.progress === null}></span></span>
+        {:else if updates.step === 'ready'}
+          <strong>{tr('The new version is installed')}</strong>
+          <span>{tr('Open Biblion again to start using it.')}</span>
+        {:else if updates.step === 'failed'}
+          <strong>{tr('Something went wrong')}</strong>
+          <span>{updates.error}</span>
+        {:else if updates.step === 'newest'}
+          <strong>{tr('You have the newest version')}</strong>
+          <span>{tr('Biblion {version} is the latest.', { version })}</span>
+        {:else}
+          <strong>{tr('Updates')}</strong>
+          <span>{tr('New versions install from here, without downloading Biblion again.')}</span>
+        {/if}
+      </div>
+      <div class="actions">
+        {#if updates.step === 'found' && updates.how !== 'manual'}
+          <button class="primary" onclick={() => updates.install()}>{tr('Update now')}</button>
+          <button class="ghost" onclick={() => openUrl(RELEASES)}>{tr('What’s new')}</button>
+        {:else if updates.step === 'found'}
+          <button class="primary" onclick={() => openUrl(RELEASES)}>{tr('Open the download page')}</button>
+        {:else if updates.step === 'ready'}
+          <button class="primary" onclick={() => updates.restart()}>{tr('Open again now')}</button>
+        {:else if updates.step !== 'installing'}
+          <button onclick={() => updates.check()} disabled={updates.step === 'checking'}>{updates.step === 'failed' ? tr('Try again') : tr('Look for updates')}</button>
+        {/if}
+      </div>
+    </div>
+    <Switch
+      label={tr('Look for new versions when Biblion opens')}
+      description={tr('Only asks GitHub which version is the newest, and tells you; nothing is installed until you choose it.')}
+      checked={updates.auto}
+      onchange={(v) => updates.setAuto(v).catch(() => {})}
+    />
   </section>
 
   <ul class="promises">
@@ -205,6 +268,119 @@
     background:
       radial-gradient(90% 160% at 0% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
       var(--surface);
+  }
+
+  .update {
+    padding: 6px 18px 4px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .update.fresh {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .state {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .badge {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+
+  .fresh .badge {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .what {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .what span {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 8px;
+  }
+
+  .bar {
+    display: block;
+    height: 6px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--surface-2);
+  }
+
+  .bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 0.25s;
+  }
+
+  .bar span.unknown {
+    animation: slide 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes slide {
+    from { transform: translateX(-60%); }
+    to { transform: translateX(160%); }
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner,
+    .bar span.unknown {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .state {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .actions {
+      grid-column: 1 / -1;
+      justify-content: start;
+    }
   }
 
   .logo {

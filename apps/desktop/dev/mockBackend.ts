@@ -727,6 +727,7 @@ declare global {
   interface Window {
     __calls: { cmd: string; args: Record<string, unknown> }[]
     __nextPath?: string
+    __update?: string
     __offline?: boolean
   }
 }
@@ -735,6 +736,9 @@ window.__calls = []
 // Voices: `?voices` has them downloaded already.
 const VOICE_PACKS: Record<string, number> = { 'supertonic-3': 145_310_775, kokoro: 104_727_982, 'pocket-es': 387_154_789, 'pocket-en': 387_153_249, 'pocket-de': 387_153_728, 'pocket-it': 387_153_972, 'pocket-pt': 387_154_895 }
 const voicePacks = new Set<string>((typeof location !== 'undefined' && new URLSearchParams(location.search).get('voices')?.split(',').map((v) => v || 'supertonic-3')) || [])
+// `?update=0.3.1`: looking at start is on, and that version is out.
+const UPDATE = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('update') : null
+let checkUpdates = UPDATE !== null
 let onlineVoices = false
 
 // OPDS catalogs: one imitation server, with shelves, books and a search.
@@ -1275,6 +1279,35 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return mockCover(Number(String(args.url).split('/').pop()))
     case 'catalog_have':
       return (args.wanted as unknown[]).map(() => null)
+    // Tests set window.__update to a version to be found, or 'offline'.
+    case 'update_how':
+      return 'itself'
+    case 'get_check_updates':
+      return checkUpdates
+    case 'set_check_updates':
+      checkUpdates = args.on as boolean
+      return null
+    case 'update_check': {
+      const next = window.__update ?? UPDATE
+      return new Promise((resolve, reject) =>
+        setTimeout(() => {
+          if (next === 'offline') reject({ code: 'offline', message: 'Biblion could not reach GitHub. Check the connection and try again.' })
+          else resolve(next ? { version: next, current: '0.3.0', date: 1797900000, notes: null, how: 'itself' } : null)
+        }, 150),
+      )
+    }
+    case 'update_install': {
+      const progress = args.progress as { onmessage: (p: { done: number; total: number | null }) => void }
+      return (async () => {
+        for (let done = 0; done <= 4; done++) {
+          progress.onmessage({ done: done * 25, total: 100 })
+          await new Promise((r) => setTimeout(r, 60))
+        }
+        return null
+      })()
+    }
+    case 'update_restart':
+      return null
     case 'get_online_voices':
       return onlineVoices
     case 'set_online_voices':

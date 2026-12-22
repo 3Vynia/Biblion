@@ -79,7 +79,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    fn data_dir(&self) -> &Path {
+    pub(crate) fn data_dir(&self) -> &Path {
         self.settings_path.parent().unwrap_or(&self.settings_path)
     }
 
@@ -106,7 +106,7 @@ pub struct CmdError {
 }
 
 impl CmdError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self { code, message: message.into() }
     }
 }

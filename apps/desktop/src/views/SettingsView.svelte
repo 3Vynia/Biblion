@@ -49,6 +49,7 @@
   import { rise } from '../lib/motion'
   import { scan } from '../lib/scan.svelte'
   import { ACCENTS, ui, type AccentId, type CoverSize, type ThemeMode } from '../lib/uiSettings.svelte'
+  import { updates } from '../lib/updates.svelte'
 
   interface Props {
     roots: string[]
@@ -1080,6 +1081,16 @@
             onchange={(v) => free.turn(s.id, v).catch(() => {})}
           />
         {/each}
+      </div>
+
+      <h3>{tr('Updates')}</h3>
+      <div class="card">
+        <Switch
+          label={tr('Look for new versions when Biblion opens')}
+          description={tr('Only asks GitHub which version is the newest, and tells you; nothing is installed until you choose it.')}
+          checked={updates.auto}
+          onchange={(v) => updates.setAuto(v).catch(() => {})}
+        />
       </div>
 
       <h3>{tr('On this computer')}</h3>

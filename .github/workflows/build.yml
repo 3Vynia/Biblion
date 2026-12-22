@@ -2,7 +2,8 @@ name: Build installers
 
 # Builds the Windows installer (.exe) and the Linux packages (.AppImage,
 # .deb, .rpm). Run it by hand from the Actions tab, or push a tag such as
-# v0.1.0 to also attach the installers to a draft release.
+# v0.1.0 to also attach the installers to a draft release, with the signed
+# latest.json that installed copies read to update themselves.
 on:
   workflow_dispatch:
   push:
@@ -62,6 +63,9 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the updates, so Biblion only installs ones made here.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
 
       - name: Keep the installers
         uses: actions/upload-artifact@v4
@@ -72,4 +76,5 @@ jobs:
             target/release/bundle/appimage/*.AppImage
             target/release/bundle/deb/*.deb
             target/release/bundle/rpm/*.rpm
+            target/release/bundle/*/*.sig
           if-no-files-found: error

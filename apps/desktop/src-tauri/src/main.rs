@@ -26,6 +26,7 @@ mod suwayomi;
 mod settings;
 mod voice;
 mod watcher;
+mod updates;
 mod wiktionary;
 
 use std::path::{Path, PathBuf};
@@ -90,6 +91,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Pending::default())
         .register_asynchronous_uri_scheme_protocol("thumb", file_scheme(protocols::thumbnail))
         .register_asynchronous_uri_scheme_protocol("book", file_scheme(protocols::book_file))
         .register_asynchronous_uri_scheme_protocol("comic", file_scheme(protocols::comic_page))
@@ -254,6 +257,12 @@ fn main() {
             commands::remove_download,
             commands::clear_downloads,
             commands::get_online_voices,
+            updates::update_how,
+            updates::update_check,
+            updates::update_install,
+            updates::update_restart,
+            updates::get_check_updates,
+            updates::set_check_updates,
             commands::set_online_voices,
             commands::dictionary_offers,
             commands::voice_status,

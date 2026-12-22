@@ -48,6 +48,7 @@
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
   import { api, errorMessage } from './lib/api'
+  import { lookAtStart } from './lib/updates.svelte'
   import { READABLE, formatCount, isAudio, isPaged } from './lib/format'
   import { library } from './lib/library.svelte'
   import { rise } from './lib/motion'
@@ -181,6 +182,7 @@
   onMount(async () => {
     try {
       await ui.load()
+      lookAtStart()
       roots = await api.getRoots()
       await library.refresh()
       const folders = roots.length + (await api.getAudioRoots()).length
