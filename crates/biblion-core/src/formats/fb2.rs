@@ -112,6 +112,20 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    /// A tiny file whose entities would grow into gigabytes ("billion laughs").
+    #[test]
+    fn entities_that_never_end_are_refused() {
+        let mut dtd = String::from("<!ENTITY a0 \"lol\">");
+        for i in 1..10 {
+            let p = i - 1;
+            dtd.push_str(&format!("<!ENTITY a{i} \"{}\">", format!("&a{p};").repeat(10)));
+        }
+        let xml = format!("<?xml version=\"1.0\"?><!DOCTYPE FictionBook [{dtd}]><FictionBook><body><p>&a9;</p></body></FictionBook>");
+        let started = std::time::Instant::now();
+        assert!(parse(&xml).is_err());
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    }
+
     #[test]
     fn a_russian_book_in_a_zip() {
         let cover = base64::engine::general_purpose::STANDARD.encode(b"\xff\xd8\xff cover");

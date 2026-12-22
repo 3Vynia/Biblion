@@ -57,6 +57,16 @@ pub struct Settings {
     pub biblion_folder: Option<PathBuf>,
 }
 
+/// A new file that only its owner can read and write. On Windows the user's
+/// own folders already keep it from other users.
+fn private_file(path: &Path) -> io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
 impl Settings {
     pub fn watching(&self) -> bool {
         self.watch_folders.unwrap_or(true)
@@ -73,6 +83,9 @@ impl Settings {
     /// (and the broken file is kept aside for inspection).
     pub fn load(path: &Path) -> Settings {
         let Ok(text) = fs::read_to_string(path) else { return Settings::default() };
+        // Files saved by older versions were readable by everyone.
+        #[cfg(unix)]
+        let _ = fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o600));
         match serde_json::from_str(&text) {
             Ok(s) => s,
             Err(e) => {
@@ -83,9 +96,14 @@ impl Settings {
         }
     }
 
+    /// Readable only by the user: it can hold the passwords of catalogs.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_vec_pretty(self).map_err(io::Error::other)?)?;
+        let _ = fs::remove_file(&tmp);
+        let mut file = private_file(&tmp)?;
+        io::Write::write_all(&mut file, &serde_json::to_vec_pretty(self).map_err(io::Error::other)?)?;
+        file.sync_all()?;
+        drop(file);
         fs::rename(tmp, path)
     }
 
@@ -177,6 +195,10 @@ mod tests {
 
         let s = Settings { roots: vec![PathBuf::from("/books")], audio_roots: vec![PathBuf::from("/audio")], reader: Some(serde_json::json!({ "theme": "sepia" })), ui: None, watch_folders: Some(false), auto_backup: None, music_folder: None, online_metadata: Some(true), online_comics: Some(true), online_dictionaries: Some(true), online_voices: Some(true), free_sources: [Source::Librivox].into(), online_catalogs: Some(true), catalogs: vec![crate::opds::Catalog { id: "1".into(), name: "Home".into(), url: "https://nas.example/opds".into(), user: Some("ana".into()), password: Some("pw".into()) }], ambience: Some(serde_json::json!({ "master": 0.5 })), online_manga: Some(true), download_folders: [(crate::folders::Service::Catalog, PathBuf::from("/books/Catalogs"))].into(), check_updates: Some(true), biblion_folder: None };
         s.save(&path).unwrap();
+        assert_eq!(Settings::load(&path), s);
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600);
+        s.save(&path).unwrap(); // again, over the old one
         assert_eq!(Settings::load(&path), s);
 
         fs::write(&path, b"{ not json").unwrap();

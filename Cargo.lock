@@ -370,6 +370,7 @@ dependencies = [
  "biblion-core",
  "biblion-voice",
  "flate2",
+ "getrandom 0.3.4",
  "libc",
  "notify",
  "roxmltree",

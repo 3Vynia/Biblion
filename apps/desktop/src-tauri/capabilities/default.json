@@ -10,14 +10,6 @@
     "core:window:allow-set-fullscreen",
     "dialog:allow-open",
     "dialog:allow-save",
-    "opener:default",
-    {
-      "identifier": "opener:allow-open-path",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    }
+    "opener:default"
   ]
 }

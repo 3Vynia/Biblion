@@ -179,10 +179,14 @@ pub fn remove(data_dir: &Path) -> io::Result<()> {
 /// browser, no tray icon, no web interface or Chromium to download, its own
 /// backups off (Biblion makes its own), chapters kept as CBZ.
 fn settings(port: u16) -> String {
+    let password = secret();
     format!(
         "\n# Set by Biblion each time it starts the engine.\n\
          server.ip = \"127.0.0.1\"\n\
          server.port = {port}\n\
+         server.authMode = BASIC_AUTH\n\
+         server.authUsername = \"{USER}\"\n\
+         server.authPassword = \"{password}\"\n\
          server.webUIEnabled = false\n\
          server.initialOpenInBrowserEnabled = false\n\
          server.systemTrayEnabled = false\n\
@@ -191,6 +195,25 @@ fn settings(port: u16) -> String {
          server.backupInterval = 0\n\
          server.downloadAsCbz = true\n"
     )
+}
+
+const USER: &str = "biblion";
+
+/// A new password each time Biblion opens, so no other program on this
+/// computer can use the engine while it runs.
+fn secret() -> &'static str {
+    static SECRET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    SECRET.get_or_init(|| {
+        let mut bytes = [0u8; 24];
+        getrandom::fill(&mut bytes).expect("the system gives no random numbers");
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    })
+}
+
+/// What goes with every request to the engine.
+fn authorization() -> String {
+    use base64::Engine as _;
+    format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{USER}:{}", secret())))
 }
 
 /// Writes Biblion's settings at the end of the engine's, where they win.
@@ -202,6 +225,9 @@ fn write_settings(root: &Path, port: u16) -> io::Result<()> {
     // Only the last block of Biblion's is kept.
     let kept = before.split("\n# Set by Biblion").next().unwrap_or_default().trim_end().to_string();
     let mut f = fs::File::create(&path)?;
+    // It holds the password: only for the user.
+    #[cfg(unix)]
+    f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     f.write_all(kept.as_bytes())?;
     f.write_all(mine.as_bytes())
 }
@@ -340,7 +366,7 @@ impl Engine {
         let url = format!("http://127.0.0.1:{port}/api/graphql");
         let started = Instant::now();
         loop {
-            let answer = agent.post(&url).header("Content-Type", "application/json").send(r#"{"query":"{ aboutServer { version } }"}"#);
+            let answer = agent.post(&url).header("Content-Type", "application/json").header("Authorization", authorization()).send(r#"{"query":"{ aboutServer { version } }"}"#);
             if answer.is_ok_and(|r| r.status() == 200) {
                 if let Some(p) = self.process.lock().unwrap().as_mut().filter(|p| p.port == port) {
                     p.ready = true;
@@ -402,7 +428,7 @@ fn local() -> ureq::Agent {
 /// Asks the engine's GraphQL; gives its `data`, or the first error it tells.
 pub fn query(port: u16, body: &serde_json::Value) -> Result<serde_json::Value, String> {
     let url = format!("http://127.0.0.1:{port}/api/graphql");
-    let mut res = local().post(&url).header("Content-Type", "application/json").send(body.to_string()).map_err(|e| format!("The manga engine did not answer: {e}"))?;
+    let mut res = local().post(&url).header("Content-Type", "application/json").header("Authorization", authorization()).send(body.to_string()).map_err(|e| format!("The manga engine did not answer: {e}"))?;
     let text = res.body_mut().with_config().limit(32 << 20).read_to_string().map_err(|e| format!("The manga engine did not answer: {e}"))?;
     let answer: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("The manga engine did not answer: {e}"))?;
     if let Some(message) = answer.pointer("/errors/0/message").and_then(|m| m.as_str()) {
@@ -447,7 +473,7 @@ pub fn image(port: u16, path: &str) -> Result<Vec<u8>, String> {
     if !path.starts_with("/api/") || path.contains("..") {
         return Err("Not a picture of the manga engine".into());
     }
-    let mut res = local().get(&format!("http://127.0.0.1:{port}{path}")).call().map_err(|e| e.to_string())?;
+    let mut res = local().get(&format!("http://127.0.0.1:{port}{path}")).header("Authorization", authorization()).call().map_err(|e| e.to_string())?;
     if res.status() != 200 {
         return Err(format!("No picture ({})", res.status()));
     }
@@ -555,6 +581,9 @@ mod tests {
         assert_eq!(conf.matches("# Set by Biblion").count(), 1);
         assert!(conf.trim_end().ends_with("server.downloadAsCbz = true"));
         assert!(conf.contains("server.port = 5001") && conf.contains("server.ip = \"127.0.0.1\""));
+        assert!(conf.contains("server.authMode = BASIC_AUTH") && conf.contains(secret()) && secret().len() == 48);
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(tmp.path().join("server.conf")).unwrap().permissions()) & 0o777, 0o600);
     }
 
     #[test]
@@ -585,16 +614,32 @@ mod tests {
         assert_eq!((s.installed, s.run), (false, Run::Stopped));
     }
 
-    /// Downloads ~245 MB and starts the real engine.
+    /// Downloads ~245 MB and starts the real engine. With BIBLION_ENGINE set
+    /// to an engine folder already downloaded, a copy of it is used instead.
     #[test]
     #[ignore]
     fn live_engine() {
         let tmp = tempfile::tempdir().unwrap();
-        install(tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap();
+        match std::env::var_os("BIBLION_ENGINE") {
+            Some(from) => assert!(std::process::Command::new("cp").arg("-a").arg(from).arg(dir(tmp.path())).status().unwrap().success()),
+            None => install(tmp.path(), &AtomicBool::new(false), &|_| {}).unwrap(),
+        }
         let e = Engine::default();
         let port = e.start(tmp.path()).unwrap();
         assert_eq!(e.status(tmp.path()).run, Run::Running);
         assert_eq!(e.port(), Some(port));
+        // Biblion gets in; anyone else without the password does not.
+        assert!(query(port, &serde_json::json!({ "query": "{ aboutServer { version } }" })).is_ok());
+        let ask = |auth: Option<String>| {
+            let mut req = local().post(&format!("http://127.0.0.1:{port}/api/graphql")).header("Content-Type", "application/json");
+            if let Some(a) = auth {
+                req = req.header("Authorization", a);
+            }
+            req.send(r#"{"query":"{ aboutServer { version } }"}"#).unwrap().status()
+        };
+        assert_ne!(ask(None), 200);
+        assert_ne!(ask(Some("Basic YmlibGlvbjp3cm9uZw==".into())), 200); // biblion:wrong
+        assert_eq!(ask(Some(authorization())), 200);
         e.stop();
         assert_eq!(e.status(tmp.path()).run, Run::Stopped);
     }

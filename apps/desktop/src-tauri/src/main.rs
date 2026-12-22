@@ -257,6 +257,7 @@ fn main() {
             commands::remove_download,
             commands::clear_downloads,
             commands::get_online_voices,
+            commands::open_folder,
             updates::update_how,
             updates::update_check,
             updates::update_install,

@@ -260,6 +260,17 @@ pub fn set_ambience_settings(state: State<'_, AppState>, value: serde_json::Valu
 }
 
 /// Where the library lives (shown in Settings).
+/// Opens a folder in the file manager. Only folders: a file could be a
+/// program, and this never runs one.
+#[tauri::command]
+pub fn open_folder(app: tauri::AppHandle, path: PathBuf) -> CmdResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(CmdError::new("not_found", format!("{} is not a folder", path.display())));
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| CmdError::new("io", format!("Cannot open folder {}: {e}", path.display())))
+}
+
 #[tauri::command]
 pub fn data_dir(state: State<'_, AppState>) -> PathBuf {
     state.settings_path.parent().map(PathBuf::from).unwrap_or_default()

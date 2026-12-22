@@ -196,6 +196,7 @@ export const api = {
   catalogFeed: (id: string, url: string) => invoke<CatalogFeed>('catalog_feed', { id, url }),
   catalogCover: (id: string, url: string) => invoke<ArrayBuffer>('catalog_cover', { id, url }),
   catalogHave: (wanted: CatalogWanted[]) => invoke<(BookId | null)[]>('catalog_have', { wanted }),
+  openFolder: (path: string) => invoke<void>('open_folder', { path }),
   updateHow: () => invoke<UpdateHow>('update_how'),
   updateCheck: () => invoke<UpdateFound | null>('update_check'),
   updateInstall: (onProgress: (done: number, total: number | null) => void) => {

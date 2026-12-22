@@ -1337,6 +1337,8 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'analyze_book':
       if (formatOf(args.id as number) === 'audio') return { words: 0, characters: 0, chapters: audioBook().chapters.length, images: 0, reading_minutes: 518 }
       return { words: 98_765, characters: 512_000, chapters: 31, images: 4, reading_minutes: 396 }
+    case 'open_folder':
+      return null
     case 'data_dir':
       return '/home/reader/.local/share/io.github.3vynia.biblion'
     // File dialogs answer with the path a test put in window.__nextPath.

@@ -12,7 +12,7 @@
   import { formatList, formatNumber, LANGUAGES, msg, tr, trn } from '../lib/i18n.svelte'
   import { onMount, untrack } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import { confirm } from '../lib/dialog.svelte'
   import { dictionaries } from '../lib/dictionaries.svelte'
   import { markupToText } from '../lib/dictionary'
@@ -323,7 +323,7 @@
   const isInside = (path: string, folder: string) => path === folder || path.startsWith(folder.endsWith('/') || folder.endsWith('\\') ? folder : folder + (folder.includes('\\') ? '\\' : '/'))
 
   function reveal(path: string) {
-    openPath(path).catch((e) => (folderServiceError = errorMessage(e)))
+    api.openFolder(path).catch((e) => (folderServiceError = errorMessage(e)))
   }
 
   async function chooseDownloadFolder(f: FolderInfo, path?: string) {
