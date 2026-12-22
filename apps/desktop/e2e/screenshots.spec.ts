@@ -94,3 +94,13 @@ test('dictionaries', async ({ page }) => {
   await settle(page)
   await page.screenshot({ path: `${OUT}/dictionaries.png` })
 })
+
+test('free books', async ({ page }) => {
+  await open(page, 'dark')
+  await visit(page, 'Discover', 'Free books')
+  await page.getByRole('button', { name: 'Turn on Project Gutenberg' }).click()
+  await expect(page.locator('.book').first()).toBeVisible()
+  await page.mouse.move(1300, 120)
+  await settle(page)
+  await page.screenshot({ path: `${OUT}/free.png` })
+})
