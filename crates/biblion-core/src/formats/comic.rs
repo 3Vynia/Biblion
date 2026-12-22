@@ -368,6 +368,34 @@ mod rar {
 mod tests {
     use super::*;
 
+    /// A page that would grow far past any real one when unpacked, and names
+    /// that try to leave the archive: refused, without filling the memory.
+    #[test]
+    fn a_hostile_comic_is_refused() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hostile.cbz");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file("../../escape.jpg", options).unwrap();
+        zip.write_all(b"\xff\xd8\xff\xe0 not really").unwrap();
+        zip.start_file("002.jpg", options).unwrap();
+        let mut zeros = vec![0u8; 1024 * 1024];
+        zeros[..4].copy_from_slice(b"\xff\xd8\xff\xe0");
+        for _ in 0..64 {
+            zip.write_all(&zeros).unwrap(); // 64 MB that pack into a few hundred KB
+            zeros[..4].fill(0);
+        }
+        zip.finish().unwrap();
+        assert!(std::fs::metadata(&path).unwrap().len() < 2 * 1024 * 1024);
+        let pages = list_pages(&path).unwrap();
+        let big = pages.iter().position(|p| p == "002.jpg").unwrap();
+        assert!(read_page(&path, big).is_err(), "a 64 MB page is not a page");
+        // Nothing is ever written next to the comic.
+        assert!(!dir.path().parent().unwrap().join("escape.jpg").exists());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
     #[test]
     fn comic_info() {
         let xml = r#"<ComicInfo><Series>Mortadelo</Series><Number>12</Number><Writer>Ibáñez</Writer><Year>1985</Year><Month>3</Month><Genre>Humor, Aventura</Genre></ComicInfo>"#;
