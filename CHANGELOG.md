@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+### Fixed
+
+- Details from the internet given to a whole series only filled in what each volume lacked, so an author taken wrongly from the file names stayed. Now what you tick goes to every volume; each keeps its own title and cover.
+
 ## 0.3.1 (22 December 2026)
 
 This version lets Biblion update itself from now on, and makes it safer.

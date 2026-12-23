@@ -195,6 +195,9 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).has(
       finished: false,
       tags: [],
     })
+// `?misnamed`: the volumes were named from their files, wrongly.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('misnamed'))
+  for (const row of rows.filter((r) => r.series === 'Blame! Master Edition')) Object.assign(row, { authors: ['Blame Master'], tags: ['Manga'] })
 
 /** Three chapters in two files; the sample sound lasts three seconds. */
 function audioBook() {

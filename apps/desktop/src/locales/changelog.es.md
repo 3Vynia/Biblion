@@ -1,5 +1,11 @@
 # Novedades
 
+## Next
+
+### Fixed
+
+- Los detalles de internet aplicados a toda una serie solo completaban lo que le faltaba a cada tomo, así que un autor sacado mal de los nombres de archivo se quedaba. Ahora lo que marques llega a todos los tomos; cada uno conserva su título y su portada.
+
 ## 0.3.1 (22 December 2026)
 
 Esta versión permite que Biblion se actualice solo a partir de ahora, y lo hace más seguro.

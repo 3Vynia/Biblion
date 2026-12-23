@@ -192,12 +192,15 @@
     const unsigned: number[] = []
     const knows = (id: number, authors: string[]) => (issues = issues.map((i) => (i.id === id ? { ...i, authors } : i)))
     if (chosen.has('authors')) knows(book.id, changes.find((ch) => ch.field === 'authors')?.names ?? m.authors)
+    // Ticked here, the whole series takes it, even over what a book has. A
+    // date belongs to each volume, so it only fills a gap.
+    const taken = shared.filter((f) => f !== 'published' && chosen.has(f))
     for (const [i, id] of others.entries()) {
       filling = i + 1
       const other = (await api.getBook(id)).metadata
       let its = work
       if (byIssue) {
-        if (other.authors.length && other.published && other.publisher) continue
+        if (!taken.includes('authors') && other.authors.length && other.published && other.publisher) continue
         try {
           its = await api.mdDetails(c.source, c.key, issueNumber(other))
         } catch (err) {
@@ -206,7 +209,7 @@
         }
         if (!other.authors.length && !its.authors?.length) unsigned.push(id)
       }
-      const missing = proposedChanges(other, c, its).filter((ch) => ch.suggested && shared.includes(ch.field))
+      const missing = proposedChanges(other, c, its).filter((ch) => shared.includes(ch.field) && (ch.suggested || taken.includes(ch.field)))
       if (!missing.length) continue
       await api.updateMetadata(id, applyChanges(other, missing, new Set(missing.map((ch) => ch.field))))
       changed.add(id)
@@ -241,8 +244,8 @@
         count ? tr('Its {list} will come from {source}. The book file itself is not changed, and Biblion keeps these details after a rescan.', { list, source: sourceLabel(picked.source) }) : '',
         wholeSeries
           ? byIssue
-            ? trn(others.length, 'The other book of “{series}” gets what it lacks: its own authors, date, publisher and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks: its own authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.', { series: m.series ?? '' })
-            : trn(others.length, 'The other book of “{series}” gets what it lacks of this: author, year, description and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.', { series: m.series ?? '' })
+            ? trn(others.length, 'The other book of “{series}” gets its own version of what you ticked, and what it lacks: its authors, date, publisher and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get their own version of what you ticked, and what each one lacks: its authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.', { series: m.series ?? '' })
+            : trn(others.length, 'The other book of “{series}” gets what you ticked, and fills in what it lacks of author, year, description and subjects. Its title and cover stay.', 'The other {n} books of “{series}” get what you ticked, and each one fills in what it lacks of author, year, description and subjects. Their titles and covers stay.', { series: m.series ?? '' })
           : '',
       ]
         .filter(Boolean)

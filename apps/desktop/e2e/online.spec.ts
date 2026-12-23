@@ -193,6 +193,32 @@ test('a whole series is filled in, and its files become CBZ', async ({ page }) =
   expect(await calls(page, 'embed_details')).toHaveLength(1)
 })
 
+test('what is ticked goes to the whole series, over what each volume had', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga&misnamed')
+  await page.locator('input[type=search]').first().fill('Blame!')
+  await page.locator('.cell .card', { hasText: 'Tomo 1' }).click()
+  await page.getByRole('button', { name: 'Find details online' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on and search' }).click()
+  const lookup = page.getByRole('dialog', { name: 'Find details online' })
+  await lookup.locator('.result', { hasText: 'AniList' }).first().click()
+  const tick = (name: string) => lookup.getByRole('checkbox', { name: new RegExp(`^${name} `) })
+  // The volume has an author already, so it is not ticked until asked.
+  await expect(tick('Author')).not.toBeChecked()
+  await lookup.locator('.field', { hasText: 'Author' }).click()
+  await lookup.locator('.field', { hasText: 'Subjects' }).click()
+  await expect(tick('Author')).toBeChecked()
+  await expect(tick('Subjects')).toBeChecked()
+  await lookup.getByText('Also the other 2 books of “Blame! Master Edition”').click()
+  await lookup.getByRole('button', { name: 'Update book…' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Update book' }).click()
+  await expect(lookup).toBeHidden()
+  const saved = (await calls(page, 'update_metadata')).map((c) => c.args.metadata as { title: string; authors: string[]; tags: string[] })
+  expect(saved.map((m) => m.title)).toEqual([1, 2, 3].map((n) => `Blame! Master Edition Tomo ${n}`))
+  expect(saved.every((m) => m.authors.join() !== 'Blame Master')).toBe(true)
+  expect(new Set(saved.map((m) => m.authors.join()))).toHaveProperty('size', 1)
+  expect(saved.every((m) => m.tags.includes('Manga') && m.tags.length > 1)).toBe(true)
+})
+
 test('the original comic stays when asked to', async ({ page }) => {
   await page.goto('/dev/mock.html?manga')
   await page.locator('input[type=search]').first().fill('Blame!')

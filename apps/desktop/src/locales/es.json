@@ -1439,13 +1439,13 @@
   "The new version is installed": "La versión nueva está instalada",
   "The new version was not installed: {reason}": "La versión nueva no se instaló: {reason}",
   "The online dictionary could not be reached ({error}).": "No se pudo conectar con el diccionario en línea ({error}).",
-  "The other {n} books of “{series}” get what each one lacks of this: author, year, description and subjects. Their titles and covers stay.": {
-    "one": "El otro libro de «{series}» recibe lo que le falte de esto: autor, año, descripción y temas. Su título y su portada no cambian.",
-    "other": "Los otros {n} libros de «{series}» reciben lo que le falte a cada uno de esto: autor, año, descripción y temas. Sus títulos y portadas no cambian."
+  "The other {n} books of “{series}” get their own version of what you ticked, and what each one lacks: its authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.": {
+    "one": "El otro libro de «{series}» recibe su propia versión de lo que marcaste, y lo que le falte: sus autores, fecha, editorial y temas. Conserva su título y su portada.",
+    "other": "Los otros {n} libros de «{series}» reciben su propia versión de lo que marcaste, y lo que le falte a cada uno: sus autores, fecha, editorial y temas. Conservan su título y su portada.\n\nGrand Comics Database responde 30 consultas por hora y cada libro gasta una, así que una serie larga se completa en varias veces: repítelo más tarde y continúa donde quedó."
   },
-  "The other {n} books of “{series}” get what each one lacks: its own authors, date, publisher and subjects. Their titles and covers stay.\n\nGrand Comics Database answers 30 searches an hour and each book takes one, so a long series is done in several goes: repeat this later and it carries on.": {
-    "one": "El otro libro de «{series}» recibe lo que le falte: sus autores, fecha, editorial y temas. Conserva su título y su portada.",
-    "other": "Los otros {n} libros de «{series}» reciben lo que le falte a cada uno: sus autores, fecha, editorial y temas. Conservan su título y su portada.\n\nGrand Comics Database responde 30 consultas por hora y cada libro gasta una, así que una serie larga se completa en varias veces: repítelo más tarde y continúa donde quedó."
+  "The other {n} books of “{series}” get what you ticked, and each one fills in what it lacks of author, year, description and subjects. Their titles and covers stay.": {
+    "one": "El otro libro de «{series}» recibe lo que marcaste, y completa lo que le falte de autor, año, descripción y temas. Su título y su portada no cambian.",
+    "other": "Los otros {n} libros de «{series}» reciben lo que marcaste, y cada uno completa lo que le falte de autor, año, descripción y temas. Sus títulos y portadas no cambian."
   },
   "The password stays on this computer, in Biblion’s settings.": "La contraseña se queda en este equipo, en los ajustes de Biblion.",
   "The previous text of the note will be replaced.": "Se reemplazará el texto anterior de la nota.",
