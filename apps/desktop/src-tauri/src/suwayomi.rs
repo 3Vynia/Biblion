@@ -242,6 +242,15 @@ enum Failed {
 }
 use Failed::{Early, Late};
 
+impl Failed {
+    fn said(self) -> String {
+        match self {
+            Early => "The manga engine stopped while starting".into(),
+            Late(e) => e,
+        }
+    }
+}
+
 /// The part of the engine that is damaged, if one is: then it is taken away,
 /// so that it is downloaded again.
 fn damaged(dir: &Path) -> Option<&'static str> {
@@ -281,7 +290,7 @@ fn java_runs(dir: &Path) -> bool {
 fn reason(log: &Path) -> String {
     let text = fs::read(log).map(|b| String::from_utf8_lossy(&b[b.len().saturating_sub(64 * 1024)..]).into_owned()).unwrap_or_default();
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    let named = |l: &&str| ["Exception", "Error", "error", "Caused by", "denied", "FATAL"].iter().any(|w| l.contains(w)) && !l.starts_with("at ");
+    let named = |l: &&&str| ["Exception", "Error", "error", "Caused by", "denied", "FATAL"].iter().any(|w| l.contains(w)) && !l.starts_with("at ");
     let line = lines.iter().rev().find(named).or(lines.last()).copied().unwrap_or("it left no log");
     let line = line.split_once(" - ").filter(|(head, _)| head.contains('[')).map_or(line, |(_, rest)| rest);
     let mut short: String = line.chars().take(240).collect();
@@ -378,7 +387,7 @@ impl Engine {
         }
         match self.try_start(&dir) {
             Err(Early) => {}
-            done => return done.map_err(|Late(e)| e),
+            done => return done.map_err(Failed::said),
         }
         // It stopped while starting. Damaged files are downloaded again;
         // otherwise it may have been a moment's trouble, so once more.
@@ -396,7 +405,7 @@ impl Engine {
                 *self.error.lock().unwrap() = Some(e.clone());
                 Err(e)
             }
-            done => done.map_err(|Late(e)| e),
+            done => done.map_err(Failed::said),
         }
     }
 

@@ -1,6 +1,6 @@
 # Novedades
 
-## 0.3.2 (24 December 2026)
+## 0.3.3 (24 December 2026)
 
 ### Fixed
 
