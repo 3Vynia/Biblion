@@ -164,7 +164,9 @@
   }
 
   .downloads {
-    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
   }
 
   header {
@@ -449,7 +451,9 @@
   }
 
   .empty {
+    flex: 1;
     display: grid;
+    place-content: center;
     justify-items: center;
     gap: 14px;
     padding: 80px 20px;

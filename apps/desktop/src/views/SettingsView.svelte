@@ -1279,7 +1279,7 @@
   }
 
   section {
-    max-width: 780px;
+    max-width: 1280px;
     padding-bottom: 36px;
     margin-bottom: 8px;
   }

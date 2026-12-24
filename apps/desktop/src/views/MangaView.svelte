@@ -695,7 +695,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    max-width: 880px;
+    max-width: 1280px;
     padding: 6px 28px 40px;
   }
 
