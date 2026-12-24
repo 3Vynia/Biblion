@@ -1,9 +1,11 @@
 # Novedades
 
-## Next
+## 0.3.2 (24 December 2026)
 
 ### Fixed
 
+- **Manga en Windows.** El motor de manga se detenía nada más arrancar en Windows, porque Biblion le daba su carpeta escrita de una forma que Java no lee. Ahora arranca.
+- Si el motor de manga se detiene al arrancar, Biblion dice por qué, lo intenta otra vez y, si sus archivos están dañados, lo descarga de nuevo solo.
 - Los detalles de internet aplicados a toda una serie solo completaban lo que le faltaba a cada tomo, así que un autor sacado mal de los nombres de archivo se quedaba. Ahora lo que marques llega a todos los tomos; cada uno conserva su título y su portada.
 
 ## 0.3.1 (22 December 2026)

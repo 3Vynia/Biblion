@@ -1,9 +1,11 @@
 # Changelog
 
-## Next
+## 0.3.2 (24 December 2026)
 
 ### Fixed
 
+- **Manga on Windows.** The manga engine stopped as soon as it started on Windows, because Biblion gave it its folder in a form Java does not read. Now it starts.
+- If the manga engine stops while starting, Biblion says why, tries once more, and downloads it again by itself if its files are damaged.
 - Details from the internet given to a whole series only filled in what each volume lacked, so an author taken wrongly from the file names stayed. Now what you tick goes to every volume; each keeps its own title and cover.
 
 ## 0.3.1 (22 December 2026)

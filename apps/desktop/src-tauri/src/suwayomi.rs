@@ -100,6 +100,8 @@ pub struct Status {
     pub run: Run,
     /// Why the last start failed, if it did.
     pub error: Option<String>,
+    /// Where the engine and its log are.
+    pub folder: PathBuf,
 }
 
 // ── Download ─────────────────────────────────────────────────────────────
@@ -232,6 +234,75 @@ fn write_settings(root: &Path, port: u16) -> io::Result<()> {
     f.write_all(mine.as_bytes())
 }
 
+/// How a start went wrong: the engine stopped by itself while starting, or
+/// anything else (said as it is).
+enum Failed {
+    Early,
+    Late(String),
+}
+use Failed::{Early, Late};
+
+/// The part of the engine that is damaged, if one is: then it is taken away,
+/// so that it is downloaded again.
+fn damaged(dir: &Path) -> Option<&'static str> {
+    let jar = dir.join(SERVER.name);
+    let sound = || -> io::Result<bool> {
+        let mut hash = Sha256::new();
+        io::copy(&mut fs::File::open(&jar)?, &mut hash)?;
+        Ok(len(&jar) == SERVER.size && format!("{:x}", hash.finalize()) == SERVER.sha256)
+    };
+    let bad = if !sound().unwrap_or(false) {
+        let _ = fs::remove_file(&jar);
+        "server"
+    } else if !java_runs(dir) {
+        let _ = fs::remove_dir_all(dir.join("java"));
+        "java"
+    } else {
+        return None;
+    };
+    let _ = fs::remove_file(dir.join("installed"));
+    Some(bad)
+}
+
+/// Whether Biblion's Java starts at all.
+fn java_runs(dir: &Path) -> bool {
+    let mut cmd = Command::new(java_bin(dir));
+    cmd.arg("-version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.status().is_ok_and(|s| s.success())
+}
+
+/// Why the engine stopped, from the end of its log: the last line that names
+/// an error, or else the last line.
+fn reason(log: &Path) -> String {
+    let text = fs::read(log).map(|b| String::from_utf8_lossy(&b[b.len().saturating_sub(64 * 1024)..]).into_owned()).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let named = |l: &&str| ["Exception", "Error", "error", "Caused by", "denied", "FATAL"].iter().any(|w| l.contains(w)) && !l.starts_with("at ");
+    let line = lines.iter().rev().find(named).or(lines.last()).copied().unwrap_or("it left no log");
+    let line = line.split_once(" - ").filter(|(head, _)| head.contains('[')).map_or(line, |(_, rest)| rest);
+    let mut short: String = line.chars().take(240).collect();
+    if line.chars().count() > 240 {
+        short.push('…');
+    }
+    short
+}
+
+/// A path as Java understands it. On Windows a path may come written as
+/// `\\?\C:\…`, which Java refuses (and then the engine cannot open its
+/// database), so that beginning is left out.
+fn java_path(path: &Path) -> String {
+    let p = path.display().to_string();
+    if let Some(rest) = p.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        p.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(p)
+    }
+}
+
 fn free_port() -> io::Result<u16> {
     Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
 }
@@ -294,6 +365,7 @@ impl Engine {
             size: size(),
             run,
             error: self.error.lock().unwrap().clone(),
+            folder: dir(data_dir),
         }
     }
 
@@ -304,6 +376,31 @@ impl Engine {
         if !installed(&dir) {
             return Err("The manga engine is not downloaded yet".into());
         }
+        match self.try_start(&dir) {
+            Err(Early) => {}
+            done => return done.map_err(|Late(e)| e),
+        }
+        // It stopped while starting. Damaged files are downloaded again;
+        // otherwise it may have been a moment's trouble, so once more.
+        if let Some(bad) = damaged(&dir) {
+            tracing::warn!(bad, "the manga engine is damaged; it will be downloaded again");
+            let e = "The manga engine was damaged, so Biblion downloads it again".to_string();
+            *self.error.lock().unwrap() = Some(e.clone());
+            return Err(e);
+        }
+        tracing::warn!("the manga engine stopped while starting; trying once more");
+        match self.try_start(&dir) {
+            Err(Early) => {
+                let e = format!("The manga engine stopped while starting: {}", reason(&dir.join("engine.log")));
+                tracing::warn!("{e}");
+                *self.error.lock().unwrap() = Some(e.clone());
+                Err(e)
+            }
+            done => done.map_err(|Late(e)| e),
+        }
+    }
+
+    fn try_start(&self, dir: &Path) -> Result<u16, Failed> {
         let port = {
             let mut process = self.process.lock().unwrap();
             if let Some(p) = process.as_mut() {
@@ -314,10 +411,10 @@ impl Engine {
                     p.port
                 } else {
                     *process = None;
-                    self.spawn(&dir, &mut process)?
+                    self.spawn(dir, &mut process).map_err(Late)?
                 }
             } else {
-                self.spawn(&dir, &mut process)?
+                self.spawn(dir, &mut process).map_err(Late)?
             }
         };
         self.wait(port)
@@ -338,8 +435,8 @@ impl Engine {
             "-XX:+UseSerialGC",
             "-Djava.awt.headless=true",
         ])
-        .arg(format!("-Dsuwayomi.tachidesk.config.server.rootDir={}", root.display()))
-        .arg(format!("-Djava.io.tmpdir={}", dir.join("tmp").display()))
+        .arg(format!("-Dsuwayomi.tachidesk.config.server.rootDir={}", java_path(&root)))
+        .arg(format!("-Djava.io.tmpdir={}", java_path(&dir.join("tmp"))))
         .arg("-jar")
         .arg(dir.join(SERVER.name))
         .current_dir(dir)
@@ -361,7 +458,7 @@ impl Engine {
     }
 
     /// Asks the engine who it is until it answers.
-    fn wait(&self, port: u16) -> Result<u16, String> {
+    fn wait(&self, port: u16) -> Result<u16, Failed> {
         let agent: ureq::Agent = ureq::Agent::config_builder().proxy(None).timeout_global(Some(Duration::from_secs(5))).build().into();
         let url = format!("http://127.0.0.1:{port}/api/graphql");
         let started = Instant::now();
@@ -376,20 +473,18 @@ impl Engine {
             {
                 let mut process = self.process.lock().unwrap();
                 let Some(p) = process.as_mut().filter(|p| p.port == port) else {
-                    return Err("The manga engine was stopped".into());
+                    return Err(Late("The manga engine was stopped".into()));
                 };
                 if !matches!(p.child.try_wait(), Ok(None)) {
                     *process = None;
-                    let e = "The manga engine stopped while starting; its log is in Biblion's data folder".to_string();
-                    *self.error.lock().unwrap() = Some(e.clone());
-                    return Err(e);
+                    return Err(Early);
                 }
             }
             if started.elapsed() > Duration::from_secs(180) {
                 self.stop();
                 let e = "The manga engine took too long to start".to_string();
                 *self.error.lock().unwrap() = Some(e.clone());
-                return Err(e);
+                return Err(Late(e));
             }
             std::thread::sleep(Duration::from_millis(400));
         }
@@ -560,6 +655,13 @@ fn is_our_engine(pid: u32, _dir: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_long_paths_are_given_plainly() {
+        assert_eq!(java_path(Path::new(r"\\?\C:\Users\matia\Biblion\Data\suwayomi\data")), r"C:\Users\matia\Biblion\Data\suwayomi\data");
+        assert_eq!(java_path(Path::new(r"\\?\UNC\server\share\Biblion")), r"\\server\share\Biblion");
+        assert_eq!(java_path(Path::new("/home/ana/Biblion/Data")), "/home/ana/Biblion/Data");
+    }
 
     #[test]
     fn errors_are_said_plainly() {
