@@ -164,3 +164,28 @@ test('long selections offer no Define button', async ({ page }) => {
   await expect(menu.getByRole('button', { name: 'Note', exact: true })).toBeVisible()
   await expect(menu.getByRole('button', { name: 'Define' })).toHaveCount(0)
 })
+
+test('a picture in the book opens on its own, and zooms', async ({ page }) => {
+  const frame = await openReader(page)
+  await frame.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 300
+    const g = c.getContext('2d')!
+    g.fillStyle = '#c63'
+    g.fillRect(0, 0, 300, 300)
+    const img = document.createElement('img')
+    img.src = c.toDataURL()
+    img.alt = 'A map'
+    img.style.cssText = 'position:fixed;left:30%;top:20%;width:240px;height:240px'
+    document.body.append(img)
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+  })
+  const viewer = page.getByRole('dialog', { name: 'A map' })
+  await expect(viewer).toBeVisible()
+  await expect(viewer.getByText('100%')).toBeVisible()
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(viewer.getByText('140%')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible() // Esc closed only the picture
+})

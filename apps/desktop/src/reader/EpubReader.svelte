@@ -3,6 +3,7 @@
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
   import { Chapters } from './chapters.svelte'
+  import ImageViewer from './ImageViewer.svelte'
   import ChapterCard from './ChapterCard.svelte'
   import { edgeWidth, readerGestures } from '../lib/gestures'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
@@ -482,6 +483,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (picture) return // the picture viewer has the keys
     if (handleGlobalKey(e)) return
     if (status !== 'ready') return
     if (typing(e)) {
@@ -541,7 +543,30 @@
     close: () => onclose(),
   })
 
-  /** Clicks inside the book: side zones turn pages, the centre toggles the bars. */
+  // ── Pictures ─────────────────────────────────────────────────────────────
+  let picture = $state<{ src: string; alt: string } | null>(null)
+
+  /** The picture under a click, if it is big enough to be worth a closer look. */
+  function pictureAt(target: Element | null): { src: string; alt: string } | null {
+    const el = target?.closest?.('img, image, svg') as Element | null
+    if (!el) return null
+    const box = el.getBoundingClientRect()
+    if (box.width < 60 || box.height < 60) return null
+    if (el instanceof HTMLImageElement || el.localName === 'img') {
+      const img = el as HTMLImageElement
+      return { src: img.currentSrc || img.src, alt: img.alt }
+    }
+    const image = el.localName === 'image' ? el : el.querySelector('image')
+    const href = image?.getAttribute('href') ?? image?.getAttributeNS('http://www.w3.org/1999/xlink', 'href')
+    return href ? { src: new URL(href, el.ownerDocument.baseURI).href, alt: '' } : null
+  }
+
+  function onDocDblClick(e: MouseEvent) {
+    const found = pictureAt(e.target as Element | null)
+    if (found) picture = found
+  }
+
+  /** Clicks inside the book: side zones turn pages, the centre toggles the bars, or opens a picture. */
   function onDocClick(e: MouseEvent) {
     const target = e.target as Element | null
     if (target?.closest?.('a[href]')) return
@@ -563,6 +588,7 @@
       } else if (panel) panel = null
       else if (rel < edge) turn(() => view.goLeft())
       else if (rel > 1 - edge) turn(() => view.goRight())
+      else if (pictureAt(target)) picture = pictureAt(target)
       else barsVisible = !barsVisible
     }, 0)
   }
@@ -656,6 +682,7 @@
       const index: number = e.detail?.index
       doc?.addEventListener('keydown', onKey)
       doc?.addEventListener('click', onDocClick)
+      doc?.addEventListener('dblclick', onDocDblClick)
       doc?.addEventListener('wheel', gestures.wheel, { passive: false })
       doc?.addEventListener('mouseup', gestures.mouseup)
       doc?.addEventListener('pointerup', () => setTimeout(() => checkSelection(doc, index), 10))
@@ -798,6 +825,7 @@
     </div>
 
     <ChapterCard {chapters} {atEnd} />
+    {#if picture}<ImageViewer src={picture.src} alt={picture.alt} onclose={() => (picture = null)} />{/if}
 
     {#if panel && status === 'ready'}
       <aside class="panel" aria-label={tr(PANEL_LABEL[panel])}>
