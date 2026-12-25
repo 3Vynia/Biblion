@@ -4,6 +4,7 @@
 
 ### New
 
+- **Next chapter or volume in the reader.** At the end of a comic or manga that is part of a series, the next one appears in a corner; turn the page once more, or press *Continue*, and it opens without leaving the reader.
 - **Who the author is.** An author's page can show their photo and a short biography from Wikipedia, with their years and where they were born. It is off until you turn it on, only the author's name is sent, and what is found stays on your computer. If Biblion picks the wrong person, *Not this author* hides it.
 
 ### Changed

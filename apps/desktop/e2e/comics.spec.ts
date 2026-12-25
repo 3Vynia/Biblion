@@ -182,3 +182,28 @@ test('areas, notes and bookmarks on a comic', async ({ page }) => {
   await reader.getByRole('complementary', { name: 'Notes' }).getByText('Great panel').click()
   await expect(reader.locator('header')).toContainText('Page 1 of 7')
 })
+
+test('at the end of a chapter the next one opens without leaving the reader', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga')
+  await visit(page, 'Library', 'Series')
+  await page.getByText('Blame! Master Edition', { exact: true }).first().click()
+  await page.locator('.cell .card').first().dblclick()
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  await expect(reader.locator('header')).toContainText('Tomo 1')
+  await expect(reader.locator('.next-chapter')).toHaveCount(0)
+  await page.keyboard.press('End')
+  const card = reader.locator('.next-chapter')
+  await expect(card).toContainText('Blame! Master Edition Tomo 2')
+  // Turning past the last page asks once, then goes on.
+  await page.keyboard.press('ArrowRight')
+  await expect(card).toHaveClass(/offered/)
+  await page.keyboard.press('ArrowRight')
+  await expect(reader.locator('header')).toContainText('Tomo 2')
+  await expect(reader.locator('header')).toContainText('Page 1 of')
+  await reader.locator('.next-chapter').waitFor({ state: 'detached' })
+  await page.keyboard.press('End')
+  await reader.getByRole('button', { name: 'Continue' }).click()
+  await expect(reader.locator('header')).toContainText('Tomo 3')
+  await page.keyboard.press('End')
+  await expect(reader.locator('.next-chapter')).toHaveCount(0) // the last one
+})

@@ -4,6 +4,7 @@
 
 ### New
 
+- **Siguiente capítulo o tomo en el lector.** Al terminar un cómic o manga que forma parte de una serie, el siguiente aparece en una esquina; pasa la página una vez más, o pulsa *Continuar*, y se abre sin salir del lector.
 - **Quién es el autor.** La página de un autor puede mostrar su foto y una biografía breve de Wikipedia, con sus años y dónde nació. Está apagado hasta que lo actives, solo se envía el nombre del autor y lo encontrado se queda en tu equipo. Si Biblion elige a la persona equivocada, *No es este autor* lo oculta.
 
 ### Changed

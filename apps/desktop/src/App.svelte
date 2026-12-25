@@ -433,7 +433,7 @@
 
 {#if reading}
   {#await loadReader(reading.format) then { default: Reader }}
-    <Reader book={reading} startAt={readingAt} onclose={closeReader} />
+    {#key reading.id}<Reader book={reading} startAt={readingAt} onclose={closeReader} onopen={openBookId} />{/key}
   {/await}
 {/if}
 
