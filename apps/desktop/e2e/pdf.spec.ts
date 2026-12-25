@@ -156,3 +156,29 @@ test('highlights, notes, areas and bookmarks stay on the page and in Notes', asy
   await page.locator('article', { hasText: 'Bookmark' }).getByTitle('Open the book here').click()
   await expect(page.getByRole('dialog', { name: /^Reading/ }).locator('.sub')).toHaveText('Page 3 of 5')
 })
+
+test('the reading guide follows the lines of a PDF', async ({ page }) => {
+  const { reader } = await openPdf(page)
+  await reader.getByRole('button', { name: 'View settings' }).click()
+  await reader.getByRole('switch', { name: /^Reading guide/ }).click()
+  await reader.getByRole('button', { name: 'View settings' }).click()
+  await reader.locator('.textLayer span').first().hover()
+  const band = reader.locator('.guide')
+  await expect(band).toBeVisible()
+  const at = async () => (await band.boundingBox())!.y
+  const before = await at()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBeGreaterThan(before + 4)
+})
+
+test('a double click where a page has no text opens it large', async ({ page }) => {
+  const { reader } = await openPdf(page)
+  await reader.locator('.page').first().dblclick({ position: { x: 6, y: 6 } })
+  const viewer = page.getByRole('dialog', { name: 'Page 1' })
+  await expect(viewer.locator('img')).toBeVisible()
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(viewer.getByText('140%')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(reader).toBeVisible()
+})

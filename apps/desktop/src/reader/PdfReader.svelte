@@ -5,6 +5,8 @@
   // the dictionary.
   import { Chapters } from './chapters.svelte'
   import ChapterCard from './ChapterCard.svelte'
+  import ImageViewer from './ImageViewer.svelte'
+  import { lineAcross, nextLine, probes, type Line } from './readingGuide'
   import { readerGestures } from '../lib/gestures'
   import { msg, tr, trn } from '../lib/i18n.svelte'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
@@ -71,6 +73,85 @@
   let customScale = $state(1)
   let current = $state(0)
   let panel = $state<Panel>(null)
+
+  // ── Reading guide ────────────────────────────────────────────────────────
+  let stage = $state<HTMLDivElement>()
+  let guide = $state<{ y: number; height: number; left: number; width: number } | null>(null)
+  let guideX: number | null = null
+
+  /** A line of the page's text at a point of the window: its text layer's box. */
+  function textLineAt(x: number, y: number): Line | null {
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el.localName !== 'span' || !el.closest('.textLayer') || !el.textContent?.trim()) continue
+      const box = el.getBoundingClientRect()
+      const page = el.closest('[data-page]')?.getBoundingClientRect()
+      return { top: box.top, bottom: box.bottom, left: page?.left, right: page?.right }
+    }
+    return null
+  }
+
+  function guideLineAt() {
+    if (!scroller) return null
+    const r = scroller.getBoundingClientRect()
+    const xs = probes(guideX ?? r.left + r.width / 2, r.left, r.right)
+    return (y: number) => lineAcross(textLineAt, xs, y)
+  }
+
+  function showGuide(line: Line) {
+    if (!stage) return
+    const st = stage.getBoundingClientRect()
+    const left = (line.left ?? st.left) - st.left
+    const right = (line.right ?? st.right) - st.left
+    guide = { y: (line.top + line.bottom) / 2 - st.top, height: line.bottom - line.top + 8, left, width: right - left }
+  }
+
+  function onGuideMove(e: PointerEvent) {
+    if (!s.guide) return
+    guideX = e.clientX
+    const line = guideLineAt()?.(e.clientY)
+    if (line) showGuide(line)
+  }
+
+  /** The next line, or the one before; past the screen, the page scrolls a little first. */
+  function guideStep(dir: 1 | -1, again = true) {
+    const lineAt = guideLineAt()
+    if (!lineAt || !stage) return
+    const st = stage.getBoundingClientRect()
+    const from = guide ? guide.y + st.top : st.top + st.height / 2
+    const line = nextLine(lineAt, from, dir, 400)
+    if (line && line.top > st.top && line.bottom < st.bottom) return showGuide(line)
+    scroller?.scrollBy({ top: dir * Math.max(40, viewHeight / 3) })
+    if (again) requestAnimationFrame(() => guide && guideStep(dir, false))
+  }
+
+  // ── Pictures ─────────────────────────────────────────────────────────────
+  // A double click where a page has no text (a figure, a photo) opens the page
+  // large, to look closely.
+  let picture = $state<{ src: string; alt: string } | null>(null)
+  const PICTURE_MAX = 4000
+
+  async function openPicture(e: MouseEvent) {
+    const target = e.target as Element
+    const pageEl = target.closest<HTMLElement>('[data-page]')
+    if (!pageEl || !doc) return void (barsVisible = !barsVisible)
+    if (target.closest('.textLayer span')) return // a word: it is selected
+    const p = Number(pageEl.dataset.page)
+    const page = await doc.getPage(p + 1)
+    const base = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: Math.min(3, PICTURE_MAX / Math.max(base.width, base.height)) })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.floor(viewport.width)
+    canvas.height = Math.floor(viewport.height)
+    await page.render({ canvas, viewport }).promise
+    canvas.toBlob((blob) => {
+      if (blob) picture = { src: URL.createObjectURL(blob), alt: tr('Page {p}', { p: p + 1 }) }
+    })
+  }
+
+  function closePicture() {
+    if (picture) URL.revokeObjectURL(picture.src)
+    picture = null
+  }
 
   // ── Next and previous chapter ────────────────────────────────────────────
   // svelte-ignore state_referenced_locally
@@ -400,6 +481,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (picture) return // the picture viewer has the keys
     if (handleGlobalKey(e)) return
     if (status !== 'ready' && e.key === 'Escape') return onclose()
     if (status !== 'ready' || !scroller) return
@@ -409,6 +491,11 @@
     }
     const ctrl = e.ctrlKey || e.metaKey
     const letter = plain(e) ? e.key.toLowerCase() : ''
+    if (s.guide && plain(e) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      guideStep(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
     if (ctrl && (e.key === '=' || e.key === '+')) zoomStep(1)
     else if (ctrl && e.key === '-') zoomStep(-1)
     else if (ctrl && e.key === '0') zoomTo('width')
@@ -743,7 +830,7 @@
     >
   </header>
 
-  <div class="stage">
+  <div class="stage" bind:this={stage}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="scroller"
@@ -758,7 +845,8 @@
       }}
       onwheel={gestures.wheel}
       onpointerup={onPointerUp}
-      ondblclick={() => (barsVisible = !barsVisible)}
+      ondblclick={openPicture}
+      onpointermove={onGuideMove}
     >
       {#if status === 'loading'}
         <p class="message">{tr('Opening PDF…')}</p>
@@ -787,6 +875,12 @@
     </div>
 
     <ChapterCard {chapters} {atEnd} />
+    {#if s.guide && guide && status === 'ready' && !panel}
+      <div class="guide-wrap" aria-hidden="true">
+        <div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px" style:left="{guide.left}px" style:width="{guide.width}px"></div>
+      </div>
+    {/if}
+    {#if picture}<ImageViewer src={picture.src} alt={picture.alt} onclose={closePicture} />{/if}
 
     {#if notes.marking}<AreaPicker pages={scroller} onpick={(c) => notes.picked(c)} />{/if}
 
@@ -1205,5 +1299,27 @@
     font-size: 12px;
     color: var(--r-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .guide-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .guide {
+    position: absolute;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.38);
+    transition: top 90ms linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guide {
+      transition: none;
+    }
   }
 </style>

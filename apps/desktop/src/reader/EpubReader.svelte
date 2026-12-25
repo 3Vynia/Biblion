@@ -918,7 +918,7 @@
     </div>
 
     <ChapterCard {chapters} {atEnd} />
-    {#if settings.guide && guide && status === 'ready'}
+    {#if settings.guide && guide && status === 'ready' && !panel}
       <div class="guide-wrap" aria-hidden="true"><div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px" style:left={guide.left === null ? null : `${guide.left}px`} style:width={guide.width === null ? null : `${guide.width}px`} class:full={guide.left === null}></div></div>
     {/if}
     {#if auto}
