@@ -64,6 +64,7 @@ pub struct AppState {
     pub downloads: Arc<Downloads>,
     pub freedict: Arc<freedict::Client>,
     pub wiktionary: Arc<wiktionary::Client>,
+    pub authors: Arc<crate::authors::Client>,
     /// Set while details are being written into files; stops it.
     pub embedding: Mutex<Option<Arc<AtomicBool>>>,
     /// Set while books are copied, moved or renamed; stops it.
@@ -808,6 +809,50 @@ pub async fn md_details(state: State<'_, AppState>, source: String, key: String,
         return Err(CmdError::new("disabled", "Looking up books online is turned off in Settings"));
     }
     online(&state, move |s| Ok(s.details(&source, &key, number.as_deref())?)).await
+}
+
+// ── Authors ──────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn get_online_authors(state: State<'_, AppState>) -> bool {
+    state.settings.lock().unwrap().online_authors.unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn set_online_authors(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    update_settings(&state, |s| {
+        s.online_authors = Some(on);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+fn authors_allowed(state: &AppState) -> CmdResult<Arc<crate::authors::Client>> {
+    if !state.settings.lock().unwrap().online_authors.unwrap_or(false) {
+        return Err(CmdError::new("disabled", "Author photos and biographies are turned off in Settings"));
+    }
+    Ok(state.authors.clone())
+}
+
+/// Who the author is, kept from before or asked once.
+#[tauri::command]
+pub async fn author_info(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<Option<crate::authors::AuthorInfo>> {
+    let authors = authors_allowed(&state)?;
+    tauri::async_runtime::spawn_blocking(move || Ok(authors.info(&name, &lang)?))
+        .await
+        .map_err(|e| CmdError::new("internal", format!("background task failed: {e}")))?
+}
+
+/// The kept photo, as raw bytes; empty when there is none.
+#[tauri::command]
+pub fn author_photo(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<tauri::ipc::Response> {
+    let authors = authors_allowed(&state)?;
+    Ok(tauri::ipc::Response::new(authors.photo(&name, &lang).unwrap_or_default()))
+}
+
+#[tauri::command]
+pub fn author_not_this(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<()> {
+    state.authors.not_this(&name, &lang).map_err(|e| CmdError::new("io", e.to_string()))
 }
 
 /// A cover preview, sent as raw bytes.

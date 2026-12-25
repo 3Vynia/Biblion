@@ -45,7 +45,7 @@
   import { library } from '../lib/library.svelte'
   import { nav } from '../lib/nav.svelte'
   import { free, SOURCES } from '../lib/free.svelte'
-  import { onlineComics, onlineMetadata } from '../lib/onlineMetadata.svelte'
+  import { onlineAuthors, onlineComics, onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
   import { scan } from '../lib/scan.svelte'
   import { ACCENTS, ui, type AccentId, type CoverSize, type ThemeMode } from '../lib/uiSettings.svelte'
@@ -271,6 +271,7 @@
     void catalogs.load()
     manga.load().catch(() => {})
     onlineMetadata.load()
+    onlineAuthors.load()
     onlineComics.load()
     free.load()
   })
@@ -545,7 +546,7 @@
         ? tr('Automatic backups on · last {date}', { date: formatDate(autoBackups[0].created_at) })
         : tr('Automatic backups on')
       : tr('Automatic backups off'),
-    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...(manga.enabled ? [tr('manga')] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
+    privacy: privacySummary(ui.value.onlineWords, onlineMetadata.enabled, [...(onlineMetadata.enabled && onlineComics.enabled ? ['Grand Comics Database'] : []), ...(dictionaries.enabled ? [tr('dictionaries')] : []), ...(voices.enabled ? [tr('voices')] : []), ...(catalogs.enabled ? [tr('your catalogs')] : []), ...(manga.enabled ? [tr('manga')] : []), ...(onlineAuthors.enabled ? ['Wikipedia'] : []), ...SOURCES.filter((s) => free.on.includes(s.id)).map((s) => s.name)]),
     gestures: tr('Two fingers, the wheel, pinching and the side buttons'),
     keyboard: tr('Press ? anywhere to see them'),
     about: `Biblion ${version}`,
@@ -1069,6 +1070,16 @@
             onchange={(v) => onlineComics.set(v).catch(() => {})}
           />
         {/if}
+      </div>
+
+      <h3>{tr('Authors')}</h3>
+      <div class="card">
+        <Switch
+          label={tr('Author photos and biographies')}
+          description={tr('When you open an author, asks Wikipedia for a photo and a short biography. Only the author’s name is sent, and what is found stays on your computer.')}
+          checked={onlineAuthors.enabled}
+          onchange={(v) => onlineAuthors.set(v).catch(() => {})}
+        />
       </div>
 
       <h3>{tr('Free books')}</h3>

@@ -392,6 +392,8 @@ let uiSettings: unknown = null
 let ambienceSettings: unknown = null
 let watchFolders = true
 let onlineMetadata = false
+let onlineAuthors = new URLSearchParams(location.search).has('authors')
+const notThis = new Set<string>()
 let onlineComics = false
 let freeSources: string[] = []
 const freeOwned = new Map<string, number>()
@@ -1087,6 +1089,24 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
     case 'set_online_metadata':
       onlineMetadata = args.on as boolean
       return null
+    case 'get_online_authors':
+      return onlineAuthors
+    case 'set_online_authors':
+      onlineAuthors = args.on as boolean
+      return null
+    case 'author_not_this':
+      notThis.add(args.name as string)
+      return null
+    case 'author_info':
+    case 'author_photo':
+      if (!onlineAuthors) throw { code: 'disabled', message: 'Author photos and biographies are turned off in Settings' }
+      if (cmd === 'author_photo') return mockCover(7)
+      if (notThis.has(args.name as string)) return null
+      return {
+        name: args.name, tagline: 'English writer and philologist', born: 1892, died: 1973, birthplace: 'Bloemfontein', country: 'United Kingdom',
+        summary: 'John Ronald Reuel Tolkien was an English writer and philologist. He was the author of the high fantasy works The Hobbit and The Lord of the Rings.\n\nFrom 1925 to 1945 he was a professor of Anglo-Saxon at Oxford, and later of English language and literature, a post he held until he retired in 1959. Between them, his books became the base of modern fantasy, and they are still read all over the world in dozens of languages.',
+        article: 'https://en.wikipedia.org/wiki/J._R._R._Tolkien', photo: true, photo_author: 'Unknown', photo_licence: 'Public domain', photo_page: 'https://commons.wikimedia.org/', wikidata: 'Q892',
+      }
     case 'get_online_comics':
       return onlineComics
     case 'set_online_comics':

@@ -61,7 +61,7 @@ import type {
   VoiceStatus,
   FolderInfo,
   FolderService,
-  MangaEngine, BiblionFolder } from './types'
+  MangaEngine, BiblionFolder, AuthorInfo } from './types'
 
 export const api = {
   getRoots: () => invoke<string[]>('get_roots'),
@@ -139,6 +139,11 @@ export const api = {
   /** `number`: which issue of a comic series. */
   mdDetails: (source: string, key: string, number: string | null = null) => invoke<MdDetails>('md_details', { source, key, number }),
   mdCover: (token: string) => invoke<ArrayBuffer>('md_cover', { token }),
+  getOnlineAuthors: () => invoke<boolean>('get_online_authors'),
+  setOnlineAuthors: (on: boolean) => invoke<void>('set_online_authors', { on }),
+  authorInfo: (name: string, lang: string) => invoke<AuthorInfo | null>('author_info', { name, lang }),
+  authorPhoto: (name: string, lang: string) => invoke<ArrayBuffer>('author_photo', { name, lang }),
+  authorNotThis: (name: string, lang: string) => invoke<void>('author_not_this', { name, lang }),
   mdApplyCover: (id: BookId, token: string) => invoke<string>('md_apply_cover', { id, token }),
   stats: () => invoke<LibraryStats>('stats'),
   listAuthors: (prefix: string | null, offset: number, limit: number) =>
@@ -327,6 +332,7 @@ const BACKEND = [
   msg('The manga engine could not start: {reason}'),
   msg('The manga engine stopped while starting: {reason}'),
   msg('The manga engine was damaged, so Biblion downloads it again'),
+  msg('Author photos and biographies are turned off in Settings'),
   msg('The manga engine took too long to start'),
   msg('The manga engine was stopped'),
   msg('Manga is turned off in Settings'),

@@ -35,5 +35,7 @@ class Permission {
 
 /** Open Library and AniList. */
 export const onlineMetadata = new Permission(api.getOnlineMetadata, api.setOnlineMetadata)
+/** Wikipedia, for who an author is. */
+export const onlineAuthors = new Permission(api.getOnlineAuthors, api.setOnlineAuthors)
 /** The Grand Comics Database, asked only about comics. */
 export const onlineComics = new Permission(api.getOnlineComics, api.setOnlineComics)

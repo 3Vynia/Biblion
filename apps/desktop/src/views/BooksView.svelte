@@ -13,6 +13,7 @@
   import { typing } from '../lib/shortcuts.svelte'
   import { deleteCollection, removeFromCollection, renameCollection } from '../lib/collections'
   import Icon from '../components/Icon.svelte'
+  import AuthorHero from '../components/AuthorHero.svelte'
   import { api, errorMessage } from '../lib/api'
   import { formatCount } from '../lib/format'
   import { library } from '../lib/library.svelte'
@@ -311,6 +312,7 @@
       </div>
     </div>
   </header>
+  {#if filter.author_id != null && !global}<AuthorHero name={title} />{/if}
 
   {#if fixed}
     <p class="spelling" role="status" in:rise={{ y: 4, duration: 200 }}>

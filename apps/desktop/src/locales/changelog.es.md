@@ -1,5 +1,15 @@
 # Novedades
 
+## Next
+
+### New
+
+- **Quién es el autor.** La página de un autor puede mostrar su foto y una biografía breve de Wikipedia, con sus años y dónde nació. Está apagado hasta que lo actives, solo se envía el nombre del autor y lo encontrado se queda en tu equipo. Si Biblion elige a la persona equivocada, *No es este autor* lo oculta.
+
+### Changed
+
+- Ajustes, Descargas y las fuentes de manga aprovechan toda la ventana, en pantallas grandes y pequeñas.
+
 ## 0.3.3 (24 December 2026)
 
 ### Fixed

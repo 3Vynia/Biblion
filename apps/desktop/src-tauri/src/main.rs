@@ -28,6 +28,7 @@ mod voice;
 mod watcher;
 mod updates;
 mod wiktionary;
+mod authors;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -160,6 +161,7 @@ fn main() {
                 downloads: downloads.clone(),
                 freedict: Default::default(),
                 wiktionary: Default::default(),
+                authors: Arc::new(authors::Client::new(&data_dir)),
                 embedding: Default::default(),
                 file_work: Default::default(),
                 last_files: Default::default(),
@@ -315,6 +317,11 @@ fn main() {
             commands::md_search,
             commands::md_details,
             commands::md_cover,
+            commands::get_online_authors,
+            commands::set_online_authors,
+            commands::author_info,
+            commands::author_photo,
+            commands::author_not_this,
             commands::md_apply_cover,
             commands::embed_plan,
             commands::embed_details,

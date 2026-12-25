@@ -669,3 +669,20 @@ export interface DownloadItem {
   /** The book that came of it. */
   book: BookId | null
 }
+
+/** Who an author is, from Wikidata, Wikipedia and Commons. */
+export interface AuthorInfo {
+  name: string
+  tagline: string | null
+  born: number | null
+  died: number | null
+  birthplace: string | null
+  country: string | null
+  summary: string | null
+  article: string | null
+  photo: boolean
+  photo_author: string | null
+  photo_licence: string | null
+  photo_page: string | null
+  wikidata: string
+}

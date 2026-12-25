@@ -1,5 +1,15 @@
 # Changelog
 
+## Next
+
+### New
+
+- **Who the author is.** An author's page can show their photo and a short biography from Wikipedia, with their years and where they were born. It is off until you turn it on, only the author's name is sent, and what is found stays on your computer. If Biblion picks the wrong person, *Not this author* hides it.
+
+### Changed
+
+- Settings, Downloads and the manga sources use the whole window, on large and small screens.
+
 ## 0.3.3 (24 December 2026)
 
 ### Fixed
