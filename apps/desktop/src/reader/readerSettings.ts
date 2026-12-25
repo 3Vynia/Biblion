@@ -77,6 +77,10 @@ export interface ReaderSettings extends Prefixed<'comic'>, Prefixed<'scan'> {
   animated: boolean
   /** 0 to 100: a warmer light for the evening. */
   warmth: number
+  /** Turning pages by themselves: seconds per page. */
+  autoSeconds: number
+  /** Scrolling by itself: points per second. */
+  autoSpeed: number
   /** Percent. */
   textBrightness: number
   /** What the bar under the book shows. */
@@ -115,6 +119,8 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   spread: 'auto',
   animated: true,
   warmth: 0,
+  autoSeconds: 20,
+  autoSpeed: 40,
   textBrightness: 100,
   showPage: true,
   showPercent: true,
@@ -182,6 +188,8 @@ export const INDENT = { min: 0, max: 4, step: 0.5 }
 export const MARGIN_SIZE = { min: 0, max: 20, step: 1 }
 export const MAX_WIDTH = { min: 480, max: 1600, step: 40 }
 export const WARMTH = { min: 0, max: 100, step: 5 }
+export const AUTO_SECONDS = { min: 5, max: 120, step: 5 }
+export const AUTO_SPEED = { min: 10, max: 200, step: 10 }
 
 export interface Theme {
   label: string
@@ -329,6 +337,8 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
     maxWidth: step(r.maxWidth, MAX_WIDTH, d.maxWidth),
     animated: bool(r.animated, d.animated),
     warmth: step(r.warmth, WARMTH, d.warmth),
+    autoSeconds: step(r.autoSeconds, AUTO_SECONDS, d.autoSeconds),
+    autoSpeed: step(r.autoSpeed, AUTO_SPEED, d.autoSpeed),
     textBrightness: Math.round(clamp(num(r.textBrightness, 100), BRIGHTNESS.min, BRIGHTNESS.max)),
     showPage: bool(r.showPage, d.showPage),
     showPercent: bool(r.showPercent, d.showPercent),

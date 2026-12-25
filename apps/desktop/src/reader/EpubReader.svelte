@@ -23,9 +23,10 @@
   import { ui } from '../lib/uiSettings.svelte'
   import AmbiencePanel from '../components/AmbiencePanel.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
-  import { DEFAULT_SETTINGS, FONT_SIZE, formatMinutes, lightFilter, themeOf, readerCss, rendererAttributes } from './readerSettings'
+  import { AUTO_SECONDS, AUTO_SPEED, DEFAULT_SETTINGS, FONT_SIZE, formatMinutes, lightFilter, themeOf, readerCss, rendererAttributes } from './readerSettings'
   import { readerSettings } from './settingsStore.svelte'
-  import { rise } from '../lib/motion'
+  import { ms, rise } from '../lib/motion'
+  import { fly } from 'svelte/transition'
   import TocPanel, { type TocItem } from './TocPanel.svelte'
   import SearchPanel from './SearchPanel.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
@@ -513,6 +514,7 @@
     else if (letter === 'l') toggleListen()
     else if (letter === 'b') toggleBookmark()
     else if (letter === 'h') barsVisible = !barsVisible
+    else if (letter === 'p') auto = !auto
     else if (letter === 'g') {
       barsVisible = true
       queueMicrotask(() => positionSlider?.focus())
@@ -542,6 +544,37 @@
     zoom: (dir) => status === 'ready' && fontStep(dir),
     close: () => onclose(),
   })
+
+  // ── Reading by itself ────────────────────────────────────────────────────
+  // Pages turn every few seconds, or a book that scrolls moves slowly down. It
+  // stops at the end of the book, and while a voice reads aloud.
+  let auto = $state(false)
+  const scrolled = $derived(settings.flow === 'scrolled')
+
+  $effect(() => {
+    if (!auto || status !== 'ready' || narrator.active) return
+    if (scrolled) {
+      // Small smooth steps look like one slow movement; at the end of a
+      // chapter the next one follows.
+      const STEP_MS = 250
+      const distance = (settings.autoSpeed * STEP_MS) / 1000
+      const timer = setInterval(() => {
+        if (atEnd && view.renderer.viewSize - view.renderer.end <= 2) auto = false
+        else view.renderer.next(distance)
+      }, STEP_MS)
+      return () => clearInterval(timer)
+    }
+    const timer = setInterval(() => {
+      if (atEnd) auto = false
+      else view.next()
+    }, settings.autoSeconds * 1000)
+    return () => clearInterval(timer)
+  })
+
+  function autoFaster(dir: 1 | -1) {
+    if (scrolled) readerSettings.update({ autoSpeed: Math.min(AUTO_SPEED.max, Math.max(AUTO_SPEED.min, settings.autoSpeed + dir * AUTO_SPEED.step)) })
+    else readerSettings.update({ autoSeconds: Math.min(AUTO_SECONDS.max, Math.max(AUTO_SECONDS.min, settings.autoSeconds - dir * AUTO_SECONDS.step)) })
+  }
 
   // ── Pictures ─────────────────────────────────────────────────────────────
   let picture = $state<{ src: string; alt: string } | null>(null)
@@ -809,6 +842,15 @@
     >
     <button
       class="icon"
+      class:on={auto}
+      onclick={() => (auto = !auto)}
+      disabled={status !== 'ready'}
+      title={auto ? tr('Stop (P)') : tr('Read by itself (P)')}
+      aria-label={tr('Read by itself')}
+      aria-pressed={auto}><Icon name="play" size={18} /></button
+    >
+    <button
+      class="icon"
       class:on={panel === 'settings'}
       onclick={() => togglePanel('settings')}
       title={tr('Reading settings (A)')}
@@ -830,6 +872,14 @@
     </div>
 
     <ChapterCard {chapters} {atEnd} />
+    {#if auto}
+      <div class="auto" role="group" aria-label={tr('Reading by itself')} transition:fly={{ y: 16, duration: ms(200) }}>
+        <button class="icon" onclick={() => (auto = false)} title={tr('Stop (P)')} aria-label={tr('Stop reading by itself')}><Icon name="pause" size={16} /></button>
+        <span class="auto-speed">{scrolled ? tr('Speed {n}', { n: settings.autoSpeed / 10 }) : tr('Every {n} s', { n: settings.autoSeconds })}</span>
+        <button class="icon" onclick={() => autoFaster(-1)} aria-label={tr('Slower')}><Icon name="minus" size={16} /></button>
+        <button class="icon" onclick={() => autoFaster(1)} aria-label={tr('Faster')}><Icon name="plus" size={16} /></button>
+      </div>
+    {/if}
     {#if picture}<ImageViewer src={picture.src} alt={picture.alt} onclose={() => (picture = null)} />{/if}
 
     {#if panel && status === 'ready'}
@@ -1159,5 +1209,29 @@
     background: var(--r-bg);
     color: var(--r-fg);
     border-color: var(--r-border);
+  }
+
+  .auto {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    translate: -50% 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--r-border);
+    background: var(--r-chrome);
+    color: var(--r-fg);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  }
+
+  .auto-speed {
+    min-width: 92px;
+    text-align: center;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
 </style>
