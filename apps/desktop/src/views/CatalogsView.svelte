@@ -829,7 +829,6 @@
       overflow-x: auto;
       overflow-y: hidden;
       padding: 2px 0 6px;
-      scrollbar-width: thin;
       scroll-snap-type: x proximity;
     }
 
