@@ -29,4 +29,7 @@ test('the photo and biography fill the width, and can be refused', async ({ page
   await page.getByRole('button', { name: 'Not this author', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Not this author' }).click()
   await expect(page.locator('.hero')).toHaveCount(0)
+  // A refusal made by mistake can be undone.
+  await page.getByRole('button', { name: 'Search again for a photo and biography' }).click()
+  await expect(page.locator('.hero img')).toBeVisible()
 })

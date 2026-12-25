@@ -672,6 +672,7 @@ export interface DownloadItem {
 
 /** Who an author is, from Wikidata, Wikipedia and Commons. */
 export interface AuthorInfo {
+  source: 'wikipedia' | 'anilist'
   name: string
   tagline: string | null
   born: number | null
@@ -685,4 +686,10 @@ export interface AuthorInfo {
   photo_licence: string | null
   photo_page: string | null
   wikidata: string
+}
+
+/** The person found, or nobody, or that the user said it was someone else. */
+export interface AuthorLookup {
+  found: AuthorInfo | null
+  refused: boolean
 }

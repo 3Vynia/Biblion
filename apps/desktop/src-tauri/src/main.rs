@@ -322,6 +322,7 @@ fn main() {
             commands::author_info,
             commands::author_photo,
             commands::author_not_this,
+            commands::author_forget,
             commands::md_apply_cover,
             commands::embed_plan,
             commands::embed_details,

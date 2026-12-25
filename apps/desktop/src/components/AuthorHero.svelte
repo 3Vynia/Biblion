@@ -17,21 +17,26 @@
   let loading = $state(false)
   let open = $state(false)
   let loaded = $state(false)
+  let refused = $state(false)
+  /** Asks again after a refusal. */
+  let round = $state(0)
 
   onlineAuthors.load().then(() => (loaded = true))
 
   $effect(() => {
     if (!onlineAuthors.enabled) return
     const lang = i18n.language
+    void round
     let gone = false
     let url: string | null = null
     loading = true
     info = null
     api
       .authorInfo(name, lang)
-      .then(async (found) => {
+      .then(async ({ found, refused: no }) => {
         if (gone) return
         info = found
+        refused = no
         if (found?.photo) {
           const bytes = await api.authorPhoto(name, lang)
           if (!gone && bytes.byteLength) photo = url = URL.createObjectURL(new Blob([bytes]))
@@ -82,6 +87,13 @@
     await api.authorNotThis(name, i18n.language).catch(() => {})
     info = null
     photo = null
+    refused = true
+  }
+
+  async function searchAgain() {
+    await api.authorForget(name, i18n.language).catch(() => {})
+    refused = false
+    round++
   }
 </script>
 
@@ -89,6 +101,11 @@
   <button class="invite" onclick={turnOn}>
     <Icon name="globe" size={15} />
     {tr('Show photo and biography')}
+  </button>
+{:else if refused && !loading}
+  <button class="invite" onclick={searchAgain}>
+    <Icon name="search" size={15} />
+    {tr('Search again for a photo and biography')}
   </button>
 {:else if loading}
   <div class="hero ghost" aria-hidden="true"><span class="portrait skeleton"></span><span class="lines"><span class="bar skeleton"></span><span class="bar short skeleton"></span></span></div>
@@ -109,13 +126,13 @@
           <button class="ghost" onclick={() => (open = !open)}>{open ? tr('Show less') : tr('Read more')}</button>
         {/if}
         {#if info.article}
-          <button class="ghost" onclick={() => openUrl(info!.article!)}><Icon name="globe" size={14} /> Wikipedia</button>
+          <button class="ghost" onclick={() => openUrl(info!.article!)}><Icon name="globe" size={14} /> {info.source === 'anilist' ? 'AniList' : 'Wikipedia'}</button>
         {/if}
         <button class="ghost quiet" onclick={notThis}>{tr('Not this author')}</button>
       </div>
       <p class="credit">
-        {tr('Text from Wikipedia, CC BY-SA 4.0.')}
-        {#if photo && info.photo_page}
+        {info.source === 'anilist' ? tr('From AniList.') : tr('Text from Wikipedia, CC BY-SA 4.0.')}
+        {#if photo && info.source !== 'anilist' && info.photo_page}
           <button class="link" onclick={() => openUrl(info!.photo_page!)}
             >{tr('Photo: {author}, {licence}', { author: info.photo_author ?? 'Wikimedia Commons', licence: info.photo_licence ?? '' })}</button
           >

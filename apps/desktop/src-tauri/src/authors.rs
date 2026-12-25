@@ -4,7 +4,8 @@
 //! one, and Wikimedia Commons the photo with its author and licence, which
 //! the page shows. Only the author's name is sent, and only when the user
 //! turned it on. What is found is kept on disk, so a page opens offline and
-//! nothing is asked twice.
+//! nothing is asked twice. Mangaka that Wikidata does not know are looked
+//! for on AniList.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,11 +13,17 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use serde_json::json;
+
 use crate::online::{Http, NetError, MAX_COVER_BYTES};
 
 pub const NAME: &str = "Wikipedia";
 const WIKIDATA: &str = "https://www.wikidata.org/w/api.php";
 const COMMONS: &str = "https://commons.wikimedia.org/w/api.php";
+const ANILIST: &str = "https://graphql.anilist.co";
+const STAFF: &str = "query ($search: String) { Page(perPage: 6) { staff(search: $search, sort: SEARCH_MATCH) {
+  name { full native alternative } image { large } description(asHtml: false) dateOfBirth { year } dateOfDeath { year }
+  homeTown siteUrl favourites staffMedia(type: MANGA, perPage: 1) { pageInfo { total } } } } }";
 
 /// Jobs that make someone the author of a book.
 const WRITERS: &[&str] = &[
@@ -25,7 +32,10 @@ const WRITERS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AuthorInfo {
+    /// Where it comes from: "wikipedia" or "anilist".
+    pub source: String,
     /// The name as Wikidata writes it.
     pub name: String,
     /// One line: "Russian novelist".
@@ -45,20 +55,24 @@ pub struct AuthorInfo {
     pub wikidata: String,
 }
 
-/// What is kept: the person, or that nobody was found.
-#[derive(Serialize, Deserialize)]
-struct Kept {
-    found: Option<AuthorInfo>,
+/// What is kept, and what the page is told: the person, or that nobody was
+/// found, or that the user said the one found was not this author.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lookup {
+    pub found: Option<AuthorInfo>,
+    pub refused: bool,
 }
 
 pub struct Client {
     http: Http,
+    anilist: Http,
     dir: PathBuf,
 }
 
 impl Client {
     pub fn new(data_dir: &Path) -> Self {
-        Self { http: Http::new(NAME, Duration::from_millis(150)), dir: data_dir.join("authors") }
+        Self { http: Http::new(NAME, Duration::from_millis(150)), anilist: Http::new("AniList", Duration::from_millis(700)), dir: data_dir.join("authors") }
     }
 
     fn stem(&self, name: &str, lang: &str) -> PathBuf {
@@ -71,19 +85,19 @@ impl Client {
     }
 
     /// What was found before, if it was asked before.
-    pub fn kept(&self, name: &str, lang: &str) -> Option<Option<AuthorInfo>> {
+    pub fn kept(&self, name: &str, lang: &str) -> Option<Lookup> {
         let bytes = std::fs::read(self.stem(name, lang).with_extension("json")).ok()?;
-        serde_json::from_slice::<Kept>(&bytes).ok().map(|k| k.found)
+        serde_json::from_slice::<Lookup>(&bytes).ok()
     }
 
-    fn keep(&self, name: &str, lang: &str, found: Option<AuthorInfo>, photo: Option<&[u8]>) -> std::io::Result<()> {
+    fn keep(&self, name: &str, lang: &str, kept: &Lookup, photo: Option<&[u8]>) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         let stem = self.stem(name, lang);
         match photo {
             Some(bytes) => std::fs::write(stem.with_extension("img"), bytes)?,
             None => _ = std::fs::remove_file(stem.with_extension("img")),
         }
-        std::fs::write(stem.with_extension("json"), serde_json::to_vec(&Kept { found }).unwrap_or_default())
+        std::fs::write(stem.with_extension("json"), serde_json::to_vec(kept).unwrap_or_default())
     }
 
     pub fn photo(&self, name: &str, lang: &str) -> Option<Vec<u8>> {
@@ -92,20 +106,51 @@ impl Client {
 
     /// Remembers that the person found is not this author.
     pub fn not_this(&self, name: &str, lang: &str) -> std::io::Result<()> {
-        self.keep(name, lang, None, None)
+        self.keep(name, lang, &Lookup { found: None, refused: true }, None)
+    }
+
+    /// Forgets what was found or refused, so the next look asks again.
+    pub fn forget(&self, name: &str, lang: &str) {
+        let stem = self.stem(name, lang);
+        let _ = std::fs::remove_file(stem.with_extension("json"));
+        let _ = std::fs::remove_file(stem.with_extension("img"));
     }
 
     /// Kept answer, or asks the internet once.
-    pub fn info(&self, name: &str, lang: &str) -> Result<Option<AuthorInfo>, NetError> {
+    pub fn info(&self, name: &str, lang: &str) -> Result<Lookup, NetError> {
         if let Some(kept) = self.kept(name, lang) {
             return Ok(kept);
         }
-        let (found, photo) = match self.find(name, lang)? {
-            Some((info, photo)) => (Some(info), photo),
-            None => (None, None),
+        let found = match self.find(name, lang)? {
+            Some(found) => Some(found),
+            None => self.find_mangaka(name)?,
         };
-        let _ = self.keep(name, lang, found.clone(), photo.as_deref());
-        Ok(found)
+        let (found, photo) = found.map_or((None, None), |(info, photo)| (Some(info), photo));
+        let kept = Lookup { found, refused: false };
+        let _ = self.keep(name, lang, &kept, photo.as_deref());
+        Ok(kept)
+    }
+
+    /// On AniList, only someone of that very name who made manga counts.
+    fn find_mangaka(&self, name: &str) -> Result<Option<(AuthorInfo, Option<Vec<u8>>)>, NetError> {
+        let v = self.anilist.post_json(ANILIST, &json!({ "query": STAFF, "variables": { "search": name } }))?;
+        let Some(person) = best_mangaka(&v["data"]["Page"]["staff"], name) else { return Ok(None) };
+        let year = |k: &str| person[k]["year"].as_i64().map(|y| y as i32);
+        let mut info = AuthorInfo {
+            source: "anilist".into(),
+            name: person["name"]["full"].as_str().unwrap_or(name).to_string(),
+            tagline: person["name"]["native"].as_str().map(str::to_string),
+            born: year("dateOfBirth"),
+            died: year("dateOfDeath"),
+            birthplace: person["homeTown"].as_str().map(str::to_string),
+            summary: person["description"].as_str().map(markdown_plain).filter(|t| !t.is_empty()),
+            article: person["siteUrl"].as_str().map(str::to_string),
+            ..Default::default()
+        };
+        let url = person["image"]["large"].as_str().filter(|u| u.starts_with("https://s4.anilist.co/") && !u.contains("/default."));
+        let photo = url.and_then(|u| self.anilist.get(u, &[], MAX_COVER_BYTES).ok()).filter(|b| is_image(b));
+        info.photo = photo.is_some();
+        Ok(Some((info, photo)))
     }
 
     fn find(&self, name: &str, lang: &str) -> Result<Option<(AuthorInfo, Option<Vec<u8>>)>, NetError> {
@@ -119,6 +164,7 @@ impl Client {
         let Some(person) = best(&people["entities"], &ids) else { return Ok(None) };
 
         let mut info = AuthorInfo {
+            source: "wikipedia".into(),
             name: label(person, lang).unwrap_or(name).to_string(),
             tagline: in_lang(&person["descriptions"], lang).map(capital),
             born: year(person, "P569"),
@@ -174,6 +220,58 @@ fn best<'a>(entities: &'a Value, ids: &[&str]) -> Option<&'a Value> {
         .filter(|e| claims(e, "P31").any(|c| c == "Q5"))
         .filter(|e| claims(e, "P106").any(|c| WRITERS.contains(&c)))
         .max_by_key(|e| e["sitelinks"].as_object().map_or(0, |s| s.len()))
+}
+
+/// Words of a name in any order and case: "Inoue Takehiko" is "Takehiko Inoue".
+fn words(name: &str) -> Vec<String> {
+    let mut w: Vec<String> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    w.sort();
+    w
+}
+
+fn best_mangaka<'a>(staff: &'a Value, name: &str) -> Option<&'a Value> {
+    let want = words(name);
+    staff
+        .as_array()?
+        .iter()
+        .filter(|s| s["staffMedia"]["pageInfo"]["total"].as_i64().unwrap_or(0) > 0)
+        .filter(|s| {
+            let n = &s["name"];
+            let alt = n["alternative"].as_array().into_iter().flatten();
+            [&n["full"], &n["native"]].into_iter().chain(alt).filter_map(Value::as_str).any(|other| words(other) == want)
+        })
+        .max_by_key(|s| s["favourites"].as_i64().unwrap_or(0))
+}
+
+/// AniList's text: links become their words, spoilers and lines of only
+/// links go away.
+fn markdown_plain(s: &str) -> String {
+    let mut out = String::new();
+    for line in s.lines() {
+        let mut plain = String::new();
+        let mut rest = line;
+        while let Some(start) = rest.find('[') {
+            let Some(mid) = rest[start..].find("](").map(|m| start + m) else { break };
+            let Some(end) = rest[mid..].find(')').map(|e| mid + e) else { break };
+            plain.push_str(&rest[..start]);
+            plain.push_str(&rest[start + 1..mid]);
+            rest = &rest[end + 1..];
+        }
+        plain.push_str(rest);
+        let links_only = line.contains("](") && line.split("](").count() > 1 && plain.split('|').all(|p| p.trim().split_whitespace().count() <= 2);
+        if links_only {
+            continue;
+        }
+        while let (Some(a), Some(b)) = (plain.find("~!"), plain.find("!~")) {
+            if b < a {
+                break;
+            }
+            plain.replace_range(a..b + 2, "");
+        }
+        out.push_str(&plain.replace("__", "").replace("**", ""));
+        out.push('\n');
+    }
+    tidy(&out)
 }
 
 fn in_lang<'a>(v: &'a Value, lang: &str) -> Option<&'a str> {
@@ -253,17 +351,34 @@ mod tests {
     }
 
     #[test]
+    fn a_mangaka_must_have_the_very_name_and_manga() {
+        let staff = json!([
+            { "name": { "full": "Takehiko Inoue", "native": "井上雄彦" }, "favourites": 10, "staffMedia": { "pageInfo": { "total": 0 } } },
+            { "name": { "full": "Takehiko Inoue", "native": "井上雄彦" }, "favourites": 7000, "staffMedia": { "pageInfo": { "total": 50 } } },
+            { "name": { "full": "Takehiko Ito" }, "favourites": 9000, "staffMedia": { "pageInfo": { "total": 9 } } },
+        ]);
+        assert_eq!(best_mangaka(&staff, "Inoue Takehiko").unwrap()["favourites"], 7000);
+        assert_eq!(best_mangaka(&staff, "井上雄彦").unwrap()["favourites"], 7000);
+        assert!(best_mangaka(&staff, "Takehiko").is_none());
+        let text = "[Twitter](https://t.co/a) | [Instagram](https://i.co/b)\n\nHe drew [Vagabond](https://x). ~!Secret!~ __Born__ in Kagoshima.";
+        assert_eq!(markdown_plain(text), "He drew Vagabond.  Born in Kagoshima.");
+    }
+
+    #[test]
     fn answers_are_kept_and_can_be_refused() {
         let dir = std::env::temp_dir().join(format!("biblion-authors-{}", std::process::id()));
         let c = Client::new(&dir);
         assert!(c.kept("Ana", "es").is_none());
         let info = AuthorInfo { name: "Ana".into(), photo: true, ..Default::default() };
-        c.keep("Ana", "es", Some(info.clone()), Some(b"img")).unwrap();
-        assert_eq!(c.kept(" ana ", "es"), Some(Some(info)));
+        let found = Lookup { found: Some(info), refused: false };
+        c.keep("Ana", "es", &found, Some(b"img")).unwrap();
+        assert_eq!(c.kept(" ana ", "es"), Some(found));
         assert_eq!(c.photo("Ana", "es").as_deref(), Some(&b"img"[..]));
         c.not_this("Ana", "es").unwrap();
-        assert_eq!(c.kept("Ana", "es"), Some(None));
+        assert_eq!(c.kept("Ana", "es"), Some(Lookup { found: None, refused: true }));
         assert!(c.photo("Ana", "es").is_none());
+        c.forget("Ana", "es");
+        assert!(c.kept("Ana", "es").is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

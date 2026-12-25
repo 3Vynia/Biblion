@@ -61,7 +61,7 @@ import type {
   VoiceStatus,
   FolderInfo,
   FolderService,
-  MangaEngine, BiblionFolder, AuthorInfo } from './types'
+  MangaEngine, BiblionFolder, AuthorInfo, AuthorLookup } from './types'
 
 export const api = {
   getRoots: () => invoke<string[]>('get_roots'),
@@ -141,7 +141,8 @@ export const api = {
   mdCover: (token: string) => invoke<ArrayBuffer>('md_cover', { token }),
   getOnlineAuthors: () => invoke<boolean>('get_online_authors'),
   setOnlineAuthors: (on: boolean) => invoke<void>('set_online_authors', { on }),
-  authorInfo: (name: string, lang: string) => invoke<AuthorInfo | null>('author_info', { name, lang }),
+  authorInfo: (name: string, lang: string) => invoke<AuthorLookup>('author_info', { name, lang }),
+  authorForget: (name: string, lang: string) => invoke<void>('author_forget', { name, lang }),
   authorPhoto: (name: string, lang: string) => invoke<ArrayBuffer>('author_photo', { name, lang }),
   authorNotThis: (name: string, lang: string) => invoke<void>('author_not_this', { name, lang }),
   mdApplyCover: (id: BookId, token: string) => invoke<string>('md_apply_cover', { id, token }),

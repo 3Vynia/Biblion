@@ -836,7 +836,7 @@ fn authors_allowed(state: &AppState) -> CmdResult<Arc<crate::authors::Client>> {
 
 /// Who the author is, kept from before or asked once.
 #[tauri::command]
-pub async fn author_info(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<Option<crate::authors::AuthorInfo>> {
+pub async fn author_info(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<crate::authors::Lookup> {
     let authors = authors_allowed(&state)?;
     tauri::async_runtime::spawn_blocking(move || Ok(authors.info(&name, &lang)?))
         .await
@@ -848,6 +848,12 @@ pub async fn author_info(state: State<'_, AppState>, name: String, lang: String)
 pub fn author_photo(state: State<'_, AppState>, name: String, lang: String) -> CmdResult<tauri::ipc::Response> {
     let authors = authors_allowed(&state)?;
     Ok(tauri::ipc::Response::new(authors.photo(&name, &lang).unwrap_or_default()))
+}
+
+/// Forgets what was found or refused for this author; the page asks again.
+#[tauri::command]
+pub fn author_forget(state: State<'_, AppState>, name: String, lang: String) {
+    state.authors.forget(&name, &lang)
 }
 
 #[tauri::command]
