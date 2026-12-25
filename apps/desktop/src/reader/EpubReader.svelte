@@ -4,6 +4,7 @@
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
   import { Chapters } from './chapters.svelte'
   import ImageViewer from './ImageViewer.svelte'
+  import { lineAcross, lineInDoc, nextLine, probes, type Line } from './readingGuide'
   import ChapterCard from './ChapterCard.svelte'
   import { edgeWidth, readerGestures } from '../lib/gestures'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
@@ -501,12 +502,7 @@
     else if (e.altKey && e.key === 'ArrowRight') view.history.forward()
     else if (ctrl || e.altKey) return
     else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
-    else if (settings.guide && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      // The guide moves a line at a time.
-      const height = guide?.height ?? 30
-      const y = (guide?.y ?? (host?.clientHeight ?? 600) / 2) + (e.key === 'ArrowDown' ? height - 6 : -(height - 6))
-      guide = { y: Math.max(height / 2, Math.min((host?.clientHeight ?? y) - height / 2, y)), height }
-    }
+    else if (settings.guide && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) guideStep(e.key === 'ArrowDown' ? 1 : -1)
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) turn(() => view.goLeft())
     else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') turn(() => view.goRight())
     else if (e.key === 'Home') view.goToFraction(0)
@@ -584,18 +580,45 @@
 
   // ── Reading guide ────────────────────────────────────────────────────────
   /** Where the band is, in the stage, and how tall: one line of the text under the pointer. */
-  let guide = $state<{ y: number; height: number } | null>(null)
+  let guide = $state<{ y: number; height: number; left: number | null; width: number | null } | null>(null)
+
+  /** Where the pointer was across the text, in the book's frame. */
+  let guideX: number | null = null
+
+  /** The book's frame and how to find a line in it, in the frame's own coordinates. */
+  function guideFrame() {
+    const doc = section()?.doc
+    const frame = doc?.defaultView?.frameElement
+    if (!doc || !frame || !host) return null
+    const f = frame.getBoundingClientRect()
+    const h = host.getBoundingClientRect()
+    const left = h.left - f.left
+    const x = guideX ?? left + h.width * 0.25
+    const xs = probes(x, left, left + h.width)
+    return { offset: f.top - h.top, offsetX: f.left - h.left, lineAt: (y: number) => lineAcross((px, py) => lineInDoc(doc, px, py), xs, y) }
+  }
+
+  function showGuide(line: Line, g: { offset: number; offsetX: number }) {
+    const height = line.bottom - line.top + 8
+    const sides = line.left !== undefined && line.right !== undefined
+    guide = { y: g.offset + (line.top + line.bottom) / 2, height, left: sides ? g.offsetX + line.left! - 12 : null, width: sides ? line.right! - line.left! + 24 : null }
+  }
 
   function onDocPointerMove(e: PointerEvent) {
     if (!settings.guide) return
-    const target = e.target as Element | null
-    const frame = target?.ownerDocument?.defaultView?.frameElement
-    if (!frame || !host) return
-    const style = target?.ownerDocument?.defaultView?.getComputedStyle(target as Element)
-    const size = parseFloat(style?.fontSize ?? '18') || 18
-    const line = parseFloat(style?.lineHeight ?? '') || size * 1.5
-    const y = frame.getBoundingClientRect().top + e.clientY - host.getBoundingClientRect().top
-    guide = { y, height: Math.max(line, size * 1.2) + 6 }
+    guideX = e.clientX
+    const g = guideFrame()
+    const line = g?.lineAt(e.clientY)
+    if (g && line) showGuide(line, g)
+  }
+
+  /** The guide goes to the next line, or the one before. */
+  function guideStep(dir: 1 | -1) {
+    const g = guideFrame()
+    if (!g) return
+    const from = guide ? guide.y - g.offset : (host?.clientHeight ?? 600) / 2 - g.offset
+    const line = nextLine(g.lineAt, from, dir)
+    if (line) showGuide(line, g)
   }
 
   // ── Pictures ─────────────────────────────────────────────────────────────
@@ -896,7 +919,7 @@
 
     <ChapterCard {chapters} {atEnd} />
     {#if settings.guide && guide && status === 'ready'}
-      <div class="guide-wrap" aria-hidden="true"><div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px"></div></div>
+      <div class="guide-wrap" aria-hidden="true"><div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px" style:left={guide.left === null ? null : `${guide.left}px`} style:width={guide.width === null ? null : `${guide.width}px`} class:full={guide.left === null}></div></div>
     {/if}
     {#if auto}
       <div class="auto" role="group" aria-label={tr('Reading by itself')} transition:fly={{ y: 16, duration: ms(200) }}>
@@ -1271,11 +1294,17 @@
 
   .guide {
     position: absolute;
-    left: 0;
-    right: 0;
-    border-block: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
     box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.38);
     transition: top 90ms linear;
+  }
+
+  .guide.full {
+    left: 0;
+    right: 0;
+    border-radius: 0;
+    border-inline: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

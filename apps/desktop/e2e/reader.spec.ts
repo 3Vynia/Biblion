@@ -259,7 +259,23 @@ test('the reading guide follows the line, by pointer or keyboard', async ({ page
   await expect(band).toBeVisible()
   const at = async () => (await band.boundingBox())!.y
   const before = await at()
+  // The band sits on whole lines: the text of the line is inside it.
+  const onLine = async () => {
+    const b = (await band.boundingBox())!
+    return frame.evaluate(({ y, h }) => {
+      const f = window.frameElement!.getBoundingClientRect()
+      const el = document.elementFromPoint(document.body.clientWidth / 4, y + h / 2 - f.top)
+      const r = el?.getBoundingClientRect()
+      return !!r && r.top + f.top <= y + 4
+    }, { y: b.y, h: b.height })
+  }
+  expect(await onLine()).toBe(true)
   await page.keyboard.press('ArrowDown')
   await expect.poll(at).toBeGreaterThan(before + 10)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  const back = await at()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(at).toBeLessThan(back)
   if (process.env.SHOTS) await page.screenshot({ path: '/tmp/claude-1000/s/067543957869/scratchpad/guide.png' })
 })
