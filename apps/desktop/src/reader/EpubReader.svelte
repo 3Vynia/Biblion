@@ -2,10 +2,8 @@
   // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
-  import { Chapters } from './chapters.svelte'
   import ImageViewer from './ImageViewer.svelte'
   import { lineAcross, lineInDoc, nextLine, probes, type Line } from './readingGuide'
-  import ChapterCard from './ChapterCard.svelte'
   import { edgeWidth, readerGestures } from '../lib/gestures'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
@@ -47,11 +45,9 @@
     /** Open at this position (e.g. a highlight) instead of the saved one. */
     startAt?: string
     onclose: () => void
-    /** Opens another book in the reader: the next chapter or volume. */
-    onopen?: (id: number) => void
   }
 
-  let { book, startAt, onclose, onopen }: Props = $props()
+  let { book, startAt, onclose }: Props = $props()
 
 
   const SAVE_DELAY_MS = 1000
@@ -74,26 +70,9 @@
   // The reader is recreated for each book, so the initial value is enough.
   let fraction = $state(untrack(() => book.progress?.percent ?? 0))
 
-  // ── Next and previous chapter ────────────────────────────────────────────
-  // svelte-ignore state_referenced_locally
-  const chapters = new Chapters(book, onopen, () => flushProgress())
-  /** The book's own last and first pages, told at each move. */
+  /** The book's own last page, told at each move: reading by itself stops there. */
   let edges = $state({ end: false, start: false })
   const atEnd = $derived(status === 'ready' && (edges.end || fraction >= FINISHED_AT))
-  const atStart = $derived(status === 'ready' && (edges.start || fraction <= 0.001))
-  $effect(() => {
-    if (!atEnd && !atStart) chapters.moved()
-  })
-  /** Turns, and when the book could not move, offers the chapter beyond. */
-  function turn(move: () => unknown) {
-    const before = fraction
-    move()
-    setTimeout(() => {
-      if (fraction !== before) return
-      if (atEnd) chapters.pastEdge('next')
-      else if (atStart) chapters.pastEdge('prev')
-    }, 220)
-  }
   let sliderValue = $state<number | null>(null)
   let chapter = $state('')
   let tocHref = $state<string | null>(null)
@@ -503,8 +482,8 @@
     else if (ctrl || e.altKey) return
     else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
     else if (settings.guide && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) guideStep(e.key === 'ArrowDown' ? 1 : -1)
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) turn(() => view.goLeft())
-    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') turn(() => view.goRight())
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) view.goLeft()
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.goRight()
     else if (e.key === 'Home') view.goToFraction(0)
     else if (e.key === 'End') view.goToFraction(1)
     else if (e.key === '[') view.renderer.prevSection?.()
@@ -541,8 +520,8 @@
     settings: () => ui.value.gestures,
     // A book that scrolls keeps doing so.
     turns: () => status === 'ready' && settings.flow === 'paginated',
-    turn: (dir) => turn(() => (dir < 0 ? view.goLeft() : view.goRight())),
-    step: (dir) => status === 'ready' && turn(() => (dir < 0 ? view.prev() : view.next())),
+    turn: (dir) => (dir < 0 ? view.goLeft() : view.goRight()),
+    step: (dir) => status === 'ready' && (dir < 0 ? view.prev() : view.next()),
     zoom: (dir) => status === 'ready' && fontStep(dir),
     close: () => onclose(),
   })
@@ -664,8 +643,8 @@
         selection = null
         defining = null
       } else if (panel) panel = null
-      else if (rel < edge) turn(() => view.goLeft())
-      else if (rel > 1 - edge) turn(() => view.goRight())
+      else if (rel < edge) view.goLeft()
+      else if (rel > 1 - edge) view.goRight()
       else if (pictureAt(target)) picture = pictureAt(target)
       else barsVisible = !barsVisible
     }, 0)
@@ -784,7 +763,6 @@
       await view.init({ showTextStart: true })
     }
     status = 'ready'
-    void chapters.load()
   }
 
   onMount(() => trackReading(book.id))
@@ -917,7 +895,6 @@
       {/if}
     </div>
 
-    <ChapterCard {chapters} {atEnd} />
     {#if settings.guide && guide && status === 'ready' && !panel}
       <div class="guide-wrap" aria-hidden="true"><div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px" style:left={guide.left === null ? null : `${guide.left}px`} style:width={guide.width === null ? null : `${guide.width}px`} class:full={guide.left === null}></div></div>
     {/if}
