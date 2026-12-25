@@ -4,7 +4,7 @@
 
 ### New
 
-- **Siguiente capítulo o tomo en el lector.** Al terminar un cómic o manga que forma parte de una serie, el siguiente aparece en una esquina; pasa la página una vez más, o pulsa *Continuar*, y se abre sin salir del lector. Retroceder desde la primera página ofrece el anterior.
+- **Siguiente capítulo o tomo en el lector.** Al terminar un cómic, manga o manhwa que forma parte de una serie, también en PDF, el siguiente aparece en una esquina; pasa la página una vez más, o pulsa *Continuar*, y se abre sin salir del lector. Retroceder desde la primera página ofrece el anterior. Los libros de texto se leen hasta el final sin esto; un PDF cuenta como dibujado por sus temas (Manga, Manhwa, Cómics…), su carpeta o los otros tomos de su serie.
 - **Quién es el autor.** La página de un autor puede mostrar su foto y una biografía breve de Wikipedia, con sus años y dónde nació. Está apagado hasta que lo actives, solo se envía el nombre del autor y lo encontrado se queda en tu equipo. Si Biblion elige a la persona equivocada, *No es este autor* lo oculta y *Buscar de nuevo* lo recupera. Los mangakas que Wikipedia no conoce se buscan en AniList.
 
 - **Imágenes de cerca.** Una imagen de un libro se abre sola con doble clic, o con un clic en el centro de la página, y se amplía con la rueda o los botones. En un PDF, un doble clic donde la página no tiene texto abre la página entera en grande.

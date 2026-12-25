@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { visit } from './menu'
 
 // Books read on to their end without anything in the way: going on to the
-// next volume is only for comics and manga.
+// next volume is only for comics, manga and manhwa, also in PDF.
 
 async function openFirst(page: Page, series: string) {
   await page.goto('/dev/mock.html?volumes')
@@ -32,4 +32,16 @@ test('a PDF in a series offers no next volume at its end', async ({ page }) => {
   await page.waitForTimeout(600)
   await expect(reader.locator('.chapter-card')).toHaveCount(0)
   await expect(reader.locator('header')).toContainText('Paper Road 1')
+})
+
+test('a manhwa in PDF goes on to its next chapter', async ({ page }) => {
+  const reader = await openFirst(page, 'Tower Road')
+  await expect(reader.locator('.sub')).toHaveText('Page 1 of 5')
+  await page.keyboard.press('End')
+  const card = reader.locator('.chapter-card.next')
+  await expect(card).toContainText('Tower Road 2')
+  await page.keyboard.press('ArrowRight')
+  await expect(card).toHaveClass(/offered/)
+  await page.keyboard.press('ArrowRight')
+  await expect(reader.locator('header')).toContainText('Tower Road 2')
 })

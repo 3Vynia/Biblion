@@ -4,7 +4,7 @@
 
 ### New
 
-- **Next chapter or volume in the reader.** At the end of a comic or manga that is part of a series, the next one appears in a corner; turn the page once more, or press *Continue*, and it opens without leaving the reader. Turning back from the first page offers the one before.
+- **Next chapter or volume in the reader.** At the end of a comic, manga or manhwa that is part of a series, also in PDF, the next one appears in a corner; turn the page once more, or press *Continue*, and it opens without leaving the reader. Turning back from the first page offers the one before. Books of text are read to their end without it; a PDF counts as drawn by its subjects (Manga, Manhwa, Comics…), its folder, or the other volumes of its series.
 - **Who the author is.** An author's page can show their photo and a short biography from Wikipedia, with their years and where they were born. It is off until you turn it on, only the author's name is sent, and what is found stays on your computer. If Biblion picks the wrong person, *Not this author* hides it, and *Search again* brings it back. Mangaka that Wikipedia does not know are looked for on AniList.
 
 - **Pictures up close.** A picture in a book opens on its own with a double click, or a click in the middle of the page, and zooms with the wheel or the buttons. In a PDF, a double click where the page has no text opens the whole page large.
