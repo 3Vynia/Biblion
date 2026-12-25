@@ -709,6 +709,11 @@
   }
 
   onMount(() => trackReading(book.id))
+  // This book's own settings, if it has them, while it is open.
+  onMount(() => {
+    readerSettings.openBook(book.id)
+    return () => readerSettings.openBook(null)
+  })
 
   onMount(() => {
     window.addEventListener('keydown', onKey)
@@ -846,7 +851,7 @@
           <SearchPanel {view} ongo={(cfi) => view.goTo(cfi)} />
         {:else}
           <h3>{tr('Reading settings')}</h3>
-          <SettingsPanel />
+          <SettingsPanel book={book.id} />
         {/if}
       </aside>
     {/if}

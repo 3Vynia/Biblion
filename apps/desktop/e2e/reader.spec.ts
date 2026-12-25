@@ -189,3 +189,29 @@ test('a picture in the book opens on its own, and zooms', async ({ page }) => {
   await expect(viewer).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: /^Reading/ })).toBeVisible() // Esc closed only the picture
 })
+
+test('a book can have its own settings, and the others keep theirs', async ({ page }) => {
+  await openReader(page)
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  const size = reader.locator('.size-value strong')
+  await reader.getByRole('button', { name: 'Reading settings' }).click()
+  await expect(size).toHaveText('100%')
+  await reader.getByRole('switch', { name: /^Only for this book/ }).click()
+  await reader.getByRole('button', { name: 'Larger text' }).click()
+  await expect(size).toHaveText('110%')
+  // Another book still has the shared size.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.locator('.cell .card').nth(1).dblclick()
+  await reader.getByRole('button', { name: 'Reading settings' }).click()
+  await expect(size).toHaveText('100%')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  // The first one kept its own, and can go back to the shared ones.
+  await page.locator('.cell .card').first().dblclick()
+  await reader.getByRole('button', { name: 'Reading settings' }).click()
+  await expect(size).toHaveText('110%')
+  await reader.getByRole('switch', { name: /^Only for this book/ }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Use them' }).click()
+  await expect(size).toHaveText('100%')
+})

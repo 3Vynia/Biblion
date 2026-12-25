@@ -30,8 +30,22 @@
   import Group from './ui/Group.svelte'
   import Slider from './ui/Slider.svelte'
   import Toggle from './ui/Toggle.svelte'
+  import { confirm } from '../lib/dialog.svelte'
 
-  let { wide = false }: { wide?: boolean } = $props()
+  /** The book open in the reader, which may have settings of its own. */
+  let { wide = false, book = null }: { wide?: boolean; book?: number | null } = $props()
+
+  async function setOwn(on: boolean) {
+    if (!on) {
+      const ok = await confirm({
+        title: tr('Use the settings of every book?'),
+        message: tr('This book forgets its own settings and looks like the rest again.'),
+        confirmLabel: tr('Use them'),
+      })
+      if (!ok) return
+    }
+    readerSettings.setOwn(on)
+  }
 
   const s = $derived(readerSettings.value)
   const set = (patch: Partial<ReaderSettings>) => readerSettings.update(patch)
@@ -198,6 +212,16 @@
       <div class="column">{@render page()}{@render light()}{@render bar()}</div>
     </div>
   {:else}
+    {#if book !== null}
+      <div class="own">
+        <Toggle
+          label={tr('Only for this book')}
+          hint={readerSettings.ownBook !== null ? tr('What you change here stays with this book; the others keep theirs.') : tr('Change how this book looks without touching the others.')}
+          checked={readerSettings.ownBook !== null}
+          onchange={setOwn}
+        />
+      </div>
+    {/if}
     {@render themes()}
     {@render size()}
     <div class="tabs" role="tablist" aria-label={tr('Reading settings')}>
@@ -495,5 +519,12 @@
 
   .wide .themes {
     grid-template-columns: repeat(5, minmax(0, 120px));
+  }
+
+  .own {
+    margin-bottom: 10px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--r-accent, var(--accent)) 10%, transparent);
   }
 </style>
