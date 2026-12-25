@@ -2,6 +2,8 @@
   // EPUB / MOBI / AZW3 / FB2 reader, and of text documents (TXT, DOCX, ODT,
   // RTF), which arrive as EPUB. Built on foliate-js. The book file is
   // fetched from the `book://` scheme; the position is saved as an EPUB CFI.
+  import { Chapters } from './chapters.svelte'
+  import ChapterCard from './ChapterCard.svelte'
   import { edgeWidth, readerGestures } from '../lib/gestures'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
   import { onDestroy, onMount, untrack } from 'svelte'
@@ -42,9 +44,12 @@
     /** Open at this position (e.g. a highlight) instead of the saved one. */
     startAt?: string
     onclose: () => void
+    /** Opens another book in the reader: the next chapter or volume. */
+    onopen?: (id: number) => void
   }
 
-  let { book, startAt, onclose }: Props = $props()
+  let { book, startAt, onclose, onopen }: Props = $props()
+
 
   const SAVE_DELAY_MS = 1000
   /** Treat the book as finished from this fraction on. */
@@ -65,6 +70,27 @@
   let error = $state('')
   // The reader is recreated for each book, so the initial value is enough.
   let fraction = $state(untrack(() => book.progress?.percent ?? 0))
+
+  // ── Next and previous chapter ────────────────────────────────────────────
+  // svelte-ignore state_referenced_locally
+  const chapters = new Chapters(book, onopen, () => flushProgress())
+  /** The book's own last and first pages, told at each move. */
+  let edges = $state({ end: false, start: false })
+  const atEnd = $derived(status === 'ready' && (edges.end || fraction >= FINISHED_AT))
+  const atStart = $derived(status === 'ready' && (edges.start || fraction <= 0.001))
+  $effect(() => {
+    if (!atEnd && !atStart) chapters.moved()
+  })
+  /** Turns, and when the book could not move, offers the chapter beyond. */
+  function turn(move: () => unknown) {
+    const before = fraction
+    move()
+    setTimeout(() => {
+      if (fraction !== before) return
+      if (atEnd) chapters.pastEdge('next')
+      else if (atStart) chapters.pastEdge('prev')
+    }, 220)
+  }
   let sliderValue = $state<number | null>(null)
   let chapter = $state('')
   let tocHref = $state<string | null>(null)
@@ -302,6 +328,7 @@
   function onRelocate(e: CustomEvent) {
     const d = e.detail ?? {}
     if (typeof d.fraction === 'number') fraction = d.fraction
+    edges = { end: !!view?.renderer?.atEnd, start: !!view?.renderer?.atStart }
     chapter = d.tocItem?.label?.trim() ?? ''
     tocHref = d.tocItem?.href ?? null
     page = d.location?.total ? { current: d.location.current + 1, total: d.location.total } : null
@@ -471,8 +498,8 @@
     else if (e.altKey && e.key === 'ArrowRight') view.history.forward()
     else if (ctrl || e.altKey) return
     else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) view.goLeft()
-    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.goRight()
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) turn(() => view.goLeft())
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') turn(() => view.goRight())
     else if (e.key === 'Home') view.goToFraction(0)
     else if (e.key === 'End') view.goToFraction(1)
     else if (e.key === '[') view.renderer.prevSection?.()
@@ -508,8 +535,8 @@
     settings: () => ui.value.gestures,
     // A book that scrolls keeps doing so.
     turns: () => status === 'ready' && settings.flow === 'paginated',
-    turn: (dir) => (dir < 0 ? view.goLeft() : view.goRight()),
-    step: (dir) => status === 'ready' && (dir < 0 ? view.prev() : view.next()),
+    turn: (dir) => turn(() => (dir < 0 ? view.goLeft() : view.goRight())),
+    step: (dir) => status === 'ready' && turn(() => (dir < 0 ? view.prev() : view.next())),
     zoom: (dir) => status === 'ready' && fontStep(dir),
     close: () => onclose(),
   })
@@ -534,8 +561,8 @@
         selection = null
         defining = null
       } else if (panel) panel = null
-      else if (rel < edge) view.goLeft()
-      else if (rel > 1 - edge) view.goRight()
+      else if (rel < edge) turn(() => view.goLeft())
+      else if (rel > 1 - edge) turn(() => view.goRight())
       else barsVisible = !barsVisible
     }, 0)
   }
@@ -651,6 +678,7 @@
       await view.init({ showTextStart: true })
     }
     status = 'ready'
+    void chapters.load()
   }
 
   onMount(() => trackReading(book.id))
@@ -768,6 +796,8 @@
         </div>
       {/if}
     </div>
+
+    <ChapterCard {chapters} {atEnd} />
 
     {#if panel && status === 'ready'}
       <aside class="panel" aria-label={tr(PANEL_LABEL[panel])}>

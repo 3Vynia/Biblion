@@ -195,6 +195,24 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).has(
       finished: false,
       tags: [],
     })
+// `?volumes` adds two series read volume after volume: one in EPUB, one in PDF.
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('volumes'))
+  for (const [name, format] of [['Ink Road', 'epub'], ['Paper Road', 'pdf']] as const)
+    for (const n of [1, 2])
+      rows.push({
+        ...rows[0],
+        id: rows.length + 1,
+        title: `${name} ${n}`,
+        authors: ['Volume Writer'],
+        series: name,
+        series_index: n,
+        format,
+        progress: null,
+        favorite: false,
+        read_at: null,
+        finished: false,
+        tags: [],
+      })
 // `?misnamed`: the volumes were named from their files, wrongly.
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('misnamed'))
   for (const row of rows.filter((r) => r.series === 'Blame! Master Edition')) Object.assign(row, { authors: ['Blame Master'], tags: ['Manga'] })

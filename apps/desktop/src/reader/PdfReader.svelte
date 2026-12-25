@@ -3,6 +3,8 @@
   // near the screen is drawn. The file is read in ranges, the position is
   // saved as "page:N", and pages carry a text layer for selection, copy and
   // the dictionary.
+  import { Chapters } from './chapters.svelte'
+  import ChapterCard from './ChapterCard.svelte'
   import { readerGestures } from '../lib/gestures'
   import { msg, tr, trn } from '../lib/i18n.svelte'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
@@ -36,9 +38,11 @@
     book: Book
     startAt?: string
     onclose: () => void
+    /** Opens another book in the reader: the next chapter or volume. */
+    onopen?: (id: number) => void
   }
 
-  let { book, startAt, onclose }: Props = $props()
+  let { book, startAt, onclose, onopen }: Props = $props()
 
   const PADDING = 24
   const SAVE_DELAY_MS = 800
@@ -67,6 +71,20 @@
   let customScale = $state(1)
   let current = $state(0)
   let panel = $state<Panel>(null)
+
+  // ── Next and previous chapter ────────────────────────────────────────────
+  // svelte-ignore state_referenced_locally
+  const chapters = new Chapters(book, onopen, () => flush())
+  const atEnd = $derived(status === 'ready' && count > 0 && current >= count - 1)
+  $effect(() => {
+    if (!atEnd && current > 0) chapters.moved()
+  })
+  /** Goes to a page; past the last or before the first, offers the chapter beyond. */
+  function turnTo(p: number) {
+    if (status === 'ready' && p > count - 1) chapters.pastEdge('next')
+    else if (status === 'ready' && p < 0) chapters.pastEdge('prev')
+    else goToPage(p)
+  }
   const PANEL_LABEL = { outline: msg('Contents'), search: msg('Search'), view: msg('View settings'), ambience: msg('Ambience'), notes: msg('Notes') }
   let barsVisible = $state(true)
   let pageField = $state<HTMLInputElement>()
@@ -370,8 +388,8 @@
     settings: () => ui.value.gestures,
     // Up and down it scrolls; sideways too, when the page is wider than the window.
     turns: (axis) => axis === 'x' && status === 'ready' && !!scroller && scroller.scrollWidth <= scroller.clientWidth + 1,
-    turn: (dir) => goToPage(current + dir),
-    step: (dir) => status === 'ready' && goToPage(current + dir),
+    turn: (dir) => turnTo(current + dir),
+    step: (dir) => status === 'ready' && turnTo(current + dir),
     zoom: zoomStep,
     close: () => onclose(),
   })
@@ -398,8 +416,8 @@
     else if (ctrl || e.altKey) return
     else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) scroller.scrollBy({ top: viewHeight - 60 })
     else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) scroller.scrollBy({ top: -(viewHeight - 60) })
-    else if (e.key === 'ArrowRight' || e.key === ']') goToPage(current + 1)
-    else if (e.key === 'ArrowLeft' || e.key === '[') goToPage(current - 1)
+    else if (e.key === 'ArrowRight' || e.key === ']') turnTo(current + 1)
+    else if (e.key === 'ArrowLeft' || e.key === '[') turnTo(current - 1)
     else if (e.key === 'Home') goToPage(0)
     else if (e.key === 'End') goToPage(count - 1)
     else if (letter === 't') togglePanel('outline')
@@ -623,6 +641,7 @@
       sizes = Array.from({ length: count }, () => ({ w: first.width, h: first.height }))
       doc.getOutline().then((o) => (outline = (o ?? []) as OutlineItem[])).catch(() => {})
       status = 'ready'
+      void chapters.load()
       const saved = placeOf(startAt) ?? placeOf(book.progress?.locator) ?? { page: 0, y: 0 }
       notes.load()
       await tick()
@@ -766,6 +785,8 @@
         </div>
       {/if}
     </div>
+
+    <ChapterCard {chapters} {atEnd} />
 
     {#if notes.marking}<AreaPicker pages={scroller} onpick={(c) => notes.picked(c)} />{/if}
 

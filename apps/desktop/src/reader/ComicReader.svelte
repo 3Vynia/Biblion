@@ -8,9 +8,11 @@
   import { fly } from 'svelte/transition'
   import Icon from '../components/Icon.svelte'
   import { api, comicPageUrl, errorMessage } from '../lib/api'
-  import { READABLE, isComic } from '../lib/format'
+  import { isComic } from '../lib/format'
+  import { Chapters } from './chapters.svelte'
+  import ChapterCard from './ChapterCard.svelte'
   import { ms, rise } from '../lib/motion'
-  import type { Annotation, Book, BookSummary } from '../lib/types'
+  import type { Annotation, Book } from '../lib/types'
   import AreaPicker, { pagePoint } from './AreaPicker.svelte'
   import NotesPanel from './NotesPanel.svelte'
   import { placeOf } from './pageMarks'
@@ -176,43 +178,19 @@
     return { update: observe, destroy: () => observer.disconnect() }
   }
 
-  // ── Next chapter ─────────────────────────────────────────────────────────
-  // The book after this one in its series, opened without leaving the reader.
-  let following = $state<BookSummary | null>(null)
-  /** Turning past the last page shows the card first; once more opens it. */
-  let offered = $state(false)
+  // ── Next and previous chapter ────────────────────────────────────────────
+  // svelte-ignore state_referenced_locally
+  const chapters = new Chapters(book, onopen, () => flush())
   const atEnd = $derived(status === 'ready' && count > 0 && (s.mode === 'pages' ? spreadIndex === list.length - 1 : page >= count - 1))
+  const atStart = $derived(status === 'ready' && (s.mode === 'pages' ? spreadIndex === 0 : page === 0))
   $effect(() => {
-    if (!atEnd) offered = false
+    if (!atEnd && !atStart) chapters.moved()
   })
-
-  async function findFollowing() {
-    const series = book.metadata.series
-    if (!series || !onopen) return
-    try {
-      const all = await api.listBooks({ series, sort: 'series', offset: 0, limit: 2000 })
-      const here = all.items.findIndex((b) => b.id === book.id)
-      following = here >= 0 ? (all.items.slice(here + 1).find((b) => READABLE.has(b.format)) ?? null) : null
-    } catch {
-      following = null
-    }
-  }
-
-  function openFollowing() {
-    if (!following || !onopen) return
-    flush()
-    onopen(following.id)
-  }
-
-  /** At the end: shows the next chapter, then opens it. */
-  function pastEnd() {
-    if (!following) return
-    if (offered) openFollowing()
-    else offered = barsVisible = true
-  }
+  const pastEnd = () => chapters.pastEdge('next') && (barsVisible = true)
+  const pastStart = () => chapters.pastEdge('prev') && (barsVisible = true)
 
   const next = () => (list[spreadIndex + 1] ? goTo(list[spreadIndex + 1][0]) : pastEnd())
-  const prev = () => (list[spreadIndex - 1] ? goTo(list[spreadIndex - 1][0]) : undefined)
+  const prev = () => (list[spreadIndex - 1] ? goTo(list[spreadIndex - 1][0]) : pastStart())
   const goLeft = () => (rtl ? next() : prev())
   const goRight = () => (rtl ? prev() : next())
 
@@ -252,7 +230,7 @@
       case 'PageDown':
       case ' ':
         if (!pages) {
-          if (atEnd && following) pastEnd()
+          if (atEnd && chapters.following) pastEnd()
           else return
           break
         }
@@ -289,7 +267,7 @@
       return left <= 1
     },
     turn: (dir) => (dir < 0 ? goLeft() : goRight()),
-    step: (dir) => (s.mode === 'strip' ? (dir > 0 && page >= count - 1 ? pastEnd() : goTo(page + dir)) : dir < 0 ? prev() : next()),
+    step: (dir) => (s.mode === 'strip' ? (dir > 0 && page >= count - 1 ? pastEnd() : dir < 0 && page === 0 ? pastStart() : goTo(page + dir)) : dir < 0 ? prev() : next()),
     close: () => onclose(),
   })
 
@@ -422,7 +400,7 @@
         startY = saved?.y ?? 0
         notes.load()
         status = 'ready'
-        void findFollowing()
+        void chapters.load()
       })
       .catch((e) => {
         status = 'error'
@@ -558,13 +536,7 @@
       </div>
     {/if}
 
-    {#if atEnd && following}
-      <div class="next-chapter" class:offered transition:fly={{ y: 24, duration: ms(240) }}>
-        <span class="next-label">{tr('Next')}</span>
-        <span class="next-title">{following.title}</span>
-        <button class="primary" onclick={openFollowing}>{tr('Continue')} <Icon name="chevronRight" size={16} /></button>
-      </div>
-    {/if}
+    <ChapterCard {chapters} {atEnd} />
 
     {#if notes.marking}<AreaPicker pages={strip ?? pagesArea} onpick={(c) => notes.picked(c)} />{/if}
 
@@ -895,49 +867,4 @@
     flex: 1;
   }
 
-  .next-chapter {
-    position: absolute;
-    right: clamp(16px, 3vw, 40px);
-    bottom: clamp(70px, 9vh, 110px);
-    z-index: 6;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 2px 18px;
-    max-width: min(440px, calc(100% - 32px));
-    padding: 14px 14px 14px 20px;
-    border-radius: 14px;
-    border: 1px solid var(--r-border);
-    background: var(--r-chrome);
-    color: var(--r-fg);
-    box-shadow: 0 14px 40px rgb(0 0 0 / 0.35);
-    transition: transform 200ms var(--ease, ease), box-shadow 200ms;
-  }
-
-  .next-chapter.offered {
-    transform: scale(1.04);
-    box-shadow: 0 18px 50px rgb(0 0 0 / 0.45), 0 0 0 2px var(--accent);
-  }
-
-  .next-label {
-    grid-column: 1;
-    font-size: 12px;
-    color: var(--r-muted);
-  }
-
-  .next-title {
-    grid-column: 1;
-    font-weight: 600;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .next-chapter button {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
 </style>

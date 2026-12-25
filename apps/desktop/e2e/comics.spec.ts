@@ -190,9 +190,9 @@ test('at the end of a chapter the next one opens without leaving the reader', as
   await page.locator('.cell .card').first().dblclick()
   const reader = page.getByRole('dialog', { name: /^Reading/ })
   await expect(reader.locator('header')).toContainText('Tomo 1')
-  await expect(reader.locator('.next-chapter')).toHaveCount(0)
+  await expect(reader.locator('.chapter-card')).toHaveCount(0)
   await page.keyboard.press('End')
-  const card = reader.locator('.next-chapter')
+  const card = reader.locator('.chapter-card')
   await expect(card).toContainText('Blame! Master Edition Tomo 2')
   // Turning past the last page asks once, then goes on.
   await page.keyboard.press('ArrowRight')
@@ -200,10 +200,24 @@ test('at the end of a chapter the next one opens without leaving the reader', as
   await page.keyboard.press('ArrowRight')
   await expect(reader.locator('header')).toContainText('Tomo 2')
   await expect(reader.locator('header')).toContainText('Page 1 of')
-  await reader.locator('.next-chapter').waitFor({ state: 'detached' })
+  await reader.locator('.chapter-card').waitFor({ state: 'detached' })
   await page.keyboard.press('End')
   await reader.getByRole('button', { name: 'Continue' }).click()
   await expect(reader.locator('header')).toContainText('Tomo 3')
   await page.keyboard.press('End')
-  await expect(reader.locator('.next-chapter')).toHaveCount(0) // the last one
+  await expect(reader.locator('.chapter-card')).toHaveCount(0) // the last one
+})
+
+test('turning back from the first page offers the volume before', async ({ page }) => {
+  await page.goto('/dev/mock.html?manga')
+  await visit(page, 'Library', 'Series')
+  await page.getByText('Blame! Master Edition', { exact: true }).first().click()
+  await page.locator('.cell .card').nth(1).dblclick()
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  await expect(reader.locator('header')).toContainText('Tomo 2')
+  await expect(reader.locator('.chapter-card')).toHaveCount(0) // nothing at the start until asked
+  await page.keyboard.press('ArrowLeft')
+  await expect(reader.locator('.chapter-card.prev')).toContainText('Tomo 1')
+  await page.keyboard.press('ArrowLeft')
+  await expect(reader.locator('header')).toContainText('Tomo 1')
 })
