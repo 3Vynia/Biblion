@@ -501,6 +501,12 @@
     else if (e.altKey && e.key === 'ArrowRight') view.history.forward()
     else if (ctrl || e.altKey) return
     else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
+    else if (settings.guide && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      // The guide moves a line at a time.
+      const height = guide?.height ?? 30
+      const y = (guide?.y ?? (host?.clientHeight ?? 600) / 2) + (e.key === 'ArrowDown' ? height - 6 : -(height - 6))
+      guide = { y: Math.max(height / 2, Math.min((host?.clientHeight ?? y) - height / 2, y)), height }
+    }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) turn(() => view.goLeft())
     else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') turn(() => view.goRight())
     else if (e.key === 'Home') view.goToFraction(0)
@@ -574,6 +580,22 @@
   function autoFaster(dir: 1 | -1) {
     if (scrolled) readerSettings.update({ autoSpeed: Math.min(AUTO_SPEED.max, Math.max(AUTO_SPEED.min, settings.autoSpeed + dir * AUTO_SPEED.step)) })
     else readerSettings.update({ autoSeconds: Math.min(AUTO_SECONDS.max, Math.max(AUTO_SECONDS.min, settings.autoSeconds - dir * AUTO_SECONDS.step)) })
+  }
+
+  // ── Reading guide ────────────────────────────────────────────────────────
+  /** Where the band is, in the stage, and how tall: one line of the text under the pointer. */
+  let guide = $state<{ y: number; height: number } | null>(null)
+
+  function onDocPointerMove(e: PointerEvent) {
+    if (!settings.guide) return
+    const target = e.target as Element | null
+    const frame = target?.ownerDocument?.defaultView?.frameElement
+    if (!frame || !host) return
+    const style = target?.ownerDocument?.defaultView?.getComputedStyle(target as Element)
+    const size = parseFloat(style?.fontSize ?? '18') || 18
+    const line = parseFloat(style?.lineHeight ?? '') || size * 1.5
+    const y = frame.getBoundingClientRect().top + e.clientY - host.getBoundingClientRect().top
+    guide = { y, height: Math.max(line, size * 1.2) + 6 }
   }
 
   // ── Pictures ─────────────────────────────────────────────────────────────
@@ -716,6 +738,7 @@
       doc?.addEventListener('keydown', onKey)
       doc?.addEventListener('click', onDocClick)
       doc?.addEventListener('dblclick', onDocDblClick)
+      doc?.addEventListener('pointermove', onDocPointerMove)
       doc?.addEventListener('wheel', gestures.wheel, { passive: false })
       doc?.addEventListener('mouseup', gestures.mouseup)
       doc?.addEventListener('pointerup', () => setTimeout(() => checkSelection(doc, index), 10))
@@ -872,6 +895,9 @@
     </div>
 
     <ChapterCard {chapters} {atEnd} />
+    {#if settings.guide && guide && status === 'ready'}
+      <div class="guide-wrap" aria-hidden="true"><div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px"></div></div>
+    {/if}
     {#if auto}
       <div class="auto" role="group" aria-label={tr('Reading by itself')} transition:fly={{ y: 16, duration: ms(200) }}>
         <button class="icon" onclick={() => (auto = false)} title={tr('Stop (P)')} aria-label={tr('Stop reading by itself')}><Icon name="pause" size={16} /></button>
@@ -1233,5 +1259,28 @@
     text-align: center;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .guide-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .guide {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-block: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.38);
+    transition: top 90ms linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guide {
+      transition: none;
+    }
   }
 </style>

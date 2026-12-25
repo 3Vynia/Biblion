@@ -68,7 +68,7 @@
   const LETTERS: (keyof ReaderSettings)[] = ['font', 'customFont', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing']
   const PARAGRAPHS: (keyof ReaderSettings)[] = ['justify', 'hyphenate', 'ownParagraphs', 'paragraphSpacing', 'indent']
   const PAGE: (keyof ReaderSettings)[] = ['flow', 'spread', 'marginSize', 'maxWidth', 'animated']
-  const LIGHT: (keyof ReaderSettings)[] = ['textBrightness', 'warmth']
+  const LIGHT: (keyof ReaderSettings)[] = ['textBrightness', 'warmth', 'guide']
   const BAR: (keyof ReaderSettings)[] = ['showPage', 'showPercent', 'showTimeLeft', 'showClock']
 
   // Fonts often found on a computer, to pick from or type over.
@@ -189,6 +189,7 @@
     <Slider label={tr('Brightness')} value={s.textBrightness} {...BRIGHTNESS} initial={d.textBrightness} shown="{s.textBrightness}%" onchange={(textBrightness) => set({ textBrightness })} />
     <Slider label={tr('Warmth')} value={s.warmth} {...WARMTH} initial={d.warmth} shown="{s.warmth}%" onchange={(warmth) => set({ warmth })} />
     <p class="note">{tr('A warmer light is kinder to the eyes at night.')}</p>
+    <Toggle label={tr('Reading guide')} hint={tr('A band follows the pointer over the line you read, and the rest gets darker. Helps to keep your place.')} checked={s.guide} onchange={(guide) => set({ guide })} />
   </Group>
 {/snippet}
 

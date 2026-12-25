@@ -246,3 +246,20 @@ test('a book that scrolls moves down by itself', async ({ page }) => {
   await expect(reader.getByRole('group', { name: 'Reading by itself' })).toContainText('Speed 4')
   await expect.poll(top, { timeout: 5000 }).toBeLessThan(before - 20)
 })
+
+test('the reading guide follows the line, by pointer or keyboard', async ({ page }) => {
+  const frame = await openReader(page)
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  await reader.getByRole('button', { name: 'Reading settings' }).click()
+  await reader.getByRole('tab', { name: 'Light' }).click()
+  await reader.getByRole('switch', { name: /^Reading guide/ }).click()
+  await page.keyboard.press('Escape')
+  await frame.locator('p').first().hover()
+  const band = reader.locator('.guide')
+  await expect(band).toBeVisible()
+  const at = async () => (await band.boundingBox())!.y
+  const before = await at()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBeGreaterThan(before + 10)
+  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/claude-1000/s/067543957869/scratchpad/guide.png' })
+})

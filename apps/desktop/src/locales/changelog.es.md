@@ -7,6 +7,11 @@
 - **Siguiente capítulo o tomo en el lector.** Al terminar un libro, cómic o manga que forma parte de una serie, el siguiente aparece en una esquina; pasa la página una vez más, o pulsa *Continuar*, y se abre sin salir del lector. Retroceder desde la primera página ofrece el anterior. Funciona en EPUB, PDF, cómics y manga.
 - **Quién es el autor.** La página de un autor puede mostrar su foto y una biografía breve de Wikipedia, con sus años y dónde nació. Está apagado hasta que lo actives, solo se envía el nombre del autor y lo encontrado se queda en tu equipo. Si Biblion elige a la persona equivocada, *No es este autor* lo oculta y *Buscar de nuevo* lo recupera. Los mangakas que Wikipedia no conoce se buscan en AniList.
 
+- **Imágenes de cerca.** Una imagen de un libro se abre sola con doble clic, o con un clic en el centro de la página, y se amplía con la rueda o los botones.
+- **Ajustes para un libro.** *Solo para este libro*, en los ajustes de lectura, deja que un libro tenga su propia letra, espaciado y colores mientras los demás conservan los suyos.
+- **Pasar solo.** El botón de reproducir, o la P, pasa las páginas cada pocos segundos, o baja despacio un libro en modo continuo, a la velocidad que elijas. Se para al final del libro.
+- **Guía de lectura.** Una franja sigue la línea que lees y el resto se oscurece; se mueve con el puntero o con las flechas arriba y abajo. En los ajustes de lectura, en *Luz*.
+
 ### Changed
 
 - Ajustes, Descargas y las fuentes de manga aprovechan toda la ventana, en pantallas grandes y pequeñas.

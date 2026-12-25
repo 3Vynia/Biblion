@@ -81,6 +81,8 @@ export interface ReaderSettings extends Prefixed<'comic'>, Prefixed<'scan'> {
   autoSeconds: number
   /** Scrolling by itself: points per second. */
   autoSpeed: number
+  /** A band over the line being read, the rest a little darker. */
+  guide: boolean
   /** Percent. */
   textBrightness: number
   /** What the bar under the book shows. */
@@ -121,6 +123,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   warmth: 0,
   autoSeconds: 20,
   autoSpeed: 40,
+  guide: false,
   textBrightness: 100,
   showPage: true,
   showPercent: true,
@@ -339,6 +342,7 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
     warmth: step(r.warmth, WARMTH, d.warmth),
     autoSeconds: step(r.autoSeconds, AUTO_SECONDS, d.autoSeconds),
     autoSpeed: step(r.autoSpeed, AUTO_SPEED, d.autoSpeed),
+    guide: bool(r.guide, d.guide),
     textBrightness: Math.round(clamp(num(r.textBrightness, 100), BRIGHTNESS.min, BRIGHTNESS.max)),
     showPage: bool(r.showPage, d.showPage),
     showPercent: bool(r.showPercent, d.showPercent),

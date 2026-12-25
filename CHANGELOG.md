@@ -7,6 +7,11 @@
 - **Next chapter or volume in the reader.** At the end of a book, comic or manga that is part of a series, the next one appears in a corner; turn the page once more, or press *Continue*, and it opens without leaving the reader. Turning back from the first page offers the one before. Works for EPUB, PDF, comics and manga.
 - **Who the author is.** An author's page can show their photo and a short biography from Wikipedia, with their years and where they were born. It is off until you turn it on, only the author's name is sent, and what is found stays on your computer. If Biblion picks the wrong person, *Not this author* hides it, and *Search again* brings it back. Mangaka that Wikipedia does not know are looked for on AniList.
 
+- **Pictures up close.** A picture in a book opens on its own with a double click, or a click in the middle of the page, and zooms with the wheel or the buttons.
+- **Settings for one book.** *Only for this book*, in the reading settings, lets a book keep its own letters, spacing and colours while the others keep theirs.
+- **Reading by itself.** The play button, or P, turns the pages every few seconds, or moves a book that scrolls slowly down, at the speed you choose. It stops at the end of the book.
+- **Reading guide.** A band follows the line you read and the rest gets darker; it moves with the pointer or the up and down arrows. In the reading settings, under *Light*.
+
 ### Changed
 
 - Settings, Downloads and the manga sources use the whole window, on large and small screens.
