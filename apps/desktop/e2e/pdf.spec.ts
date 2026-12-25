@@ -182,3 +182,21 @@ test('a double click where a page has no text opens it large', async ({ page }) 
   await expect(viewer).toHaveCount(0)
   await expect(reader).toBeVisible()
 })
+
+test('on a scanned page without text the guide follows freely', async ({ page }) => {
+  const { reader } = await openPdf(page)
+  await reader.getByRole('button', { name: 'View settings' }).click()
+  await reader.getByRole('switch', { name: /^Reading guide/ }).click()
+  await reader.getByRole('button', { name: 'View settings' }).click()
+  // Like a scan: the pages keep their picture but have no text.
+  await expect(reader.locator('.textLayer span').first()).toBeAttached()
+  await page.evaluate(() => document.querySelectorAll('.textLayer').forEach((l) => l.replaceChildren()))
+  const first = reader.locator('.page').first()
+  await first.hover({ position: { x: 200, y: 150 } })
+  const band = reader.locator('.guide')
+  await expect(band).toBeVisible()
+  const at = async () => (await band.boundingBox())!.y
+  const before = await at()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBeGreaterThan(before + 10)
+})

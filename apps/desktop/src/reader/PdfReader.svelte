@@ -105,11 +105,27 @@
     guide = { y: (line.top + line.bottom) / 2 - st.top, height: line.bottom - line.top + 8, left, width: right - left }
   }
 
+  /** A page under a point of the window, and whether it has text to follow. */
+  function guidePageAt(x: number, y: number) {
+    const el = document.elementsFromPoint(x, y).find((e) => e.matches('[data-page]')) as HTMLElement | undefined
+    return el ? { box: el.getBoundingClientRect(), text: !!el.querySelector('.textLayer span') } : null
+  }
+
+  /** A scanned page has no text: the band is about one line of a book, and follows freely. */
+  const freeHeight = () => Math.round(Math.max(24, Math.min(72, 30 * (scales[current] ?? 1))))
+
+  function freeGuide(y: number, box: DOMRect) {
+    const height = freeHeight()
+    showGuide({ top: y - height / 2 + 4, bottom: y + height / 2 - 4, left: box.left, right: box.right })
+  }
+
   function onGuideMove(e: PointerEvent) {
     if (!s.guide) return
     guideX = e.clientX
     const line = guideLineAt()?.(e.clientY)
-    if (line) showGuide(line)
+    if (line) return showGuide(line)
+    const page = guidePageAt(e.clientX, e.clientY)
+    if (page && !page.text) freeGuide(e.clientY, page.box)
   }
 
   /** The next line, or the one before; past the screen, the page scrolls a little first. */
@@ -118,6 +134,15 @@
     if (!lineAt || !stage) return
     const st = stage.getBoundingClientRect()
     const from = guide ? guide.y + st.top : st.top + st.height / 2
+    const page = guidePageAt(guideX ?? st.left + st.width / 2, from)
+    if (page && !page.text) {
+      // No text to follow: a step of the band's own height.
+      const height = freeHeight()
+      const y = from + dir * (height - 8)
+      if (y - height / 2 > st.top && y + height / 2 < st.bottom) return freeGuide(y, page.box)
+      scroller?.scrollBy({ top: dir * (height - 8) })
+      return
+    }
     const line = nextLine(lineAt, from, dir, 400)
     if (line && line.top > st.top && line.bottom < st.bottom) return showGuide(line)
     scroller?.scrollBy({ top: dir * Math.max(40, viewHeight / 3) })

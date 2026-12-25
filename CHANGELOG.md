@@ -10,7 +10,7 @@
 - **Pictures up close.** A picture in a book opens on its own with a double click, or a click in the middle of the page, and zooms with the wheel or the buttons. In a PDF, a double click where the page has no text opens the whole page large.
 - **Settings for one book.** *Only for this book*, in the reading settings, lets a book keep its own letters, spacing and colours while the others keep theirs.
 - **Reading by itself.** The play button, or P, turns the pages every few seconds, or moves a book that scrolls slowly down, at the speed you choose. It stops at the end of the book.
-- **Reading guide.** A band follows the line you read and the rest gets darker; it sits on whole lines and moves with the pointer or the up and down arrows. In the reading settings, under *Light*, and in a PDF's view settings.
+- **Reading guide.** A band follows the line you read and the rest gets darker; it sits on whole lines and moves with the pointer or the up and down arrows. In the reading settings, under *Light*, and in a PDF's view settings. On a scanned page, which has no text, the band follows the pointer freely and the arrows move it one line's height.
 
 ### Changed
 
