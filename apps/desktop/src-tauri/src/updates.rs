@@ -50,6 +50,9 @@ pub struct Found {
     /// Seconds since 1970, when the version came out.
     pub date: Option<i64>,
     pub notes: Option<String>,
+    /// The changelog as the new version has it, in the user's language, so
+    /// Biblion can say what it brings before it is installed.
+    pub changes: Option<String>,
     pub how: How,
 }
 
@@ -86,21 +89,39 @@ pub fn set_check_updates(state: State<'_, AppState>, on: bool) -> Result<(), Cmd
 
 /// Looks for a newer version. `None` when this one is the newest.
 #[tauri::command]
-pub async fn update_check(app: AppHandle, pending: State<'_, Pending>) -> Result<Option<Found>, CmdError> {
+pub async fn update_check(app: AppHandle, pending: State<'_, Pending>, lang: Option<String>) -> Result<Option<Found>, CmdError> {
     let builder = app.updater_builder().header("User-Agent", USER_AGENT).map_err(failed)?;
     let update = builder.build().map_err(failed)?.check().await.map_err(|e| match e {
         tauri_plugin_updater::Error::Reqwest(_) => CmdError::new("offline", "Biblion could not reach GitHub. Check the connection and try again."),
         e => failed(e),
     })?;
-    let found = update.as_ref().map(|u| Found {
+    let mut found = update.as_ref().map(|u| Found {
         version: u.version.clone(),
         current: u.current_version.clone(),
         date: u.date.map(|d| d.unix_timestamp()),
         notes: u.body.clone().filter(|b| !b.trim().is_empty()),
+        changes: None,
         how: update_how(),
     });
     *pending.0.lock().unwrap() = update;
+    if let Some(f) = found.as_mut() {
+        let (version, lang) = (f.version.clone(), lang.unwrap_or_default());
+        f.changes = tauri::async_runtime::spawn_blocking(move || changes_of(&version, &lang)).await.ok().flatten();
+    }
     Ok(found)
+}
+
+/// The changelog of a version, from its tag on GitHub; nothing when it cannot
+/// be had, and the update is offered all the same.
+fn changes_of(version: &str, lang: &str) -> Option<String> {
+    let file = changelog_file(lang);
+    let http = crate::online::Http::new("GitHub", std::time::Duration::ZERO);
+    let bytes = http.get(&format!("https://raw.githubusercontent.com/3Vynia/Biblion/v{version}/{file}"), &[], 1 << 20).ok()?;
+    String::from_utf8(bytes).ok().filter(|t| t.contains("## "))
+}
+
+fn changelog_file(lang: &str) -> &'static str {
+    if lang.starts_with("es") { "apps/desktop/src/locales/changelog.es.md" } else { "CHANGELOG.md" }
 }
 
 /// Downloads the version found, checks its signature and installs it, after
@@ -169,5 +190,15 @@ mod tests {
         assert_eq!(how(Some(BundleType::Deb)), How::Password);
         assert_eq!(how(Some(BundleType::Rpm)), How::Password);
         assert_eq!(how(None), How::Manual);
+    }
+
+    #[test]
+    fn the_changelog_asked_is_in_the_user_language_and_exists() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        for lang in ["es", "es-MX", "en", ""] {
+            assert!(root.join(changelog_file(lang)).is_file(), "{lang}");
+        }
+        assert!(changelog_file("es").ends_with(".es.md"));
+        assert_eq!(changelog_file("en"), "CHANGELOG.md");
     }
 }

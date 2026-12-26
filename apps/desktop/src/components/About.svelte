@@ -8,7 +8,8 @@
   import { version } from '../../package.json'
   import Icon, { type IconName } from './Icon.svelte'
   import { api } from '../lib/api'
-  import { inline, parseChangelog } from '../lib/changelog'
+  import { parseChangelog } from '../lib/changelog'
+  import ReleaseNotes from './ReleaseNotes.svelte'
   import { i18n, msg, tr } from '../lib/i18n.svelte'
   import { RELEASES, updates } from '../lib/updates.svelte'
   import Switch from './Switch.svelte'
@@ -21,21 +22,6 @@
   // The newest first: what is on its way, if this copy has it.
   let open = $state<string | null>(null)
   const shown = $derived(open ?? releases[0]?.version)
-
-  const SECTION_NAMES: Record<string, string> = {
-    New: msg('New||changes'),
-    Library: msg('Library'),
-    Reading: msg('Reading'),
-    'Read aloud': msg('Read aloud'),
-    Discover: msg('Discover'),
-    Ambience: msg('Ambience'),
-    Stats: msg('Stats'),
-    'And also': msg('And also'),
-    Better: msg('Better'),
-    Fixed: msg('Fixed'),
-    Privacy: msg('Privacy'),
-    'Good to know': msg('Good to know'),
-  }
 
   const when = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -70,6 +56,14 @@
 
   const dateOf = (s: number) => new Date(s * 1000).toLocaleDateString(i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' })
 
+  let broughtAll = $state(false)
+  let bringsBox = $state<HTMLDivElement>()
+  /** Taller than its room: then it opens with a button. */
+  let broughtTall = $state(false)
+  $effect(() => {
+    void updates.brings
+    if (bringsBox) broughtTall = bringsBox.scrollHeight > 240
+  })
   let dataDir = $state('')
   let copied = $state(false)
   $effect(() => {
@@ -155,7 +149,7 @@
       <div class="actions">
         {#if updates.step === 'found' && updates.how !== 'manual'}
           <button class="primary" onclick={() => updates.install()}>{tr('Update now')}</button>
-          <button class="ghost" onclick={() => openUrl(RELEASES)}>{tr('What’s new')}</button>
+          <button class="ghost" onclick={() => openUrl(RELEASES)}>{tr('Release page')}</button>
         {:else if updates.step === 'found'}
           <button class="primary" onclick={() => openUrl(RELEASES)}>{tr('Open the download page')}</button>
         {:else if updates.step === 'ready'}
@@ -165,6 +159,17 @@
         {/if}
       </div>
     </div>
+    {#if (updates.step === 'found' || updates.step === 'installing') && updates.brings.length}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <div class="brings" class:all={broughtAll || !broughtTall} bind:this={bringsBox} role="region" aria-label={tr('What Biblion {version} brings', { version: updates.found?.version ?? '' })} onclick={follow}>
+        <h5>{tr('What Biblion {version} brings', { version: updates.found?.version ?? '' })}</h5>
+        {#each updates.brings as r (r.version)}
+          {#if updates.brings.length > 1}<p class="brings-version">{tr('Version {version}', { version: r.version })}</p>{/if}
+          <ReleaseNotes release={r} />
+        {/each}
+      </div>
+      {#if broughtTall}<button class="ghost more" onclick={() => (broughtAll = !broughtAll)}>{broughtAll ? tr('Show less') : tr('Show everything')}</button>{/if}
+    {/if}
     <Switch
       label={tr('Look for new versions when Biblion opens')}
       description={tr('Only asks GitHub which version is the newest, and tells you; nothing is installed until you choose it.')}
@@ -202,16 +207,7 @@
           <h5>{r.version === 'Next' ? tr('On the way') : tr('Version {version}', { version: r.version })}</h5>
           {#if r.date}<span>{when(r.date)}</span>{:else}<span>{tr('Already in this copy, coming in the next version.')}</span>{/if}
         </header>
-        {#each r.intro as p, i (i)}<p class="intro">{@html inline(p)}</p>{/each}
-        {#each r.sections as s (s.title)}
-          <h6>{SECTION_NAMES[s.title] ? tr(SECTION_NAMES[s.title]) : s.title}</h6>
-          {#each s.text as p, i (i)}<p>{@html inline(p)}</p>{/each}
-          {#if s.items.length}
-            <ul class="items">
-              {#each s.items as item, i (i)}<li>{@html inline(item)}</li>{/each}
-            </ul>
-          {/if}
-        {/each}
+        <ReleaseNotes release={r} />
       </div>
     {/each}
   </div>
@@ -276,6 +272,49 @@
     border-radius: 18px;
     background: var(--surface);
     transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .brings {
+    position: relative;
+    max-height: 220px;
+    overflow: hidden;
+    margin: 4px 0 8px;
+    padding: 16px 20px 6px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  }
+
+  .brings::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 56px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--accent) 6%, var(--surface)));
+    pointer-events: none;
+  }
+
+  .brings.all {
+    max-height: none;
+  }
+
+  .brings.all::after {
+    display: none;
+  }
+
+  .brings h5 {
+    margin: 0 0 6px;
+    font-size: 17px;
+  }
+
+  .brings-version {
+    margin: 14px 0 0;
+    font-weight: 650;
+    font-size: 13px;
+  }
+
+  .more {
+    margin-bottom: 8px;
   }
 
   .update.fresh {
@@ -575,70 +614,6 @@
   .notes header span {
     font-size: 12.5px;
     color: var(--muted);
-  }
-
-  h6 {
-    margin: 18px 0 8px;
-    color: var(--accent);
-    font-size: 13px;
-    font-weight: 650;
-  }
-
-  .notes p {
-    margin: 0 0 8px;
-    font-size: 13.5px;
-    line-height: 1.6;
-  }
-
-  .intro {
-    color: var(--muted);
-  }
-
-  .items {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .items li {
-    position: relative;
-    padding-left: 18px;
-    font-size: 13.5px;
-    line-height: 1.6;
-  }
-
-  .items li::before {
-    content: '';
-    position: absolute;
-    left: 3px;
-    top: 0.62em;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--accent) 70%, transparent);
-  }
-
-  .notes :global(kbd) {
-    padding: 1px 6px;
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: 5px;
-    font-family: inherit;
-    font-size: 12px;
-  }
-
-  .notes :global(code) {
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: var(--surface-2);
-    font-size: 12.5px;
-  }
-
-  .notes :global(a) {
-    color: var(--accent);
   }
 
   /* ── Help ── */

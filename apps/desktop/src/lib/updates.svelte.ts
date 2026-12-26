@@ -3,8 +3,9 @@
 // turned on looking at each start.
 
 import { api, errorMessage, type UpdateFound, type UpdateHow } from './api'
+import { parseChangelog, releasesBetween, type Release } from './changelog'
 import { dialog } from './dialog.svelte'
-import { tr } from './i18n.svelte'
+import { i18n, tr } from './i18n.svelte'
 import { nav } from './nav.svelte'
 import { notices } from './notice.svelte'
 
@@ -22,6 +23,10 @@ class Updates {
   progress = $state<number | null>(0)
   error = $state('')
   checkedAt = $state<number | null>(null)
+  /** What the new version brings: every release since the one installed. */
+  brings = $derived<Release[]>(
+    this.found?.changes ? releasesBetween(parseChangelog(this.found.changes), this.found.current, this.found.version) : [],
+  )
 
   async load() {
     ;[this.auto, this.how] = await Promise.all([api.getCheckUpdates(), api.updateHow()])
@@ -38,12 +43,12 @@ class Updates {
     this.step = 'checking'
     this.error = ''
     try {
-      this.found = await api.updateCheck()
+      this.found = await api.updateCheck(i18n.locale)
       this.checkedAt = Date.now()
       this.step = this.found ? 'found' : 'newest'
       if (this.found && quiet)
         notices.say(tr('Biblion {version} is ready to download', { version: this.found.version }), {
-          label: tr('See'),
+          label: tr('What’s new'),
           run: () => nav.go({ name: 'settings', panel: 'about' }),
         })
     } catch (e) {

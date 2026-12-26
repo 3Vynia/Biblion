@@ -406,7 +406,8 @@ const DEFINITIONS: Record<string, string> = {
 }
 
 let readerSettings: unknown = null
-let uiSettings: unknown = null
+// ?updated: Biblion was just updated from 0.3.2, so it says what is new.
+let uiSettings: unknown = new URLSearchParams(location.search).has('updated') ? { seenVersion: '0.3.2' } : null
 let ambienceSettings: unknown = null
 let watchFolders = true
 let onlineMetadata = false
@@ -1342,7 +1343,19 @@ export function handle(cmd: string, args: Record<string, unknown>): unknown {
       return new Promise((resolve, reject) =>
         setTimeout(() => {
           if (next === 'offline') reject({ code: 'offline', message: 'Biblion could not reach GitHub. Check the connection and try again.' })
-          else resolve(next ? { version: next, current: '0.3.0', date: 1797900000, notes: null, how: 'itself' } : null)
+          else
+            resolve(
+              next
+                ? {
+                    version: next,
+                    current: '0.3.0',
+                    date: 1797900000,
+                    notes: null,
+                    changes: `## Next\n### New\n- Not out yet.\n## ${next} (1 January 2027)\n### New\n- **Pages that count true.** The number under the page is the chapter's screens.\n### Fixed\n- Quick presses are not lost.\n## 0.3.0 (18 December 2026)\n### New\n- Already here.\n`,
+                    how: 'itself',
+                  }
+                : null,
+            )
         }, 150),
       )
     }

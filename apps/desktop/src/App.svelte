@@ -46,6 +46,8 @@
   import Welcome from './components/Welcome.svelte'
   import { folders } from './lib/folders.svelte'
   import ShortcutsHelp from './components/ShortcutsHelp.svelte'
+  import WhatsNew from './components/WhatsNew.svelte'
+  import { whatsNew } from './lib/whatsNew.svelte'
   import { handleGlobalKey, plain, typing } from './lib/shortcuts.svelte'
   import { api, errorMessage } from './lib/api'
   import { lookAtStart } from './lib/updates.svelte'
@@ -182,6 +184,7 @@
   onMount(async () => {
     try {
       await ui.load()
+      whatsNew.afterStart(ui.fresh)
       lookAtStart()
       roots = await api.getRoots()
       await library.refresh()
@@ -441,6 +444,7 @@
 <FolderAsk />
 <Welcome />
 <ShortcutsHelp />
+<WhatsNew />
 
 <EmbedStatus />
 

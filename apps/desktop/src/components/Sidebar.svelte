@@ -11,6 +11,7 @@
   import { downloads } from '../lib/downloads.svelte'
   import ProgressRing from './ProgressRing.svelte'
   import { scan } from '../lib/scan.svelte'
+  import { updates } from '../lib/updates.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { MODES, sceneName } from '../lib/ambience/settings'
 
@@ -22,6 +23,8 @@
   const collapsed = $derived(layout.sidebarCollapsed)
   const unfinished = $derived(downloads.items.some((d) => d.state !== 'done'))
   const inSettings = $derived(section === 'settings' || section === 'health')
+  /** A new version was found and is not installed yet. */
+  const updateWaits = $derived(updates.step === 'found')
 
   const entries = $derived<Entry[]>([
     { section: 'home' },
@@ -220,11 +223,12 @@
       class:active={inSettings}
       aria-current={inSettings ? 'page' : undefined}
       aria-label={collapsed ? tr('Settings') : undefined}
-      title={collapsed ? tr('Settings') : undefined}
-      onclick={() => nav.jump({ name: 'settings' })}
+      title={updateWaits ? tr('Biblion {version} is out', { version: updates.found?.version ?? '' }) : collapsed ? tr('Settings') : undefined}
+      onclick={() => nav.jump(updateWaits ? { name: 'settings', panel: 'about' } : { name: 'settings' })}
     >
-      <Icon name="settings" size={18} />
+      <span class="icon-wrap"><Icon name="settings" size={18} />{#if updateWaits}<span class="update-dot" aria-hidden="true"></span>{/if}</span>
       {#if !collapsed}<span class="label">{tr('Settings')}</span>{/if}
+      {#if updateWaits && !collapsed}<span class="count live">{tr('New version')}</span>{/if}
     </button>
   </div>
 </aside>
@@ -534,6 +538,22 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .icon-wrap {
+    position: relative;
+    display: inline-grid;
+  }
+
+  .update-dot {
+    position: absolute;
+    top: -2px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--sidebar-bg, var(--surface));
   }
 
   .count {

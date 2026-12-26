@@ -61,6 +61,37 @@ test('when turned on, a new version is told at start', async ({ page }) => {
   expect(await page.evaluate(() => window.__calls.some((c) => c.cmd === 'update_check'))).toBe(false)
   await page.clock.runFor(2_000)
   await expect(page.getByText('Biblion 0.3.1 is ready to download')).toBeVisible()
-  await page.getByRole('button', { name: 'See', exact: true }).click()
+  await page.getByRole('button', { name: 'What’s new', exact: true }).click()
   await expect(card(page)).toContainText('Biblion 0.3.1 is out')
+})
+
+test('a new version says what it brings before it is installed, and the menu reminds of it', async ({ page }) => {
+  await page.evaluate(() => (window.__update = '0.3.1'))
+  await openPanel(page, 'About')
+  await card(page).getByRole('button', { name: 'Look for updates' }).click()
+  const brings = card(page).getByRole('region', { name: 'What Biblion 0.3.1 brings' })
+  await expect(brings).toContainText('Pages that count true')
+  await expect(brings).toContainText('Quick presses are not lost')
+  await expect(brings).not.toContainText('Already here') // that one is installed
+  await expect(brings).not.toContainText('Not out yet')
+  expect(await page.evaluate(() => window.__calls.find((c) => c.cmd === 'update_check')?.args)).toEqual({ lang: expect.stringMatching(/^en/) })
+  await expect(page.locator('.sidebar')).toContainText('New version')
+  await expect(card(page).getByRole('button', { name: 'Update now' })).toBeVisible()
+})
+
+test('after an update, what is new is shown once', async ({ page }) => {
+  await page.goto('/dev/mock.html?updated')
+  const news = page.getByRole('dialog', { name: /^Biblion .* is here/ })
+  await expect(news).toBeVisible()
+  await expect(news.locator('h6').first()).toBeVisible()
+  await news.getByRole('button', { name: 'Start reading' }).click()
+  await expect(news).toBeHidden()
+  await expect
+    .poll(() => page.evaluate(() => (window.__calls.filter((c) => c.cmd === 'set_ui_settings').at(-1)?.args as { value?: { seenVersion?: string } })?.value?.seenVersion))
+    .toMatch(/^\d/)
+})
+
+test('a first start shows no news', async ({ page }) => {
+  await page.waitForTimeout(800)
+  await expect(page.getByRole('dialog', { name: /is here/ })).toHaveCount(0)
 })

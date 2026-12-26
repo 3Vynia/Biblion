@@ -204,7 +204,7 @@ export const api = {
   catalogHave: (wanted: CatalogWanted[]) => invoke<(BookId | null)[]>('catalog_have', { wanted }),
   openFolder: (path: string) => invoke<void>('open_folder', { path }),
   updateHow: () => invoke<UpdateHow>('update_how'),
-  updateCheck: () => invoke<UpdateFound | null>('update_check'),
+  updateCheck: (lang: string) => invoke<UpdateFound | null>('update_check', { lang }),
   updateInstall: (onProgress: (done: number, total: number | null) => void) => {
     const progress = new Channel<{ done: number; total: number | null }>()
     progress.onmessage = (p) => onProgress(p.done, p.total)
@@ -299,6 +299,8 @@ export interface UpdateFound {
   current: string
   date: number | null
   notes: string | null
+  /** The new version's changelog, in the language asked. */
+  changes: string | null
   how: UpdateHow
 }
 

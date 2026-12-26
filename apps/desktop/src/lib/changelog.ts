@@ -49,3 +49,23 @@ export function inline(text: string): string {
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" data-external>$1</a>')
 }
+
+/** Orders "0.3.10" after "0.3.9"; "Next" and other words come last. */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) => (/^\d+(\.\d+)*$/.test(v) ? v.split('.').map(Number) : null)
+  const x = parts(a)
+  const y = parts(b)
+  if (!x || !y) return x ? -1 : y ? 1 : 0
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0)
+    if (d) return d
+  }
+  return 0
+}
+
+/** The releases after `after`, up to and with `upTo`, the newest first. */
+export function releasesBetween(releases: Release[], after: string, upTo: string): Release[] {
+  return releases
+    .filter((r) => compareVersions(r.version, after) > 0 && compareVersions(r.version, upTo) <= 0)
+    .sort((a, b) => compareVersions(b.version, a.version))
+}

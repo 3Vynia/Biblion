@@ -51,6 +51,8 @@ export interface UiSettings {
   voice: VoiceSettings
   /** What the touchpad and the mouse do. */
   gestures: GestureSettings
+  /** The last version whose news were shown ('' before any). */
+  seenVersion: string
 }
 
 export const DEFAULT_UI: UiSettings = {
@@ -75,6 +77,7 @@ export const DEFAULT_UI: UiSettings = {
   listenForward: 30,
   voice: DEFAULT_VOICE,
   gestures: DEFAULT_GESTURES,
+  seenVersion: '',
 }
 
 /** Light / dark variants of each accent. */
@@ -121,6 +124,7 @@ export function normalizeUi(raw: unknown): UiSettings {
     listenForward: whole(r.listenForward, 300, d.listenForward) || d.listenForward,
     voice: normalizeVoice(r.voice),
     gestures: normalizeGestures(r.gestures),
+    seenVersion: typeof r.seenVersion === 'string' && r.seenVersion.length < 40 ? r.seenVersion : '',
   }
 }
 
@@ -134,6 +138,9 @@ class UiStore {
     return this.value.theme === 'dark' || (this.value.theme === 'system' && this.systemDark)
   }
 
+  /** Nothing was kept yet: Biblion opens for the first time. */
+  fresh = false
+
   async load() {
     if (typeof matchMedia === 'function') {
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
@@ -142,7 +149,9 @@ class UiStore {
       })
     }
     try {
-      this.value = normalizeUi(await api.getUiSettings())
+      const stored = await api.getUiSettings()
+      this.fresh = stored == null
+      this.value = normalizeUi(stored)
     } catch (e) {
       console.error('could not load interface settings', e)
     }

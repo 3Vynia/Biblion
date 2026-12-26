@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import en from '../../../../CHANGELOG.md?raw'
 import es from '../locales/changelog.es.md?raw'
-import { inline, parseChangelog } from './changelog'
+import { compareVersions, inline, parseChangelog, releasesBetween } from './changelog'
 
 describe('changelog', () => {
   it('reads versions, dates and sections', () => {
@@ -22,5 +22,21 @@ describe('changelog', () => {
   it('has the same versions and sections in Spanish', () => {
     const shape = (md: string) => parseChangelog(md).map((r) => [r.version, r.date, r.sections.map((s) => [s.title, s.items.length])])
     expect(shape(es)).toEqual(shape(en))
+  })
+})
+
+describe('versions', () => {
+  it('are ordered as numbers, not as text', () => {
+    expect(compareVersions('0.3.10', '0.3.9')).toBeGreaterThan(0)
+    expect(compareVersions('0.4', '0.3.9')).toBeGreaterThan(0)
+    expect(compareVersions('0.3.3', '0.3.3')).toBe(0)
+    expect(compareVersions('Next', '9.9.9')).toBeGreaterThan(0)
+  })
+
+  it('what a new version brings is every release since the one installed', () => {
+    const md = ['## Next', '### New', '- soon', '## 0.3.5 (2 January 2027)', '### New', '- five', '## 0.3.4 (1 January 2027)', '### New', '- four', '## 0.3.3 (24 December 2026)', '### New', '- three'].join('\n')
+    const got = releasesBetween(parseChangelog(md), '0.3.3', '0.3.5')
+    expect(got.map((r) => r.version)).toEqual(['0.3.5', '0.3.4'])
+    expect(releasesBetween(parseChangelog(md), '0.3.5', '0.3.5')).toEqual([])
   })
 })
