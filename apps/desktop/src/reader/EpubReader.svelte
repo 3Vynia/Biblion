@@ -313,7 +313,10 @@
     edges = { end: !!view?.renderer?.atEnd, start: !!view?.renderer?.atStart }
     chapter = d.tocItem?.label?.trim() ?? ''
     tocHref = d.tocItem?.href ?? null
-    page = d.location?.total ? { current: d.location.current + 1, total: d.location.total } : null
+    // Screens of this chapter, as they are turned: the engine keeps a blank
+    // page before and after each one. A book that scrolls has no screens.
+    const r = view?.renderer
+    page = r && !r.scrolled && r.pages > 2 ? { current: Math.min(Math.max(r.page, 1), r.pages - 2), total: r.pages - 2 } : null
     minutesLeft = typeof d.time?.section === 'number' ? d.time.section : null
     // A new page (not the first one shown): the ambience may answer.
     if (pageCfi && d.cfi && d.cfi !== pageCfi) {
@@ -482,8 +485,8 @@
     else if (ctrl || e.altKey) return
     else if (e.key === ' ' && !e.shiftKey && narrator.active) narrator.toggle()
     else if (settings.guide && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) guideStep(e.key === 'ArrowDown' ? 1 : -1)
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) view.goLeft()
-    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.goRight()
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) turnPage('left', e.repeat)
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') turnPage('right', e.repeat)
     else if (e.key === 'Home') view.goToFraction(0)
     else if (e.key === 'End') view.goToFraction(1)
     else if (e.key === '[') view.renderer.prevSection?.()
@@ -520,11 +523,42 @@
     settings: () => ui.value.gestures,
     // A book that scrolls keeps doing so.
     turns: () => status === 'ready' && settings.flow === 'paginated',
-    turn: (dir) => (dir < 0 ? view.goLeft() : view.goRight()),
-    step: (dir) => status === 'ready' && (dir < 0 ? view.prev() : view.next()),
+    turn: (dir) => turnPage(dir < 0 ? 'left' : 'right'),
+    step: (dir) => turnPage(dir < 0 ? 'back' : 'forward'),
     zoom: (dir) => status === 'ready' && fontStep(dir),
     close: () => onclose(),
   })
+
+  /**
+   * Every way of turning a page comes here (keys, clicks on the sides, the
+   * wheel, the touchpad, swipes, reading by itself): one turn, one screen.
+   * Left and right follow how the book is read; back and forward, its order.
+   */
+  type Way = 'left' | 'right' | 'back' | 'forward'
+  let pageTurn: Promise<unknown> | null = null
+  /** Turns asked while one goes on, each press its own. */
+  const queued: Way[] = []
+  const MAX_QUEUED = 16
+
+  /** `held`: a key kept down repeats; those turns only go when nothing waits, so letting go stops at once. */
+  function turnPage(way: Way, held = false) {
+    if (status !== 'ready' || !view) return
+    // The engine drops a turn asked while the last one, or the loading of the
+    // next chapter, is still going on. They wait instead, so a quick press is
+    // never lost.
+    if (pageTurn) {
+      if (!held && queued.length < MAX_QUEUED) queued.push(way)
+      return
+    }
+    const move = way === 'left' ? view.goLeft() : way === 'right' ? view.goRight() : way === 'back' ? view.prev() : view.next()
+    pageTurn = Promise.resolve(move)
+      .catch(() => {})
+      .finally(() => {
+        pageTurn = null
+        const next = queued.shift()
+        if (next) turnPage(next)
+      })
+  }
 
   // ── Reading by itself ────────────────────────────────────────────────────
   // Pages turn every few seconds, or a book that scrolls moves slowly down. It
@@ -547,7 +581,7 @@
     }
     const timer = setInterval(() => {
       if (atEnd) auto = false
-      else view.next()
+      else turnPage('forward')
     }, settings.autoSeconds * 1000)
     return () => clearInterval(timer)
   })
@@ -643,8 +677,8 @@
         selection = null
         defining = null
       } else if (panel) panel = null
-      else if (rel < edge) view.goLeft()
-      else if (rel > 1 - edge) view.goRight()
+      else if (rel < edge) turnPage('left')
+      else if (rel > 1 - edge) turnPage('right')
       else if (pictureAt(target)) picture = pictureAt(target)
       else barsVisible = !barsVisible
     }, 0)
@@ -946,7 +980,7 @@
   {/if}
 
   <footer class:hidden={!barsVisible}>
-    <span class="meta">{page && settings.showPage ? tr('Page {current} of {total}', { current: page.current, total: page.total }) : ''}{#if settings.showClock}<span class="clock">{clock.toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}</span>{/if}</span>
+    <span class="meta">{page && settings.showPage ? tr('Page {current} of {total} in this chapter', { current: page.current, total: page.total }) : ''}{#if settings.showClock}<span class="clock">{clock.toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' })}</span>{/if}</span>
     <input
       type="range"
       min="0"

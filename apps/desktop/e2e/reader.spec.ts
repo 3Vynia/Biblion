@@ -279,3 +279,40 @@ test('the reading guide follows the line, by pointer or keyboard', async ({ page
   await expect.poll(at).toBeLessThan(back)
   if (process.env.SHOTS) await page.screenshot({ path: '/tmp/claude-1000/s/067543957869/scratchpad/guide.png' })
 })
+
+test('each turn is one screen, forward and back, and the count says so', async ({ page }) => {
+  await openReader(page)
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  const counter = reader.getByText(/Page \d+ of \d+ in this chapter/)
+  const read = async () => {
+    const [, at, of] = (await counter.textContent())!.match(/Page (\d+) of (\d+)/)!.map(Number)
+    const where = await page.evaluate(() => (document.querySelector('foliate-view') as any).renderer.getContents()[0].index)
+    return { at, of, where }
+  }
+  // The screens of every chapter, in order, as they are turned.
+  await expect(counter).toBeVisible()
+  await page.waitForTimeout(300)
+  const seen = [await read()]
+  const sections = await page.evaluate(() => (document.querySelector('foliate-view') as any).book.sections.length)
+  for (let n = 0; n < 60; n++) {
+    const first = seen.at(-1)!
+    if (first.where === sections - 1 && first.at === first.of) break // the end
+    await page.keyboard.press('ArrowRight')
+    const last = first
+    await expect.poll(async () => JSON.stringify(await read())).not.toBe(JSON.stringify(last))
+    const now = await read()
+    if (now.where === last.where) expect(now.at).toBe(last.at + 1)
+    else expect([now.where, now.at]).toEqual([last.where + 1, 1])
+    seen.push(now)
+  }
+  expect(new Set(seen.map((x) => x.where)).size).toBe(sections) // every chapter went by
+  // Quick presses are not lost: three at once go three screens.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(seen.at(-4)))
+  seen.splice(-3)
+  // And back again, screen by screen.
+  for (let i = seen.length - 2; i >= Math.max(0, seen.length - 12); i--) {
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(seen[i]))
+  }
+})

@@ -1013,6 +1013,7 @@
   "Page sound volume": "Volumen del sonido de página",
   "Page {current} of {count}": "Página {current} de {count}",
   "Page {current} of {total}": "Página {current} de {total}",
+  "Page {current} of {total} in this chapter": "Página {current} de {total} del capítulo",
   "Page {page}": "Página {page}",
   "Page {page} of {count}": "Página {page} de {count}",
   "Page {p}": "Página {p}",
