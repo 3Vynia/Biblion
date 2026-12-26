@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.3.4 (26 December 2026)
 
 ### New
 
@@ -11,10 +11,16 @@
 - **Settings for one book.** *Only for this book*, in the reading settings, lets a book keep its own letters, spacing and colours while the others keep theirs.
 - **Reading by itself.** The play button, or P, turns the pages every few seconds, or moves a book that scrolls slowly down, at the speed you choose. It stops at the end of the book.
 - **Reading guide.** A band follows the line you read and the rest gets darker; it sits on whole lines and moves with the pointer or the up and down arrows. In the reading settings, under *Light*, and in a PDF's view settings. On a scanned page, which has no text, the band follows the pointer freely and the arrows move it one line's height.
+- **What a new version brings.** When Biblion finds a new version, it shows what it brings next to *Update now*, and *Settings* in the menu stays marked until it is installed. After updating, a window says once what is new. Every version's changes are in *Settings → About*.
 
 ### Changed
 
 - Settings, Downloads and the manga sources use the whole window, on large and small screens.
+- No scroll bars: everything scrolls as before, without them.
+
+### Fixed
+
+- **Turning pages in a book.** Pages turned quickly could be lost while the next chapter loaded, and the number under the page counted letters, so it jumped by several or stayed put. Now each press is one screen, quick presses all count, and it says the page of the chapter you are on.
 
 ## 0.3.3 (24 December 2026)
 

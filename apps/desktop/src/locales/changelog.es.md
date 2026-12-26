@@ -1,6 +1,6 @@
 # Novedades
 
-## Next
+## 0.3.4 (26 December 2026)
 
 ### New
 
@@ -11,10 +11,16 @@
 - **Ajustes para un libro.** *Solo para este libro*, en los ajustes de lectura, deja que un libro tenga su propia letra, espaciado y colores mientras los demás conservan los suyos.
 - **Pasar solo.** El botón de reproducir, o la P, pasa las páginas cada pocos segundos, o baja despacio un libro en modo continuo, a la velocidad que elijas. Se para al final del libro.
 - **Guía de lectura.** Una franja sigue la línea que lees y el resto se oscurece; cae siempre sobre líneas enteras y se mueve con el puntero o con las flechas arriba y abajo. En los ajustes de lectura, en *Luz*, y en los ajustes de vista de un PDF. En una página escaneada, que no tiene texto, la franja sigue al puntero libremente y las flechas la mueven la altura de una línea.
+- **Lo que trae una versión nueva.** Cuando Biblion encuentra una versión nueva, muestra lo que trae junto a *Actualizar ahora*, y *Ajustes* queda marcado en el menú hasta que la instalas. Después de actualizar, una ventana cuenta una vez lo nuevo. Los cambios de todas las versiones están en *Ajustes → Acerca de*.
 
 ### Changed
 
 - Ajustes, Descargas y las fuentes de manga aprovechan toda la ventana, en pantallas grandes y pequeñas.
+- Sin barras de desplazamiento: todo se desplaza igual que antes, sin ellas.
+
+### Fixed
+
+- **Pasar páginas en un libro.** Las páginas pasadas rápido se podían perder mientras cargaba el capítulo siguiente, y el número de debajo contaba letras, así que saltaba de varias en varias o se quedaba igual. Ahora cada pulsación es una pantalla, cuentan todas las pulsaciones rápidas y dice en qué página del capítulo estás.
 
 ## 0.3.3 (24 December 2026)
 
