@@ -228,7 +228,9 @@
 
   // Current page: the one crossing a line a third down the viewport.
   $effect(() => {
-    if (status === 'ready') current = pageAt(scrollTop + viewHeight / 3)
+    if (status !== 'ready') return
+    // At the bottom the last page is the one read, however short it is.
+    current = count > 0 && scrollTop > 0 && scrollTop + viewHeight >= totalHeight - 2 ? count - 1 : pageAt(scrollTop + viewHeight / 3)
   })
 
   // The reading position as page + fraction of it, so it survives any change

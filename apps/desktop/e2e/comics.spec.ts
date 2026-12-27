@@ -221,3 +221,29 @@ test('turning back from the first page offers the volume before', async ({ page 
   await page.keyboard.press('ArrowLeft')
   await expect(reader.locator('header')).toContainText('Tomo 1')
 })
+
+const lastProgress = (page: Page) =>
+  page.evaluate(() => {
+    const calls = (window as unknown as { __calls: { cmd: string; args: { percent: number; finished: boolean } }[] }).__calls.filter((c) => c.cmd === 'set_progress')
+    const a = calls.at(-1)?.args
+    return a ? { percent: a.percent, finished: a.finished } : null
+  })
+
+test('the last spread and the bottom of the strip finish the comic', async ({ page }) => {
+  const reader = await openComic(page)
+  // Turning, not jumping: the last spread keeps its first page, not the last.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  await expect(reader.locator('.spread img')).toHaveCount(2)
+  await expect.poll(() => lastProgress(page)).toEqual({ percent: 1, finished: true })
+
+  await page.keyboard.press('Home')
+  await expect.poll(() => lastProgress(page)).toEqual({ percent: 0, finished: false })
+  await page.getByRole('button', { name: 'Comic settings' }).click()
+  await page.getByRole('button', { name: 'Strip', exact: true }).click()
+  await page.getByRole('button', { name: 'Comic settings' }).click()
+  // A short last page never reaches the top of the screen: the bottom is the end.
+  await reader.locator('.strip-page').last().evaluate((el) => ((el as HTMLElement).style.height = '80px'))
+  await reader.locator('.strip').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await expect(reader.locator('header')).toContainText('Page 7 of 7')
+  await expect.poll(() => lastProgress(page)).toEqual({ percent: 1, finished: true })
+})

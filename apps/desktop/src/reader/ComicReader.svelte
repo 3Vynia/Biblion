@@ -82,7 +82,10 @@
     dirty = false
     const last = Math.max(0, count - 1)
     const p = untrack(() => page)
-    api.setProgress(book.id, pageLocator(p), last ? p / last : 1, p >= last).catch((e) => console.error('saving progress failed', e))
+    // The last spread or the bottom of the strip is the end, even when the
+    // page kept is not the last one (two pages shown, a short last page).
+    const end = untrack(() => atEnd) || p >= last
+    api.setProgress(book.id, pageLocator(p), end ? 1 : last ? p / last : 1, end).catch((e) => console.error('saving progress failed', e))
   }
 
   let lastPage = -1
@@ -133,6 +136,11 @@
       .flatMap((p) => notes.byPage.get(p) ?? [])
       .find(({ annotation: a, rects }) => a.kind === 'bookmark' && (s.mode === 'pages' || Math.abs((rects[0]?.y ?? 0) - place.y) < place.screen * 0.9))?.annotation,
   )
+
+  /** At the bottom of the strip the last page is the one read, however short it is. */
+  function atBottom() {
+    if (strip && count > 0 && strip.scrollTop > 0 && strip.scrollTop + strip.clientHeight >= strip.scrollHeight - 2) page = count - 1
+  }
 
   function readPlace() {
     const el = strip?.querySelector<HTMLElement>(`[data-page="${page}"]`)
@@ -305,6 +313,7 @@
         for (const e of entries) {
           if (e.isIntersecting) page = Number((e.target as HTMLElement).dataset.page)
         }
+        atBottom()
       },
       { root: node, rootMargin: '0px 0px -70% 0px' },
     )
@@ -520,7 +529,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class="strip width-{s.stripWidth}" class:gaps={s.gap === 'small'} bind:this={strip} use:trackPages={count} onscroll={() => (readPlace(), notes.moved())} role="presentation" onclick={onStageClick}>
+      <div class="strip width-{s.stripWidth}" class:gaps={s.gap === 'small'} bind:this={strip} use:trackPages={count} onscroll={() => (atBottom(), readPlace(), notes.moved())} role="presentation" onclick={onStageClick}>
         {#each Array.from({ length: count }, (_, i) => i) as p (p)}
           <div class="strip-page" data-page={p} style:aspect-ratio={broken.has(p) ? null : (shapes[p] ?? usualShape)}>
             {#if !near.has(p)}

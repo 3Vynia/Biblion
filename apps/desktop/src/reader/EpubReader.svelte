@@ -273,7 +273,7 @@
     await navigator.clipboard?.writeText(md).catch(() => {})
   }
 
-  let pending: { cfi: string; fraction: number } | null = null
+  let pending: { cfi: string; fraction: number; end: boolean } | null = null
   let saveTimer: ReturnType<typeof setTimeout> | undefined
 
   const title = $derived(book.metadata.title ?? book.path.split('/').pop() ?? '')
@@ -302,15 +302,19 @@
   function flushProgress() {
     clearTimeout(saveTimer)
     if (!pending) return
-    const { cfi, fraction: f } = pending
+    const { cfi, fraction: f, end } = pending
     pending = null
-    api.setProgress(book.id, cfi, f, f >= FINISHED_AT).catch((e) => console.error('saving progress failed', e))
+    // The last screen is the end, though its start is a little before 100%.
+    const done = end || f >= FINISHED_AT
+    api.setProgress(book.id, cfi, done ? 1 : f, done).catch((e) => console.error('saving progress failed', e))
   }
 
   function onRelocate(e: CustomEvent) {
     const d = e.detail ?? {}
     if (typeof d.fraction === 'number') fraction = d.fraction
-    edges = { end: !!view?.renderer?.atEnd, start: !!view?.renderer?.atStart }
+    // Kept apart: this may run inside an effect, which must not read what it writes.
+    const atLast = !!view?.renderer?.atEnd && (view?.renderer?.pages ?? 0) > 2
+    edges = { end: atLast, start: !!view?.renderer?.atStart }
     chapter = d.tocItem?.label?.trim() ?? ''
     tocHref = d.tocItem?.href ?? null
     // Screens of this chapter, as they are turned: the engine keeps a blank
@@ -330,7 +334,7 @@
     card = null
     defining = null
     if (d.cfi) {
-      pending = { cfi: d.cfi, fraction: typeof d.fraction === 'number' ? d.fraction : fraction }
+      pending = { cfi: d.cfi, fraction: typeof d.fraction === 'number' ? d.fraction : fraction, end: atLast }
       clearTimeout(saveTimer)
       saveTimer = setTimeout(flushProgress, SAVE_DELAY_MS)
     }
