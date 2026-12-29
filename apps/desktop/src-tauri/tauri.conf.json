@@ -44,7 +44,8 @@
       "icons/icon.ico"
     ],
     "publisher": "Crystal",
-    "copyright": "© 2026 Crystal. All rights reserved.",
+    "copyright": "© 2026 Crystal",
+    "license": "GPL-3.0-or-later",
     "longDescription": "Biblion organises and reads very large local libraries: EPUB, MOBI, AZW3, PDF, CBZ and CBR, and audiobooks. A fast cover grid, authors, series and collections, highlights and notes, a dictionary, reading statistics, a generative reading ambience, backups, and book details from Open Library and AniList when you ask. Everything stays on your computer.",
     "linux": {
       "deb": {

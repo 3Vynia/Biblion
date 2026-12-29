@@ -764,7 +764,6 @@
   "Low, dark and very slow": "Grave, oscuro y muy lento",
   "Lower the ambience while the voice speaks": "Bajar el ambiente mientras habla la voz",
   "M4B and MP3 folders": "M4B y carpetas de MP3",
-  "Made by Crystal. © 2026, all rights reserved.": "Hecho por Crystal. © 2026, todos los derechos reservados.",
   "Made for big libraries": "Hecho para bibliotecas grandes",
   "Made with": "Hecho con",
   "Maintenance": "Mantenimiento",
@@ -2078,5 +2077,6 @@
   "“{name}” will be renamed to “{next}”.": "«{name}» pasará a llamarse «{next}».",
   "“{title}” is in your library": "«{title}» ya está en tu biblioteca",
   "“{title}” is ready": "«{title}» ya está listo",
-  "“{title}” stays in your library.": "«{title}» sigue en tu biblioteca."
+  "“{title}” stays in your library.": "«{title}» sigue en tu biblioteca.",
+  "Made by Crystal. © 2026, free software under the GNU GPL 3.0 or later.": "Hecho por Crystal. © 2026, software libre bajo la GNU GPL 3.0 o posterior."
 }

@@ -269,4 +269,4 @@ heavy work: scanning, metadata, covers, search and statistics. The desktop app
 
 ## License
 
-No license yet: © 2026 Crystal, all rights reserved.
+© 2026 Crystal. Biblion is free software: you can use, study, share and change it under the terms of the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.

@@ -4,6 +4,7 @@ description = "Biblion desktop app (Tauri v2)"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [[bin]]
 name = "biblion-desktop"

@@ -243,7 +243,7 @@
     {/each}
   </ul>
 
-  <p class="rights">{tr('Made by Crystal. © 2026, all rights reserved.')}</p>
+  <p class="rights">{tr('Made by Crystal. © 2026, free software under the GNU GPL 3.0 or later.')}</p>
 </div>
 
 <style>
