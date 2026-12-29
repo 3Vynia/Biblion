@@ -6,20 +6,25 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible()
 })
 
-test('groups unfold one at a time, and open where they were left', async ({ page }) => {
+test('each group folds on its own, and stays as it was left', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Sections', exact: true })
   const library = menu.getByRole('button', { name: 'Library' })
+  const mine = menu.getByRole('button', { name: 'My reading' })
   await visit(page, 'Library', 'Series')
   await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
   await expect(menu.locator('[aria-current="page"]')).toContainText('Series')
-  await visit(page, 'My reading')
-  await expect(library).toHaveAttribute('aria-expanded', 'false')
-  await visit(page, 'Library')
+  // Opening another group leaves this one open, and stays on the same screen.
+  await mine.click()
+  await expect(mine).toHaveAttribute('aria-expanded', 'true')
+  await expect(library).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
-  // Pressed again from inside, it only folds.
+  // Pressed again, it only folds.
   await library.click()
   await expect(library).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('heading', { name: 'Series', level: 1 })).toBeVisible()
+  // The groups come back as they were.
+  await page.reload()
+  await expect(mine).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('arriving at a section from elsewhere unfolds its group', async ({ page }) => {

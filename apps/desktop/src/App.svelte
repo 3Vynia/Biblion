@@ -326,7 +326,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="app" class:with-detail={showDetail && !detailFloats} onclickcapture={remember}>
-  <Sidebar />
+  <Sidebar onopen={openBook} />
 
   <div class="main">
     <header class="topbar" class:tucked={!searchShown} inert={!searchShown}>

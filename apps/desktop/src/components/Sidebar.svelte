@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { layout } from '../lib/layout.svelte'
   import { ui } from '../lib/uiSettings.svelte'
   import { tr } from '../lib/i18n.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import { HUBS, hubOf, nav, sectionOf, type Hub, type Section } from '../lib/nav.svelte'
-  import { loadServices, openHub, openSection, remember, sectionMenu, SECTIONS } from '../lib/sections.svelte'
+  import { loadServices, openSection, remember, sectionMenu, SECTIONS } from '../lib/sections.svelte'
   import { contextMenu } from '../lib/contextMenu.svelte'
   import { library } from '../lib/library.svelte'
   import { formatCount } from '../lib/format'
@@ -14,6 +15,23 @@
   import { updates } from '../lib/updates.svelte'
   import { ambience } from '../lib/ambience/store.svelte'
   import { MODES, sceneName } from '../lib/ambience/settings'
+  import { api } from '../lib/api'
+  import BookCover from './BookCover.svelte'
+  import { isAudio } from '../lib/format'
+  import type { BookSummary } from '../lib/types'
+
+  let { onopen }: { onopen?: (book: BookSummary) => void } = $props()
+
+  // The book read last and not finished, so it is one click away anywhere.
+  let current = $state<BookSummary | null>(null)
+  $effect(() => {
+    void library.revision
+    api
+      .listBooks({ offset: 0, reading_only: true, sort: 'recently_read', limit: 1 })
+      .then((p) => (current = p.items[0] ?? null))
+      .catch(() => (current = null))
+  })
+  const percent = $derived(Math.round((current?.progress ?? 0) * 100))
 
   type Entry = { hub: Hub; label: string; icon: IconName } | { section: Section }
 
@@ -33,16 +51,38 @@
     { hub: 'discover', label: tr('Discover'), icon: 'globe' },
   ])
 
-  // One group open at a time, so the menu stays short. Arriving at a section
-  // any way (a shortcut, a link, going back) opens its group.
-  let opened = $state<Hub | null>(null)
+  // Each group opens and closes on its own; opening one leaves the others as
+  // they are. Arriving at a section any way (a shortcut, a link, going back)
+  // opens its group. Which groups are open is kept between runs.
+  const OPEN_KEY = 'biblion.sidebar.open'
+  const saved = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]')
+      return Array.isArray(v) ? (v.filter((h) => h in HUBS) as Hub[]) : []
+    } catch {
+      return []
+    }
+  })()
+  let opened = $state<Hub[]>(saved)
+  const isOpen = (h: Hub) => opened.includes(h)
+  function setOpen(h: Hub, open: boolean) {
+    if (open === isOpen(h)) return
+    opened = open ? [...opened, h] : opened.filter((x) => x !== h)
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(opened))
+    } catch {
+      /* private mode: it just is not kept */
+    }
+  }
   $effect(() => {
     if (!section || !hub) return
-    opened = hub
-    remember(hub, section)
+    const h = hub
+    // Only arriving opens it: folding it later, while inside, is left alone.
+    untrack(() => setOpen(h, true))
+    remember(h, section)
   })
   $effect(() => {
-    if (opened === 'discover') void loadServices()
+    if (isOpen('discover')) void loadServices()
   })
 
   /** Services that are off stay in their place, a step from being on. */
@@ -59,11 +99,7 @@
         title: label,
         items: HUBS[h].map((s) => ({ label: tr(SECTIONS[s].label), icon: SECTIONS[s].icon, checked: s === section, run: () => openSection(s) })),
       }
-    } else if (hub === h) opened = opened === h ? null : h
-    else {
-      opened = h
-      void openHub(h)
-    }
+    } else setOpen(h, !isOpen(h))
   }
 
   const scanLabel = $derived(
@@ -118,13 +154,39 @@
     </button>
   {/snippet}
 
+  {#if current && onopen && section !== 'home'}
+    {@const audio = isAudio(current.format)}
+    {@const what = audio ? tr('Continue listening') : tr('Continue reading')}
+    <button
+      class="now"
+      class:collapsed
+      onclick={() => current && onopen(current)}
+      title={collapsed ? `${what}: ${current.title}` : undefined}
+      aria-label={`${what}: ${current.title}, ${audio ? tr('{percent}% heard', { percent }) : tr('{percent}% read', { percent })}`}
+    >
+      <span class="thumb">
+        <BookCover title={current.title} author={current.authors[0]} coverKey={current.cover_key} bare />
+      </span>
+      {#if !collapsed}
+        <span class="what">
+          <span class="kicker">{what}</span>
+          <span class="title">{current.title}</span>
+          <span class="meter"><span style:width="{percent}%"></span></span>
+          <span class="pct">{audio ? tr('{percent}% heard', { percent }) : tr('{percent}% read', { percent })}</span>
+        </span>
+      {:else}
+        <span class="meter mini"><span style:width="{percent}%"></span></span>
+      {/if}
+    </button>
+  {/if}
+
   <nav aria-label={tr('Sections')}>
     {#each entries as entry ('hub' in entry ? entry.hub : entry.section)}
       {#if 'section' in entry}
         {@render row(entry.section)}
       {:else}
         {@const h = entry.hub}
-        {@const open = opened === h && !collapsed}
+        {@const open = isOpen(h) && !collapsed}
         {@const list = HUBS[h] as readonly Section[]}
         {@const at = hub === h ? list.indexOf(section!) : -1}
         <div class="hub" class:open>
@@ -147,10 +209,7 @@
           {#if !collapsed}
             <div class="fold" inert={!open}>
               <div class="branches" role="group" aria-label={entry.label} style:--at={at}>
-                {#if at >= 0}
-                  <span class="card" aria-hidden="true"></span>
-                  <span class="trail" aria-hidden="true"></span>
-                {/if}
+                {#if at >= 0}<span class="card" aria-hidden="true"></span>{/if}
                 {#each list as s, i (s)}
                   {@const count = SECTIONS[s].count?.()}
                   {@const off = isOff(s) && s !== section}
@@ -315,7 +374,110 @@
     flex: 1;
   }
 
-  /* A group unfolds its sections on branches that grow from its icon. */
+  /* What you are reading, on top: the menu shows where you left off. */
+  .now {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    border-radius: 14px;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 16%, var(--raised)), var(--raised));
+    color: var(--text);
+    text-align: left;
+    transition:
+      transform 220ms var(--ease),
+      box-shadow 220ms ease;
+  }
+
+  .now:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .now.collapsed {
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .thumb {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 60px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: var(--surface-2);
+    color: var(--muted);
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.28);
+  }
+
+  .collapsed .thumb {
+    width: 34px;
+    height: 48px;
+  }
+
+  .thumb :global(> *) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .kicker {
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .title {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meter {
+    display: block;
+    height: 4px;
+    margin-top: 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+
+  .meter.mini {
+    width: 34px;
+    margin-top: 0;
+    height: 3px;
+  }
+
+  .meter span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 400ms var(--ease);
+  }
+
+  .pct {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A group unfolds its sections under it, a step in from its icon. */
   .chevron {
     display: grid;
     transition: transform 320ms var(--ease);
@@ -338,15 +500,14 @@
   .branches {
     --row: 36px;
     --gap: 4px;
-    --line: color-mix(in srgb, var(--text) 16%, var(--sidebar));
     position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--gap);
     min-height: 0;
     overflow: hidden;
-    margin-left: 19px;
-    padding: 0 2px 0 17px;
+    margin-left: 18px;
+    padding: 2px 0 2px 12px;
   }
 
   .open .branches {
@@ -387,24 +548,6 @@
     opacity: 0.7;
   }
 
-  .leaf::before,
-  .trail {
-    content: '';
-    position: absolute;
-    box-sizing: border-box;
-    width: 15px;
-    border: solid var(--line);
-    border-width: 0 0 1.5px 1.5px;
-    border-bottom-left-radius: 10px;
-    pointer-events: none;
-  }
-
-  .leaf::before {
-    bottom: 50%;
-    left: -17px;
-    height: calc(var(--row) + var(--gap) + 10px);
-  }
-
   .leaf:hover:not(:disabled) {
     background: color-mix(in srgb, var(--text) 5%, transparent);
     color: var(--text);
@@ -422,28 +565,18 @@
     outline-offset: -2px;
   }
 
-  /* The way from the group to where you are. */
-  .trail {
-    top: -10px;
-    left: 0;
-    z-index: 1;
-    height: calc(var(--at) * (var(--row) + var(--gap)) + var(--row) / 2 + 10.75px);
-    border-color: var(--accent);
-    transition: height 360ms var(--ease);
-  }
-
   .card {
     position: absolute;
     top: 0;
     right: 2px;
-    left: 17px;
+    left: 12px;
     height: var(--row);
     border-radius: 10px;
     background: var(--raised);
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent),
       0 2px 6px rgb(0 0 0 / 0.1);
-    transform: translateY(calc(var(--at) * (var(--row) + var(--gap))));
+    transform: translateY(calc(2px + var(--at) * (var(--row) + var(--gap))));
     transition: transform 360ms var(--ease);
   }
 

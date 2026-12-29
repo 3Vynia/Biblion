@@ -9,7 +9,8 @@ const entry = (page: Page, name: string) => page.getByRole('menuitem', { name, e
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/dev/mock.html')
-  await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('button', { name: 'Library' }).click()
+  await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible()
+  await page.keyboard.press('Control+2')
   await expect(card(page, 0)).toBeVisible()
 })
 

@@ -17,7 +17,7 @@ test('renaming a collection asks for the name and then for confirmation', async 
   await createCollection(page, 'Sci-fi')
   await page.getByRole('button', { name: 'Rename collection' }).click()
   await page.getByLabel('New name').fill('Science fiction')
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('“Sci-fi” will be renamed to “Science fiction”')
 
@@ -27,7 +27,7 @@ test('renaming a collection asks for the name and then for confirmation', async 
 
   await page.getByRole('button', { name: 'Rename collection' }).click()
   await page.getByLabel('New name').fill('Science fiction')
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Rename' }).click()
   await expect(page.getByRole('heading', { name: 'Science fiction', level: 1 })).toBeVisible()
 })

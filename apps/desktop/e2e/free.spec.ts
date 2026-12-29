@@ -112,6 +112,7 @@ test.describe('in Spanish', () => {
   test('it begins with books in Spanish', async ({ page }) => {
     await page.goto('/dev/mock.html')
     await page.getByRole('button', { name: 'Descubrir' }).click()
+    await page.getByRole('group', { name: 'Descubrir', exact: true }).getByRole('button', { name: /^Libros gratis/ }).click()
     await page.getByRole('button', { name: /Project Gutenberg/ }).click()
     await expect(page.getByRole('combobox', { name: 'Idioma' })).toContainText(/español/i)
   })
