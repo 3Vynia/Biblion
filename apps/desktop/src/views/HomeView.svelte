@@ -30,7 +30,9 @@
   import { oneEntries } from '../lib/bookActions.svelte'
   import { contextMenu } from '../lib/contextMenu.svelte'
   import { allBooks, audiobooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
-  import type { BookQuery, BookSummary } from '../lib/types'
+  import type { BookQuery, BookSummary, DayReading } from '../lib/types'
+  import { addDays, formatReadingTime, formatShortTime, periodBounds, streaks, weekOf } from '../lib/readingStats'
+  import { localDay } from '../lib/readingLog'
 
   interface Props {
     onselect: (book: BookSummary) => void
@@ -47,6 +49,26 @@
   let favs = $state<BookSummary[]>([])
   let toHear = $state<BookSummary[]>([])
   let loaded = $state(false)
+
+  // This week's reading and the streak, for the side of the big card.
+  const today = localDay()
+  let days = $state<DayReading[]>([])
+  $effect(() => {
+    void library.revision
+    api
+      .readingStats(addDays(today, -400), today, 0, 0)
+      .then((s) => (days = s.days))
+      .catch(() => (days = []))
+  })
+  const byDay = $derived(new Map(days.map((d) => [d.day, d.seconds])))
+  const week = $derived(weekOf(periodBounds('week', today).from).map((day) => ({ day, seconds: byDay.get(day) ?? 0 })))
+  const weekTotal = $derived(week.reduce((n, d) => n + d.seconds, 0))
+  const weekMax = $derived(Math.max(60 * 20, ...week.map((d) => d.seconds)))
+  const streak = $derived(streaks(days.filter((d) => d.seconds > 0).map((d) => d.day), today).current)
+  const dayLetter = (day: string) => new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday: 'narrow' })
+  const dateLine = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  /** Stars for the sky of the big card: fixed, so they never jump. */
+  const STARS = Array.from({ length: 34 }, (_, i) => ({ x: (i * 53) % 100, y: (i * 37) % 100, s: i % 7 === 0 ? 2.2 : i % 3 === 0 ? 1.6 : 1, d: 3 + (i % 5), at: -(i % 9) * 0.7 }))
 
   const list = (q: Omit<BookQuery, 'offset'>) => api.listBooks({ offset: 0, ...q }).then((p) => p.items)
 
@@ -95,7 +117,7 @@
 
 <div class="home">
   <header class="intro" in:rise={{ y: 8 }}>
-    <p class="eyebrow">{greeting}</p>
+    <p class="eyebrow">{greeting} <span class="date">{dateLine}</span></p>
     <h1>
       {#if hero}{tr('Pick up where you left off')}{:else if (library.stats?.books ?? 0) > 0}{tr('What will you read next?')}{:else}{tr('Welcome to Biblion')}{/if}
     </h1>
@@ -111,16 +133,20 @@
   {/if}
 
   {#if hero}
-    <button class="hero" class:full in:rise={{ delay: 60, y: 16 }} onclick={() => onopen(hero)} oncontextmenu={(e) => menuFor(e, hero)} onpointermove={lamp}>
+    <div class="hero" class:full in:rise={{ delay: 60, y: 16 }} onpointermove={lamp} role="presentation">
       <div class="hero-bg" aria-hidden="true">
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
+      <span class="sky" aria-hidden="true">
+        {#each STARS as st, i (i)}<i style:left="{st.x}%" style:top="{st.y}%" style:width="{st.s}px" style:height="{st.s}px" style:animation-duration="{st.d}s" style:animation-delay="{st.at}s"></i>{/each}
+      </span>
       {#if full}
         <span class="lamp" aria-hidden="true"></span>
         <span class="dust" aria-hidden="true">
           {#each DUST as p, i (i)}<i style:left="{p.x}%" style:top="{p.y}%" style:width="{p.s}px" style:height="{p.s}px" style:animation-duration="{p.d}s" style:animation-delay="{p.at}s"></i>{/each}
         </span>
       {/if}
+      <button class="hero-main" onclick={() => onopen(hero)} oncontextmenu={(e) => menuFor(e, hero)}>
       <div class="hero-cover" class:audio-holder={asObject(isAudio(hero.format))}>
         <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} audio={asObject(isAudio(hero.format))} progress={hero.progress} />
       </div>
@@ -128,12 +154,35 @@
         <span class="label">{isAudio(hero.format) ? tr('Continue listening') : tr('Continue reading')}</span>
         <span class="hero-title">{hero.title}</span>
         <span class="hero-author">{hero.authors.join(', ') || tr('Unknown author')}</span>
+        {#if hero.series}
+          <span class="hero-series"><Icon name="layers" size={13} /> {hero.series}{#if hero.series_index !== null} · #{hero.series_index}{/if}</span>
+        {/if}
         <div class="hero-progress">
           <ProgressRing value={hero.progress ?? 0} size={52} stroke={5} />
           <span class="cta"><Icon name="play" size={14} filled /> {tr('Continue')}</span>
         </div>
       </div>
-    </button>
+      </button>
+      <button class="week" onclick={() => nav.go({ name: 'stats' })} aria-label={tr('Your reading this week: {time}. See your stats', { time: formatReadingTime(weekTotal) })}>
+        <span class="week-head">
+          <span class="week-title">{tr('This week')}</span>
+          <span class="week-total">{weekTotal ? formatReadingTime(weekTotal) : tr('Nothing yet')}</span>
+        </span>
+        <span class="bars" aria-hidden="true">
+          {#each week as d, i (d.day)}
+            <span class="day" class:today={d.day === today} class:future={d.day > today}>
+              <span class="col"><span class="level" style:height="{Math.max(d.seconds ? 8 : 0, (d.seconds / weekMax) * 100)}%" style:animation-delay="{200 + i * 60}ms"></span></span>
+              <span class="when">{dayLetter(d.day)}</span>
+              {#if d.seconds}<span class="tip">{formatShortTime(d.seconds)}</span>{/if}
+            </span>
+          {/each}
+        </span>
+        <span class="streak" class:lit={streak > 0}>
+          <Icon name="fire" size={15} />
+          {streak > 0 ? trn(streak, '{n} day in a row', '{n} days in a row') : tr('Read today to start a streak')}
+        </span>
+      </button>
+    </div>
   {/if}
 
   {#if reading.length > 1}
@@ -256,11 +305,23 @@
   }
 
   /* Hero "continue reading" card with a blurred cover backdrop. */
+  .date {
+    margin-left: 8px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .date::first-letter {
+    text-transform: uppercase;
+  }
+
   .hero {
     position: relative;
+    isolation: isolate;
     display: flex;
-    align-items: center;
-    gap: 28px;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 20px 28px;
     width: 100%;
     margin-top: 22px;
     padding: 24px;
@@ -274,8 +335,234 @@
     isolation: isolate;
   }
 
-  .hero:hover:not(:disabled) {
-    background: #2b2118;
+  /* The card is a night sky: dark at the top, warmer at the bottom. */
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(180deg, rgb(10 14 30 / 0.55), transparent 55%, rgb(120 60 20 / 0.25));
+    pointer-events: none;
+  }
+
+  .hero-main,
+  .week {
+    z-index: 1;
+  }
+
+  .hero-main {
+    position: relative;
+    display: flex;
+    flex: 1 1 420px;
+    align-items: center;
+    gap: 28px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    text-align: left;
+  }
+
+  .hero-main:hover:not(:disabled) {
+    background: none;
+  }
+
+  .sky {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .sky i {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff6e0;
+    opacity: 0.55;
+    animation: twinkle ease-in-out infinite;
+  }
+
+  @keyframes twinkle {
+    50% {
+      opacity: 0.15;
+    }
+  }
+
+  .hero-series {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 13px;
+    opacity: 0.75;
+    font-style: italic;
+  }
+
+  /* This week, at the side of the card: a column a day, today lit. */
+  .week {
+    position: relative;
+    flex: 0 1 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 240px;
+    margin-left: auto;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(10 10 14 / 0.32);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    text-align: left;
+    transition:
+      transform 260ms var(--ease),
+      border-color 200ms ease;
+  }
+
+  .week:hover:not(:disabled) {
+    background: rgb(10 10 14 / 0.42);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    transform: translateY(-2px);
+  }
+
+  /* When the week goes under the book, it takes the whole width. */
+  .hero {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 800px) {
+    .week {
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+  }
+
+  .week-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .week-title {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .week-total {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    flex: 1;
+    min-height: 92px;
+  }
+
+  .day {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .col {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    max-width: 22px;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 0.08);
+    overflow: hidden;
+  }
+
+  .level {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 70%, transparent);
+    transform-origin: bottom;
+    animation: rise-up 700ms var(--ease) both;
+  }
+
+  @keyframes rise-up {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  .today .level {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent));
+  }
+
+  .hero.full .today .level {
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+
+  .today .col {
+    outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  .future .col {
+    background: rgb(255 255 255 / 0.04);
+  }
+
+  .when {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.6;
+    text-transform: uppercase;
+  }
+
+  .today .when {
+    opacity: 1;
+    color: var(--accent);
+  }
+
+  .tip {
+    position: absolute;
+    bottom: calc(100% + 2px);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 0.75);
+    font-size: 11px;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 150ms ease,
+      transform 150ms ease;
+    pointer-events: none;
+  }
+
+  .day:hover .tip {
+    opacity: 1;
+    transform: none;
+  }
+
+  .streak {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0.75;
+  }
+
+  .streak.lit {
+    opacity: 1;
+    color: color-mix(in srgb, var(--accent) 70%, white);
   }
 
   .hero-bg {
