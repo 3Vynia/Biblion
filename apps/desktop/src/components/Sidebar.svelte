@@ -122,17 +122,6 @@
     </button>
   </div>
 
-  {#if !ui.value.searchAlways}
-    <button
-      class="item find"
-      onclick={() => layout.callSearch()}
-      aria-label={collapsed ? tr('Search the whole library') : undefined}
-      title={collapsed ? tr('Search the whole library') : undefined}
-    >
-      <Icon name="search" size={18} />
-      {#if !collapsed}<span class="label">{tr('Search')}</span><kbd>Ctrl K</kbd>{/if}
-    </button>
-  {/if}
 
   {#snippet row(id: Section)}
     {@const info = SECTIONS[id]}
@@ -613,26 +602,6 @@
     transition:
       background 200ms ease,
       color 200ms ease;
-  }
-
-  /* The library search, when its bar is hidden: a quiet field-like row. */
-  .find {
-    width: auto;
-    margin: 0 10px 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
-
-  .find .label {
-    flex: 1;
-  }
-
-  .find kbd {
-    padding: 1px 6px;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    font-family: inherit;
-    font-size: 10.5px;
   }
 
   /* Collapsed: square, centred icons. */

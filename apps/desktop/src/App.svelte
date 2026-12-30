@@ -79,14 +79,6 @@
     api.getRoots().then((r) => (roots = r)).catch(() => {})
   })
 
-  let searchCalls = layout.searchCalls
-  $effect(() => {
-    if (layout.searchCalls !== searchCalls) {
-      searchCalls = layout.searchCalls
-      untrack(openSearch)
-    }
-  })
-
   async function openSearch() {
     searchOpen = true
     await tick()

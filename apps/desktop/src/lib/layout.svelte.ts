@@ -25,13 +25,6 @@ class Layout {
     return this.narrow ? !this.#openAnyway : ui.value.sidebarCollapsed
   }
 
-  /** Asks for the library-wide search (the bar may be hidden). */
-  searchCalls = $state(0)
-
-  callSearch() {
-    this.searchCalls++
-  }
-
   toggleSidebar() {
     if (this.narrow) this.#openAnyway = !this.#openAnyway
     else ui.update({ sidebarCollapsed: !ui.value.sidebarCollapsed })
