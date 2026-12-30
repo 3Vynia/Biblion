@@ -152,8 +152,10 @@ test('a box dragged over the covers picks the books under it', async ({ page }) 
   await expect(bar(page)).toContainText('2')
 })
 
-test('the round mark picks a book without opening it, and Space and Delete work', async ({ page }) => {
+test('marks show only after pressing Select, and Space and Delete work', async ({ page }) => {
   await card(page, 2).hover()
+  await expect(page.locator('.tick')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Select books' }).click()
   await card(page, 2).locator('.tick').click()
   await expect(page.locator('.card.picked')).toHaveCount(1)
   await card(page, 3).focus()

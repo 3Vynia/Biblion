@@ -107,9 +107,7 @@
 
   function click(e: MouseEvent, book: BookSummary, index: number) {
     if (held) return
-    // The round mark on a cover picks it, also before choosing to select.
-    const onMark = (e.target as HTMLElement).closest('.tick') !== null
-    if (ontoggle && (onMark || selecting || e.ctrlKey || e.metaKey || e.shiftKey)) ontoggle(book, index, e.shiftKey)
+    if (ontoggle && (selecting || e.ctrlKey || e.metaKey || e.shiftKey)) ontoggle(book, index, e.shiftKey)
     else onselect(book, index)
   }
 
@@ -319,8 +317,8 @@
             tabindex={cell.index === tabStop ? 0 : -1}
             title={book.title}
           >
-            {#if ontoggle}
-              <span class="tick" aria-hidden="true" title={selecting ? undefined : tr('Select')}>
+            {#if selecting}
+              <span class="tick" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="13" height="13"><path d="M5 12.5 10 17 19 7" /></svg>
               </span>
             {/if}
@@ -425,9 +423,12 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 2px solid color-mix(in srgb, var(--text) 55%, transparent);
-    background: var(--surface);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+    border: 2px solid #fff;
+    background: rgb(20 20 22 / 0.45);
+    backdrop-filter: blur(6px);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.28),
+      0 3px 10px rgb(0 0 0 / 0.35);
     opacity: 0;
     transform: scale(0.8);
     transition:
@@ -448,13 +449,21 @@
     transition: stroke-dashoffset 260ms var(--ease) 40ms;
   }
 
-  .card:is(:hover, :focus-visible, .selecting) .tick {
+  .card.selecting .tick {
     opacity: 1;
     transform: none;
+    animation: appear 240ms var(--ease) both;
   }
 
-  .card:not(.picked) .tick:hover {
-    border-color: var(--accent);
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  .card:not(.picked):hover .tick {
+    background: color-mix(in srgb, var(--accent) 45%, rgb(20 20 22 / 0.5));
   }
 
   .card.picked .tick {
@@ -473,7 +482,7 @@
     }
   }
 
-  .card:is(:hover, .selecting) .fav {
+  .card.selecting .fav {
     opacity: 0;
   }
 

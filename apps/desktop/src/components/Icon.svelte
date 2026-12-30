@@ -49,7 +49,7 @@
     edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     filter: 'M3 5h18l-7 8v6l-4 2v-8z',
-    select: 'M4 4h16v16H4zM8 12l3 3 5-6',
+    select: 'M8 3h10a3 3 0 0 1 3 3v10M6 7h9a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3zM7 14.5l2.5 2.5 4.5-5',
     minus: 'M5 12h14',
     quote: 'M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6',
     note: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5',

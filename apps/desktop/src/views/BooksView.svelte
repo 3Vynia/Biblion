@@ -361,8 +361,8 @@
     {/if}
     <div class="tools">
       {#if !selecting && (total ?? 0) > 0}
-        <button class="ghost icon-btn" onclick={startSelecting} title={tr('Select books')} aria-label={tr('Select books')}
-          ><Icon name="select" size={16} /></button
+        <button class="pick-btn" onclick={startSelecting} title={tr('Select books') + ' (Ctrl+A)'} aria-label={tr('Select books')}
+          ><Icon name="select" size={16} />{tr('Select')}</button
         >
       {/if}
       {#if ownShelf && !selecting}
@@ -667,6 +667,19 @@
     height: 22px;
     margin: 0 4px;
     background: var(--border);
+  }
+
+  .pick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 9px;
+  }
+
+  .pick-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .icon-btn {
