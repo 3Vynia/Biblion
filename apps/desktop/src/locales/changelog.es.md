@@ -1,5 +1,28 @@
 # Novedades
 
+## 0.3.5 (unreleased)
+
+Biblion ya es software libre, bajo la GNU GPL 3.0 o posterior.
+
+### New
+
+- **Efectos en tres niveles.** *Ajustes → Apariencia → Efectos* elige cuánto se mueve Biblion: *Ninguno*, todo quieto y lo más ligero; *Sutiles*, entradas suaves y portadas que se elevan; o *Completos*, donde las portadas se inclinan un poco hacia ti con un reflejo de luz, el progreso brilla y la tarjeta grande del Inicio tiene motas de luz y una lámpara cálida que sigue al ratón. Si tenías apagadas las animaciones, Biblion empieza en *Ninguno*. La opción del sistema de reducir el movimiento se respeta siempre.
+- **Un Inicio nuevo.** La tarjeta grande es un cielo de noche, dice la serie del libro y a su lado muestra tu lectura de esta semana día a día, con tu racha; en ventanas estrechas pasa debajo del libro. Las filas del Inicio se inclinan y brillan como la biblioteca, y la fecha va junto al saludo.
+- **Seguir leyendo en el menú.** El libro que lees está arriba del menú, con su progreso, y se abre donde lo dejaste.
+- **Elegir libros, rehecho.** Pulsa *Seleccionar* y una barra ocupa el lugar del título con el número de elegidos y todas las acciones. Las marcas van en la esquina de cada portada, arrastrar un recuadro elige las portadas que toca, Espacio elige y Supr manda a la papelera, siempre preguntando antes. Una búsqueda nueva empieza de cero, así nunca se toca nada oculto.
+- **Colecciones en la ficha del libro.** Solo salen las colecciones en las que está el libro, cada una con su ×; *Añadir a colección* abre una lista pequeña con buscador, casillas, cuántos libros tiene cada una y la forma de crear una nueva. *Por leer* es un marcapáginas junto al corazón.
+
+### Changed
+
+- Los grupos del menú se pliegan cada uno por su cuenta y se quedan como los dejas, sin líneas de rama.
+- El botón de buscar salió del menú: Ctrl+K abre la búsqueda.
+
+### Fixed
+
+- **Lectura en voz alta en Linux.** Las frases ya leídas se quedaban marcadas en la página; ahora solo se marca la que se lee.
+- La última página termina un libro o tomo en todos los modos: la última doble página, una última página corta en modo tira y la última pantalla.
+- Los audiolibros ya no se montan unos sobre otros en las filas del Inicio.
+
 ## 0.3.4 (26 December 2026)
 
 ### New

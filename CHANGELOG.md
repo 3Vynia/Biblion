@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.5 (unreleased)
+
+Biblion is free software now, under the GNU GPL 3.0 or later.
+
+### New
+
+- **Effects in three levels.** *Settings → Appearance → Effects* chooses how much Biblion moves: *None*, everything still and lightest; *Subtle*, soft entrances and covers that lift; or *Full*, where covers turn a little towards you with light running over them, progress glows, and the big card at home has rising specks of light and a warm lamp that follows the pointer. If animations were off before, Biblion starts at *None*. The system's reduce motion setting is always respected.
+- **A new home.** The big card is a night sky, says the series of the book, and beside it shows this week's reading day by day with your streak; it goes under the book on narrow windows. The rows of the home turn and shine like the library, and the date is under the greeting.
+- **Continue reading in the menu.** The book you are reading sits on top of the menu, with its progress, and opens where you left it.
+- **Picking books, made over.** Press *Select* and a bar takes the place of the title with the count and every action. Marks sit on the corner of each cover, a box dragged over the covers picks them, Space picks and Delete sends to the bin, always asking first. A new search starts over, so nothing hidden is touched.
+- **Collections in the book panel.** Only the collections the book is in are shown, each with its ×; *Add to collection* opens a small list with search, ticks, counts and a way to make a new one. *To read* is a bookmark next to the heart.
+
+### Changed
+
+- The menu groups fold on their own and stay as you leave them, without branch lines.
+- The search button left the menu: Ctrl+K opens the search.
+
+### Fixed
+
+- **Reading aloud on Linux.** The sentences already read stayed marked on the page; now only the one being read is.
+- The last page finishes a book or volume in every mode: the last spread, a short last page in a strip, and the last screen.
+- Audiobooks no longer overlap in the rows of the home.
+
 ## 0.3.4 (26 December 2026)
 
 ### New
