@@ -390,12 +390,30 @@
     }
   }
 
+  /** The one mark of the voice, kept and emptied rather than replaced. */
+  let voiceMark: { win: Window & typeof globalThis; mark: Highlight } | null = null
+
   function mark(range: Range | null) {
     // Not every web view can mark text without touching the book.
     const win = (range ?? voicePlace)?.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined
+    // Emptying the mark first makes WebKit repaint the sentence that was
+    // marked; swapping in a new mark left the old ones painted on the page.
+    voiceMark?.mark.clear()
+    if (voiceMark && voiceMark.win !== win) {
+      voiceMark.win.CSS?.highlights?.delete('biblion-voice')
+      voiceMark = null
+    }
     if (!win?.CSS?.highlights) return
-    if (range) win.CSS.highlights.set('biblion-voice', new win.Highlight(range))
-    else win.CSS.highlights.delete('biblion-voice')
+    if (!range) {
+      win.CSS.highlights.delete('biblion-voice')
+      voiceMark = null
+      return
+    }
+    if (!voiceMark) {
+      voiceMark = { win, mark: new win.Highlight() }
+      win.CSS.highlights.set('biblion-voice', voiceMark.mark)
+    }
+    voiceMark.mark.add(range)
   }
 
   /** The page changed: did the reader leave the voice behind? */

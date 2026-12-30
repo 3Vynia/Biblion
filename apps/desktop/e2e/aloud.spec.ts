@@ -24,6 +24,10 @@ const marked = (frame: Frame) =>
     return h ? [...h].map(String).join('') : ''
   })
 
+/** How many pieces of text the voice has marked at once. */
+const markedCount = (frame: Frame) =>
+  frame.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get('biblion-voice')?.size ?? 0)
+
 test('the voices are downloaded when asked, and the download can wait', async ({ page }) => {
   await page.goto('/dev/mock.html')
   await openPanel(page, 'Read aloud')
@@ -88,6 +92,8 @@ test('the voice reads, marks the sentence and goes on', async ({ page }) => {
   const first = await marked(frame())
   await expect(bar(page).locator('.sentence')).toHaveText(first.replace(/\s+/g, ' ').trim())
   await expect.poll(() => marked(frame()), { timeout: 15_000 }).not.toBe(first)
+  // Only the sentence being read is marked, never the ones before it.
+  expect(await markedCount(frame())).toBe(1)
 
   // Neither the number of a note nor the hidden note are read.
   await expect.poll(async () => (await said(page)).map((s) => s.text)).toContain('The keeper kept a logbook on the windowsill.')
