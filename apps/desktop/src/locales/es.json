@@ -2080,5 +2080,13 @@
   "“{title}” stays in your library.": "«{title}» sigue en tu biblioteca.",
   "Made by Crystal. © 2026, free software under the GNU GPL 3.0 or later.": "Hecho por Crystal. © 2026, software libre bajo la GNU GPL 3.0 o posterior.",
   "Click the books you want, or drag across them.": "Pulsa los libros que quieras o arrastra sobre ellos.",
-  "of {total}": "de {total}"
+  "of {total}": "de {total}",
+  "Find or name a collection": "Busca o escribe el nombre de una colección",
+  "Create “{name}”": "Crear «{name}»",
+  "No collections yet.": "Aún no tienes colecciones.",
+  "{n} more": {
+    "one": "{n} más",
+    "many": "{n} más",
+    "other": "{n} más"
+  }
 }

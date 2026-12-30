@@ -24,7 +24,8 @@
     roleLabel,
   } from '../lib/format'
   import { openAuthor } from '../lib/bookActions.svelte'
-  import { confirm } from '../lib/dialog.svelte'
+  import { confirm, prompt } from '../lib/dialog.svelte'
+  import { notices } from '../lib/notice.svelte'
   import { library, TO_READ } from '../lib/library.svelte'
   import { rise, slideIn } from '../lib/motion'
   import { nav, seriesRoute, tagRoute } from '../lib/nav.svelte'
@@ -158,6 +159,64 @@
     }
   }
 
+  // ── Collections: the ones it is in, and a picker for the rest ──
+  const toReadId = $derived(library.toRead?.id ?? null)
+  const inToRead = $derived(toReadId !== null && memberOf.includes(toReadId))
+  /** Its own collections, never "To read" (that one has its button). */
+  const mine = $derived(library.shelves.filter((s) => s.id !== toReadId))
+  const joined = $derived(mine.filter((s) => memberOf.includes(s.id)))
+  /** A few as chips; the rest wait in the picker, so the panel never fills up. */
+  const SHOWN = 4
+  const shown = $derived(joined.length > SHOWN + 1 ? joined.slice(0, SHOWN) : joined)
+  let picking = $state(false)
+  let query = $state('')
+  let pickerRoot = $state<HTMLElement>()
+  const found = $derived.by(() => {
+    const q = query.trim().toLocaleLowerCase()
+    return q ? mine.filter((s) => s.name.toLocaleLowerCase().includes(q)) : mine
+  })
+  const exact = $derived(mine.some((s) => s.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase()))
+
+  function openPicker() {
+    query = ''
+    picking = true
+  }
+
+  $effect(() => {
+    if (!picking) return
+    const away = (e: PointerEvent) => {
+      if (pickerRoot && !pickerRoot.contains(e.target as Node)) picking = false
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        picking = false
+      }
+    }
+    window.addEventListener('pointerdown', away, true)
+    window.addEventListener('keydown', esc, true)
+    return () => {
+      window.removeEventListener('pointerdown', away, true)
+      window.removeEventListener('keydown', esc, true)
+    }
+  })
+
+  async function createAndAdd(typed?: string) {
+    if (!book) return
+    const name = (typed ?? (await prompt({ title: tr('New collection'), label: tr('Collection name'), value: query.trim(), confirmLabel: tr('Create') })))?.trim()
+    if (!name || !book) return
+    try {
+      const id = await api.createShelf(name)
+      await api.setInShelf(id, book.id, true)
+      memberOf = [...memberOf, id]
+      library.changed()
+      notices.say(trn(1, '{n} book added to “{name}”', '{n} books added to “{name}”', { name }))
+      query = ''
+    } catch (e) {
+      error = errorMessage(e)
+    }
+  }
+
   // ── Online sources ──
   let lookup = $state(false)
   let editing = $state(false)
@@ -258,6 +317,18 @@
           <span class="heart-icon" class:pop={heartPop > 0 && book.favorite}><Icon name="heart" size={18} filled={book.favorite} /></span>
         {/key}
       </button>
+      {#if toReadId !== null}
+        <button
+          class="icon-btn mark"
+          class:on={inToRead}
+          onclick={() => toReadId !== null && toggleShelf(toReadId)}
+          aria-pressed={inToRead}
+          aria-label={tr(TO_READ)}
+          title={tr(TO_READ)}
+        >
+          <Icon name="bookmark" size={17} filled={inToRead} />
+        </button>
+      {/if}
       <button class="icon-btn" onclick={() => (editing = true)} title={tr('Edit details')} aria-label={tr('Edit details')}>
         <Icon name="edit" size={17} />
       </button>
@@ -284,14 +355,72 @@
       </div>
     {/if}
 
-    <div class="shelves">
-      {#each library.shelves as shelf (shelf.id)}
-        {@const member = memberOf.includes(shelf.id)}
-        <button class="chip" class:on={member} onclick={() => toggleShelf(shelf.id)} aria-pressed={member}>
-          <Icon name={member ? 'check' : shelf.id === library.toRead?.id ? 'bookmark' : 'plus'} size={13} strokeWidth={2.2} />
-          {shelf.id === library.toRead?.id ? tr(TO_READ) : shelf.name}
-        </button>
+    <div class="shelves" bind:this={pickerRoot}>
+      {#each shown as shelf (shelf.id)}
+        <span class="chip on" in:rise={{ y: 4, duration: 200 }}>
+          <Icon name="collection" size={13} />
+          <span class="chip-name">{shelf.name}</span>
+          <button class="chip-x" onclick={() => toggleShelf(shelf.id)} aria-label={tr('Remove from “{name}”?', { name: shelf.name })} title={tr('Remove from collection')}>
+            <Icon name="close" size={11} strokeWidth={2.6} />
+          </button>
+        </span>
       {/each}
+      {#if shown.length < joined.length}
+        <button class="chip more" onclick={openPicker} title={joined.slice(SHOWN).map((s) => s.name).join(', ')}>
+          {trn(joined.length - SHOWN, '{n} more', '{n} more')}
+        </button>
+      {/if}
+      <button class="chip add" class:open={picking} onclick={() => (picking ? (picking = false) : openPicker())} aria-expanded={picking} aria-haspopup="dialog">
+        <Icon name="plus" size={13} strokeWidth={2.4} />
+        {joined.length ? tr('Collections') : tr('Add to collection')}
+      </button>
+
+      {#if picking}
+        <div class="picker" role="dialog" aria-label={tr('Add to collection')} in:rise={{ y: -6, duration: 200 }}>
+          <label class="picker-search">
+            <Icon name="search" size={14} />
+            <!-- svelte-ignore a11y_autofocus -->
+            <input
+              bind:value={query}
+              placeholder={tr('Find or name a collection')}
+              aria-label={tr('Find or name a collection')}
+              autofocus
+              onkeydown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                const q = query.trim()
+                if (!q) return
+                const one = found.length === 1 ? found[0] : mine.find((s) => s.name.toLocaleLowerCase() === q.toLocaleLowerCase())
+                if (one) void toggleShelf(one.id)
+                else void createAndAdd(q)
+              }}
+            />
+          </label>
+          <div class="picker-list" role="group" aria-label={tr('Collections')}>
+            {#each found as shelf (shelf.id)}
+              {@const member = memberOf.includes(shelf.id)}
+              <button class="picker-row" class:on={member} onclick={() => toggleShelf(shelf.id)} aria-pressed={member}>
+                <span class="box" aria-hidden="true">{#if member}<Icon name="check" size={12} strokeWidth={3} />{/if}</span>
+                <span class="picker-name">{shelf.name}</span>
+                <span class="picker-n">{shelf.book_count}</span>
+              </button>
+            {:else}
+              {#if !query.trim()}<p class="picker-empty">{tr('No collections yet.')}</p>{/if}
+            {/each}
+          </div>
+          {#if query.trim() && !exact}
+            <button class="picker-new" onclick={() => createAndAdd(query.trim())}>
+              <Icon name="plus" size={14} strokeWidth={2.4} />
+              {tr('Create “{name}”', { name: query.trim() })}
+            </button>
+          {:else if !query.trim()}
+            <button class="picker-new" onclick={() => createAndAdd()}>
+              <Icon name="plus" size={14} strokeWidth={2.4} />
+              {tr('New collection…')}
+            </button>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     {#if statsState === 'loading'}
@@ -685,6 +814,7 @@
   }
 
   .shelves {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -694,18 +824,210 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 11px;
+    gap: 6px;
+    height: 28px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
     border-radius: 14px;
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--muted);
+    background: transparent;
   }
 
   .chip.on {
+    padding-right: 4px;
+    color: var(--text);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .chip.on > :global(svg) {
+    color: var(--accent);
+  }
+
+  .chip-name {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chip-x {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .chip-x:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+    color: var(--danger);
+  }
+
+  .chip.more {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .chip.more:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: transparent;
+  }
+
+  .chip.add {
+    border-style: dashed;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .chip.add:hover:not(:disabled),
+  .chip.add.open {
+    border-style: solid;
+    border-color: var(--accent);
+    color: var(--accent);
+    background: transparent;
+  }
+
+  /* The picker: search, the collections with a tick, and a new one. */
+  .picker {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 20;
+    width: min(320px, 100%);
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .picker-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+
+  .picker-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  .picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    margin-top: 6px;
+    overflow-y: auto;
+  }
+
+  .picker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13.5px;
+    text-align: left;
+  }
+
+  .picker-row:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+
+  .box {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid color-mix(in srgb, var(--text) 35%, transparent);
+    border-radius: 5px;
+    color: var(--accent-text);
+    transition:
+      background 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .picker-row.on .box {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .picker-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .picker-row.on .picker-name {
+    font-weight: 600;
+  }
+
+  .picker-n {
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .picker-empty {
+    margin: 10px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .picker-new {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    margin-top: 6px;
+    padding: 0 10px;
+    border: none;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 9px 9px;
+    background: transparent;
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .picker-new:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .icon-btn.mark.on {
     color: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
     background: var(--accent-soft);
-    font-weight: 600;
   }
 
   .description {

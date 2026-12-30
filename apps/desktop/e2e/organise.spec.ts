@@ -163,3 +163,24 @@ test('unfavouriting and leaving a collection from the book panel ask first', asy
   await dialog.getByRole('button', { name: 'Remove from collection' }).click()
   await expect(toRead).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('the book panel shows only its collections, and a picker for the rest', async ({ page }) => {
+  await visit(page, 'Library', 'Books')
+  await page.locator('.cell .card').first().click()
+  const panel = page.getByRole('complementary', { name: 'Book details' })
+  const add = () => panel.getByRole('button', { name: /^(Add to collection|Collections)$/ })
+  // Typing a new name and Enter makes it and puts the book in.
+  await add().click()
+  await panel.getByPlaceholder('Find or name a collection').fill('Summer')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(panel.locator('.chip.on', { hasText: 'Summer' })).toBeVisible()
+  // In the picker it has its tick; taking it out from the chip asks first.
+  await add().click()
+  await expect(panel.getByRole('button', { name: /Summer/, pressed: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await panel.getByRole('button', { name: 'Remove from “Summer”?' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('Remove from “Summer”?')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove from collection' }).click()
+  await expect(panel.locator('.chip.on', { hasText: 'Summer' })).toHaveCount(0)
+})
