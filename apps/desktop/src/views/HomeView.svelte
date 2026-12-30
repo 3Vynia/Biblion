@@ -515,6 +515,27 @@
     border-radius: 2px;
   }
 
+  /* Full effects: the cards glow warm when touched, the progress shines. */
+  :global(html[data-effects='full']) .card:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    box-shadow:
+      var(--shadow-lift),
+      0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+
+  :global(html[data-effects='full']) .card:hover .mini-cover:not(.audio-holder) {
+    transform: perspective(500px) rotateY(-8deg);
+  }
+
+  .mini-cover {
+    transition: transform 300ms var(--ease);
+  }
+
+  :global(html[data-effects='full']) .bar div {
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, white));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+
   /* Stats. */
   .stats {
     margin-top: 34px;

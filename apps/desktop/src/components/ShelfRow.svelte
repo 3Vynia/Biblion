@@ -55,6 +55,7 @@
     {#each books as book, i (book.id)}
       <button
         class="book"
+        class:audio={asObject(isAudio(book.format))}
         in:rise={{ delay: Math.min(i, 10) * 35, y: 14 }}
         onclick={() => onselect(book)}
         ondblclick={() => onopen(book)}
@@ -63,6 +64,7 @@
       >
         <div class="cover" class:audio-holder={asObject(isAudio(book.format))}>
           <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
+          {#if !asObject(isAudio(book.format))}<span class="sheen" aria-hidden="true"></span>{/if}
           {#if book.progress}
             <div class="progress"><div style:width="{book.progress * 100}%"></div></div>
           {/if}
@@ -133,6 +135,12 @@
     scroll-snap-align: start;
   }
 
+  /* A CD or a cassette is wider than a book: its place grows with it. */
+  .book.audio {
+    flex-basis: min(192px * var(--audio-ratio), 236px);
+    width: min(192px * var(--audio-ratio), 236px);
+  }
+
   .book:hover:not(:disabled) {
     background: none;
   }
@@ -164,6 +172,43 @@
     box-shadow: var(--shadow-lift);
   }
 
+  /* Full effects: the same turn and light as in the library. */
+  :global(html[data-effects='full']) .book:hover .cover:not(.audio-holder) {
+    transform: perspective(700px) translateY(-7px) rotateY(-7deg) rotateX(2deg);
+  }
+
+  .sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    display: none;
+  }
+
+  :global(html[data-effects='full']) .sheen {
+    display: block;
+  }
+
+  .sheen::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.2), transparent);
+    transform: translateX(-130%) skewX(-18deg);
+  }
+
+  .book:hover .sheen::after {
+    animation: sheen 900ms var(--ease);
+  }
+
+  @keyframes sheen {
+    to {
+      transform: translateX(260%) skewX(-18deg);
+    }
+  }
+
   .progress {
     position: absolute;
     left: 0;
@@ -176,6 +221,11 @@
   .progress div {
     height: 100%;
     background: var(--accent);
+  }
+
+  :global(html[data-effects='full']) .progress div {
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, white));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
   }
 
   .title,
