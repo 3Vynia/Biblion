@@ -81,15 +81,23 @@
   let selectingAll = $state(false)
   /** Where a range starts: the last book clicked or picked. */
   let anchor: number | null = null
+  /** Bumped whenever the selection starts over: slow answers that arrive
+   *  after it (a long Shift range, Select all) are dropped, not mixed in. */
+  let run = 0
 
   function startSelecting() {
+    run++
     picked = new Set()
+    anchor = null
     selecting = true
   }
 
   function stopSelecting() {
+    run++
     selecting = false
     picked = new Set()
+    anchor = null
+    bandBase = null
   }
 
   function select(book: BookSummary, index: number) {
@@ -102,7 +110,9 @@
     const from = anchor
     anchor = index
     if (range && from !== null && from !== index) {
+      const mine = run
       const ids = await idsBetween(Math.min(from, index), Math.max(from, index) + 1)
+      if (mine !== run) return
       picked = new Set([...picked, ...ids])
       return
     }
@@ -141,17 +151,44 @@
 
   /** Picks every book of the current list (with filters), page by page. */
   async function selectAll() {
-    if (total === null) return
+    if (total === null || selectingAll) return
     if (picked.size === total) {
       picked = new Set()
       return
     }
     selectingAll = true
+    const mine = run
     try {
-      picked = new Set(await idsBetween(0, total))
+      const ids = await idsBetween(0, total)
+      if (mine === run) picked = new Set(ids)
     } finally {
       selectingAll = false
     }
+  }
+
+  // Dragging a box: what was picked before stays when Ctrl or Shift is held.
+  let bandBase: ReadonlySet<number> | null = null
+  function band(indexes: number[] | null, additive: boolean) {
+    if (indexes === null) {
+      bandBase = null
+      return
+    }
+    if (bandBase === null) {
+      if (!selecting) {
+        run++
+        selecting = true
+        picked = new Set()
+      }
+      bandBase = additive ? picked : new Set()
+    }
+    const ids = indexes.map((i) => cache.get(i)?.id).filter((id): id is number => id !== undefined)
+    picked = new Set([...bandBase, ...ids])
+    if (indexes.length) anchor = indexes[indexes.length - 1]
+  }
+
+  async function trashPicked() {
+    if (picked.size === 0) return
+    if (await bookActions.trash([...picked])) stopSelecting()
   }
 
   async function removePicked() {
@@ -232,6 +269,9 @@
     untrack(() => {
       cache.reset(f)
       grid?.scrollToTop()
+      // Picked books may not be in the new list: acting on books you cannot
+      // see is how mistakes happen.
+      if (selecting) stopSelecting()
     })
   })
   // Filters can also leave a search with no books: that is not a typo.
@@ -263,6 +303,43 @@
 
 <div class="books">
   <header in:rise={{ y: 6 }}>
+    {#if selecting}
+      {@const none = picked.size === 0}
+      <div class="select-bar" role="toolbar" aria-label={tr('Selection')} in:fly={{ y: -8, duration: 240 }}>
+        <button class="sel-close" onclick={stopSelecting} title={tr('Stop selecting') + ' (Esc)'} aria-label={tr('Stop selecting')}><Icon name="close" size={17} /></button>
+        <div class="sel-count" aria-live="polite">
+          {#if none}
+            <span class="sel-hint">{tr('Click the books you want, or drag across them.')}</span>
+          {:else}
+            <strong>{formatCount(picked.size)}</strong>
+            <span>{trn(picked.size, 'book selected', 'books selected')}</span>
+            {#if total}<span class="sel-of">{tr('of {total}', { total: formatCount(total) })}</span>{/if}
+          {/if}
+        </div>
+        <button class="sel-link" onclick={selectAll} disabled={selectingAll || !total}>
+          {picked.size === total && total ? tr('Select none') : selectingAll ? tr('Selecting…') : tr('Select all')}
+        </button>
+        <div class="sel-actions">
+          <button
+            class="sel-main"
+            onclick={async (e) => {
+              const at = e.currentTarget
+              const items = await collectionEntries([...picked], stopSelecting)
+              contextMenu.openAt(at, tr('Add to collection'), items)
+            }}
+            disabled={none}><Icon name="collection" size={16} /> <span>{tr('Add to collection')}</span></button
+          >
+          <button class="sel-icon" onclick={() => bookActions.favorite([...picked], true).then((ok) => ok && stopSelecting())} disabled={none} title={tr('Add to favourites')} aria-label={tr('Add to favourites')}><Icon name="heart" size={17} /></button>
+          <button class="sel-icon" onclick={() => (bookActions.job = { kind: 'edit', ids: [...picked] })} disabled={none} title={tr('Edit details…')} aria-label={tr('Edit details…')}><Icon name="edit" size={17} /></button>
+          {#if shelf}
+            <button class="sel-icon danger" onclick={removePicked} disabled={none} title={tr('Remove from collection')} aria-label={tr('Remove from collection')}><Icon name="minus" size={17} strokeWidth={2.4} /></button>
+          {/if}
+          <button class="sel-icon danger" onclick={trashPicked} disabled={none} title={tr('Move to the trash…') + ' (Supr)'} aria-label={tr('Move to the trash…')}><Icon name="trash" size={17} /></button>
+          <span class="sel-sep" aria-hidden="true"></span>
+          <button class="sel-icon" onclick={(e) => contextMenu.openAt(e.currentTarget, manyTitle(picked.size), many())} disabled={none} title={tr('More actions')} aria-label={tr('More actions')}><Icon name="more" size={18} strokeWidth={3} /></button>
+        </div>
+      </div>
+    {:else}
     {#if nav.canGoBack}
       <button class="ghost back" onclick={() => nav.back()} aria-label={tr('Back')}><Icon name="chevronLeft" /></button>
     {/if}
@@ -311,6 +388,7 @@
         />
       </div>
     </div>
+    {/if}
   </header>
   {#if filter.author_id != null && !global}<AuthorHero name={title} />{/if}
 
@@ -354,36 +432,12 @@
         {picked}
         ontoggle={toggle}
         onmenu={menuFor}
+        onband={band}
+        ondelete={trashPicked}
       />
     {/if}
   </div>
 
-  {#if selecting}
-    <div class="selection-bar" role="toolbar" aria-label={tr('Selection')} transition:fly={{ y: 40, duration: 260 }}>
-      <span class="picked-count">
-        <strong>{formatCount(picked.size)}</strong>
-        {trn(picked.size, 'book selected', 'books selected')}
-      </span>
-      <button class="ghost" onclick={selectAll} disabled={selectingAll}>
-        {picked.size === total && total ? tr('Select none') : selectingAll ? tr('Selecting…') : tr('Select all')}
-      </button>
-      <span class="divider"></span>
-      <button onclick={async (e) => {
-        const at = e.currentTarget
-        const items = await collectionEntries([...picked], stopSelecting)
-        contextMenu.openAt(at, tr('Add to collection'), items)
-      }} disabled={picked.size === 0}><Icon name="collection" size={15} /> {tr('Add to collection')}</button>
-      <button class="icon-only" onclick={() => (bookActions.job = { kind: 'edit', ids: [...picked] })} disabled={picked.size === 0} title={tr('Edit details…')} aria-label={tr('Edit details…')}><Icon name="edit" size={16} /></button>
-      <button class="icon-only" onclick={() => bookActions.favorite([...picked], true).then((ok) => ok && stopSelecting())} disabled={picked.size === 0} title={tr('Add to favourites')} aria-label={tr('Add to favourites')}><Icon name="heart" size={16} /></button>
-      <button class="icon-only" onclick={(e) => contextMenu.openAt(e.currentTarget, manyTitle(picked.size), many())} disabled={picked.size === 0} title={tr('More actions')} aria-label={tr('More actions')}><Icon name="more" size={18} strokeWidth={3} /></button>
-      {#if shelf}
-        <button class="danger-btn" onclick={removePicked} disabled={picked.size === 0}>
-          <Icon name="minus" size={15} strokeWidth={2.4} /> {tr('Remove from collection')}
-        </button>
-      {/if}
-      <button class="ghost icon-only" onclick={stopSelecting} title={tr('Stop selecting')} aria-label={tr('Stop selecting')}><Icon name="close" size={16} /></button>
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -498,71 +552,121 @@
     padding-top: 6px;
   }
 
-  .selection-bar {
-    position: absolute;
-    left: 50%;
-    bottom: 22px;
-    translate: -50% 0;
-    z-index: 12;
+  /* While picking, the title row turns into the selection's own bar. */
+  .select-bar {
+    flex: 1 1 100%;
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 8px 8px 18px;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(12px);
-    box-shadow: var(--shadow-lift);
-    white-space: nowrap;
-    width: max-content;
-    max-width: calc(100% - 24px);
     flex-wrap: wrap;
-    justify-content: center;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 52px;
+    padding: 6px 8px 6px 6px;
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    border-radius: 16px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 60%);
+    box-shadow: var(--shadow);
   }
 
-  .selection-bar button {
+  .select-bar button {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-  }
-
-  .icon-only {
-    padding: 8px 10px;
-  }
-
-  .picked-count {
-    color: var(--muted);
-    margin-right: 6px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .picked-count strong {
+    gap: 8px;
+    border: none;
+    background: transparent;
     color: var(--text);
   }
 
-  .divider {
+  .sel-close {
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .sel-close:hover:not(:disabled),
+  .sel-icon:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+
+  .sel-count {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sel-count strong {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .sel-of,
+  .sel-hint {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .sel-link {
+    padding: 6px 10px;
+    border-radius: 10px;
+    color: var(--accent) !important;
+    font-weight: 600;
+  }
+
+  .sel-link:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .sel-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .sel-main {
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--accent) !important;
+    color: var(--accent-text) !important;
+    font-weight: 600;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  .sel-main:hover:not(:disabled) {
+    background: var(--accent-strong, var(--accent)) !important;
+  }
+
+  .sel-icon {
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .sel-icon.danger {
+    color: var(--danger) !important;
+  }
+
+  .sel-icon.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+
+  .select-bar button:disabled {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  .sel-sep {
     width: 1px;
     height: 22px;
+    margin: 0 4px;
     background: var(--border);
-  }
-
-  .selection-bar button {
-    border-radius: 10px;
-    padding: 8px 14px;
-  }
-
-  .danger-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    color: #fff;
-    background: var(--danger);
-    border-color: var(--danger);
-  }
-
-  .danger-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--danger) 85%, black);
   }
 
   .icon-btn {

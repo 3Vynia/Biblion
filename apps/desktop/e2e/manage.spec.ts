@@ -141,3 +141,33 @@ test('back and forward with the mouse and the touchpad', async ({ page }) => {
   for (let i = 0; i < 8; i++) await page.mouse.wheel(60, 10)
   await expect(heading).toHaveText(library!)
 })
+
+test('a box dragged over the covers picks the books under it', async ({ page }) => {
+  const first = (await card(page, 0).boundingBox())!
+  await page.mouse.move(first.x - 12, first.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(first.x + first.width * 1.5, first.y + first.height * 0.5, { steps: 6 })
+  await page.mouse.up()
+  await expect(page.locator('.card.picked')).toHaveCount(2)
+  await expect(bar(page)).toContainText('2')
+})
+
+test('the round mark picks a book without opening it, and Space and Delete work', async ({ page }) => {
+  await card(page, 2).hover()
+  await card(page, 2).locator('.tick').click()
+  await expect(page.locator('.card.picked')).toHaveCount(1)
+  await card(page, 3).focus()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.card.picked')).toHaveCount(2)
+  await page.keyboard.press('Delete')
+  await expect(page.getByRole('alertdialog')).toContainText('Move 2 books to the trash?')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+  expect(await calls(page, 'trash_books')).toHaveLength(0)
+})
+
+test('a new search starts the selection over', async ({ page }) => {
+  await card(page, 0).click({ modifiers: ['ControlOrMeta'] })
+  await expect(bar(page)).toBeVisible()
+  await page.getByRole('searchbox').first().fill('river')
+  await expect(bar(page)).toHaveCount(0)
+})

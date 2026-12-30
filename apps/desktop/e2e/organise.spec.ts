@@ -108,7 +108,8 @@ test('books can be taken out of a collection, after confirming', async ({ page }
   await page.getByRole('button', { name: 'Remove from collection' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('Remove 2 books from “To read”?')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.locator('.books .count')).toHaveText('3 books')
+  // While picking, the bar says how many there are in all.
+  await expect(page.getByRole('toolbar', { name: 'Selection' })).toContainText('of 3')
 
   await page.getByRole('button', { name: 'Remove from collection' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove from collection' }).click()

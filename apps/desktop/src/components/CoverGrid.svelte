@@ -26,9 +26,14 @@
     /** `range`: up to this book from the last one picked (Shift). */
     ontoggle?: (book: BookSummary, index: number, range: boolean) => void
     onmenu?: (e: MouseEvent, book: BookSummary, index: number) => void
+    /** Dragging over the grid: the books under the box, then `null` when it ends. */
+    onband?: (indexes: number[] | null, additive: boolean) => void
+    /** The Delete key, while books are picked. */
+    ondelete?: () => void
   }
 
-  let { cache, version, selectedId, audio = false, onselect, onopen, selecting = false, picked, ontoggle, onmenu }: Props = $props()
+  let { cache, version, selectedId, audio = false, onselect, onopen, selecting = false, picked, ontoggle, onmenu, onband, ondelete }: Props = $props()
+  const anyPicked = $derived(selecting && (picked?.size ?? 0) > 0)
 
   const PADDING = 24
 
@@ -102,7 +107,9 @@
 
   function click(e: MouseEvent, book: BookSummary, index: number) {
     if (held) return
-    if (ontoggle && (selecting || e.ctrlKey || e.metaKey || e.shiftKey)) ontoggle(book, index, e.shiftKey)
+    // The round mark on a cover picks it, also before choosing to select.
+    const onMark = (e.target as HTMLElement).closest('.tick') !== null
+    if (ontoggle && (onMark || selecting || e.ctrlKey || e.metaKey || e.shiftKey)) ontoggle(book, index, e.shiftKey)
     else onselect(book, index)
   }
 
@@ -123,6 +130,18 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (ontoggle && e.key === ' ') {
+      // Space picks the book under the cursor; with Shift, up to it.
+      const book = cache.get(cursor)
+      if (book) ontoggle(book, cursor, e.shiftKey)
+      e.preventDefault()
+      return
+    }
+    if (ondelete && anyPicked && (e.key === 'Delete' || e.key === 'Backspace')) {
+      ondelete()
+      e.preventDefault()
+      return
+    }
     const cols = metrics.columns
     const page = Math.max(1, Math.floor(height / metrics.rowHeight)) * cols
     const moves: Record<string, number> = {
@@ -133,7 +152,13 @@
       PageDown: page,
       PageUp: -page,
     }
-    if (e.key in moves) moveTo(cursor + moves[e.key])
+    if (e.key in moves) {
+      const to = Math.max(0, Math.min(total - 1, cursor + moves[e.key]))
+      moveTo(to)
+      // Shift and the arrows stretch the selection as the cursor goes.
+      const book = cache.get(to)
+      if (e.shiftKey && ontoggle && book && to !== cursor) ontoggle(book, to, true)
+    }
     else if (e.key === 'Home') moveTo(0)
     else if (e.key === 'End') moveTo(total - 1)
     else if (e.key === 'Enter' && !selecting) {
@@ -141,6 +166,89 @@
       if (book) onopen(book)
     } else return
     e.preventDefault()
+  }
+
+  // ── Dragging a box over the covers picks the books under it ──
+  let band = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+  let banding = $state(false)
+  let bandAdd = false
+  let pointer = { x: 0, y: 0 }
+  let rolling = 0
+
+  function at(clientX: number, clientY: number) {
+    const box = viewport.getBoundingClientRect()
+    return { x: clientX - box.left, y: clientY - box.top + viewport.scrollTop }
+  }
+
+  function bandDown(e: PointerEvent) {
+    if (!onband || e.button !== 0 || e.pointerType === 'touch') return
+    if ((e.target as HTMLElement).closest('.card, button, a, input')) return
+    const p = at(e.clientX, e.clientY)
+    band = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }
+    banding = false
+    bandAdd = e.ctrlKey || e.metaKey || e.shiftKey
+    pointer = { x: e.clientX, y: e.clientY }
+    viewport.setPointerCapture(e.pointerId)
+    e.preventDefault()
+  }
+
+  function bandMove(e: PointerEvent) {
+    if (!band) return
+    pointer = { x: e.clientX, y: e.clientY }
+    stretch()
+    if (banding && !rolling) rolling = requestAnimationFrame(roll)
+  }
+
+  function stretch() {
+    if (!band) return
+    const p = at(pointer.x, pointer.y)
+    band = { ...band, x1: p.x, y1: p.y }
+    if (!banding && Math.hypot(band.x1 - band.x0, band.y1 - band.y0) < 6) return
+    banding = true
+    onband?.(underBand(band), bandAdd)
+  }
+
+  /** Near the top or bottom edge, the grid scrolls on while dragging. */
+  function roll() {
+    rolling = 0
+    if (!band || !banding) return
+    const box = viewport.getBoundingClientRect()
+    const edge = 48
+    const speed = pointer.y > box.bottom - edge ? pointer.y - (box.bottom - edge) : pointer.y < box.top + edge ? pointer.y - (box.top + edge) : 0
+    if (speed !== 0) {
+      viewport.scrollTop += speed * 0.5
+      stretch()
+      rolling = requestAnimationFrame(roll)
+    }
+  }
+
+  function bandUp() {
+    if (!band) return
+    if (banding) onband?.(null, bandAdd)
+    band = null
+    banding = false
+    cancelAnimationFrame(rolling)
+    rolling = 0
+  }
+
+  function underBand(b: { x0: number; y0: number; x1: number; y1: number }) {
+    const [left, right] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)]
+    const [top, bottom] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)]
+    const { columns, cardWidth, rowHeight } = metrics
+    const out: number[] = []
+    const firstRow = Math.max(0, Math.floor((top - PADDING) / rowHeight))
+    const lastRow = Math.min(metrics.rows - 1, Math.floor((bottom - PADDING) / rowHeight))
+    for (let row = firstRow; row <= lastRow; row++) {
+      const y = PADDING + row * rowHeight
+      if (y > bottom || y + rowHeight - GAP < top) continue
+      for (let col = 0; col < columns; col++) {
+        const x = PADDING + col * (cardWidth + GAP)
+        if (x > right || x + cardWidth < left) continue
+        const index = row * columns + col
+        if (index < total) out.push(index)
+      }
+    }
+    return out
   }
 
   export function scrollToTop() {
@@ -160,12 +268,26 @@
   aria-label={tr('Books')}
   tabindex="-1"
   onkeydown={onKey}
+  onpointerdown={bandDown}
+  onpointermove={bandMove}
+  onpointerup={bandUp}
+  onpointercancel={bandUp}
   onfocusin={(e) => {
     const i = (e.target as HTMLElement).dataset?.index
     if (i !== undefined) cursor = Number(i)
   }}
 >
   <div class="spacer" style:height="{metrics.totalHeight + PADDING * 2}px">
+    {#if band && banding}
+      <div
+        class="band"
+        aria-hidden="true"
+        style:left="{Math.min(band.x0, band.x1)}px"
+        style:top="{Math.min(band.y0, band.y1)}px"
+        style:width="{Math.abs(band.x1 - band.x0)}px"
+        style:height="{Math.abs(band.y1 - band.y0)}px"
+      ></div>
+    {/if}
     {#each cells as cell (cell.index)}
       {@const x = PADDING + cell.col * (metrics.cardWidth + GAP)}
       {@const y = PADDING + cell.row * metrics.rowHeight}
@@ -184,6 +306,7 @@
             class:selected={!selecting && book.id === selectedId}
             class:selecting
             class:picked={isPicked}
+            class:dimmed={anyPicked && !isPicked}
             aria-pressed={selecting ? isPicked : undefined}
             onclick={(e) => click(e, book, cell.index)}
             oncontextmenu={(e) => onmenu?.(e, book, cell.index)}
@@ -196,13 +319,14 @@
             tabindex={cell.index === tabStop ? 0 : -1}
             title={book.title}
           >
-            {#if selecting}
-              <span class="tick" aria-hidden="true">
-                {#if isPicked}<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5 10 17 19 7" /></svg>{/if}
+            {#if ontoggle}
+              <span class="tick" aria-hidden="true" title={selecting ? undefined : tr('Select')}>
+                <svg viewBox="0 0 24 24" width="13" height="13"><path d="M5 12.5 10 17 19 7" /></svg>
               </span>
             {/if}
             <div class="cover" class:audio-holder={asObject(isAudio(book.format))} style:height="{metrics.coverHeight}px">
               <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
+              {#if isPicked}<span class="veil" aria-hidden="true"></span>{/if}
               {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
                 <div class="progress" style:width="{Math.round(book.progress * 100)}%"></div>
@@ -289,23 +413,28 @@
     outline-offset: 3px;
   }
 
-  /* Selection mode. */
+  /* Selection: a round mark on the corner of each cover, half outside it,
+     so it never covers the title printed on the cover. */
   .tick {
     position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 2;
+    top: -9px;
+    left: -9px;
+    z-index: 3;
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
-    border: 2px solid #fff;
-    background: rgb(0 0 0 / 0.35);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+    border: 2px solid color-mix(in srgb, var(--text) 55%, transparent);
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+    opacity: 0;
+    transform: scale(0.8);
     transition:
+      opacity 160ms ease,
+      transform 240ms var(--ease),
       background 160ms ease,
-      transform 220ms var(--ease);
+      border-color 160ms ease;
   }
 
   .tick svg {
@@ -314,39 +443,99 @@
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
+    stroke-dasharray: 22;
+    stroke-dashoffset: 22;
+    transition: stroke-dashoffset 260ms var(--ease) 40ms;
+  }
+
+  .card:is(:hover, :focus-visible, .selecting) .tick {
+    opacity: 1;
+    transform: none;
+  }
+
+  .card:not(.picked) .tick:hover {
+    border-color: var(--accent);
   }
 
   .card.picked .tick {
-    background: var(--accent);
     border-color: var(--accent);
+    background: var(--accent);
     animation: pop 320ms var(--ease);
+  }
+
+  .card.picked .tick svg {
+    stroke-dashoffset: 0;
   }
 
   @keyframes pop {
     40% {
-      transform: scale(1.25);
+      transform: scale(1.22);
     }
+  }
+
+  .card:is(:hover, .selecting) .fav {
+    opacity: 0;
   }
 
   .card.selecting .cover {
     transition:
-      transform 220ms var(--ease),
-      box-shadow 260ms var(--ease),
-      opacity 200ms ease;
+      transform 240ms var(--ease),
+      box-shadow 240ms var(--ease),
+      filter 240ms ease;
   }
 
   .card.selecting:hover .cover {
-    transform: none;
+    transform: translateY(-2px);
   }
 
-  .card.picked .cover {
-    transform: scale(0.94);
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-  }
-
+  .card.picked .cover,
   .card.picked:hover .cover {
-    transform: scale(0.94);
+    transform: none;
+    box-shadow:
+      0 0 0 2.5px var(--accent),
+      0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent),
+      var(--shadow-lift);
+  }
+
+  .veil {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    pointer-events: none;
+    animation: veil 240ms ease;
+  }
+
+  @keyframes veil {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* While some are picked, the others step back. */
+  .card.dimmed .cover {
+    filter: saturate(0.55) brightness(0.72);
+  }
+
+  .card.dimmed:hover .cover {
+    filter: saturate(0.85) brightness(0.9);
+  }
+
+  .card.dimmed .caption {
+    opacity: 0.6;
+  }
+
+  .caption {
+    transition: opacity 240ms ease;
+  }
+
+  .band {
+    position: absolute;
+    z-index: 5;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    pointer-events: none;
   }
 
   .card {
@@ -376,9 +565,20 @@
     outline: none;
   }
 
-  .card:is(.selected, .picked) .audio-holder :global(.audio-art) {
+  .card.selected .audio-holder :global(.audio-art) {
     outline: 3px solid var(--accent);
     outline-offset: 3px;
+  }
+
+  .card.picked .audio-holder,
+  .card.picked:hover .audio-holder {
+    box-shadow: none;
+  }
+
+  .card.picked .audio-holder :global(.audio-art) {
+    box-shadow:
+      0 0 0 2.5px var(--accent),
+      0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent);
   }
 
   .audio-holder .progress {
