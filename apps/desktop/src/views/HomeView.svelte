@@ -2,7 +2,23 @@
   import { tr, trn } from '../lib/i18n.svelte'
   import { Tween } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
-  import { asObject } from '../lib/uiSettings.svelte'
+  import { asObject, ui } from '../lib/uiSettings.svelte'
+
+  /** Full effects: specks of light rise in the big card, and a lamp follows the pointer. */
+  const full = $derived(ui.value.effects === 'full')
+  const DUST = Array.from({ length: 12 }, (_, i) => ({ x: 6 + ((i * 37) % 88), y: 50 + ((i * 23) % 45), s: 2 + (i % 3), d: 7 + (i % 5), at: -i * 0.9 }))
+  let lampFrame = 0
+  function lamp(e: PointerEvent) {
+    if (!full || lampFrame) return
+    const el = e.currentTarget as HTMLElement
+    const { clientX, clientY } = e
+    lampFrame = requestAnimationFrame(() => {
+      lampFrame = 0
+      const r = el.getBoundingClientRect()
+      el.style.setProperty('--lx', `${clientX - r.left}px`)
+      el.style.setProperty('--ly', `${clientY - r.top}px`)
+    })
+  }
   import BookCover from '../components/BookCover.svelte'
   import Icon from '../components/Icon.svelte'
   import ProgressRing from '../components/ProgressRing.svelte'
@@ -95,10 +111,16 @@
   {/if}
 
   {#if hero}
-    <button class="hero" in:rise={{ delay: 60, y: 16 }} onclick={() => onopen(hero)} oncontextmenu={(e) => menuFor(e, hero)}>
+    <button class="hero" class:full in:rise={{ delay: 60, y: 16 }} onclick={() => onopen(hero)} oncontextmenu={(e) => menuFor(e, hero)} onpointermove={lamp}>
       <div class="hero-bg" aria-hidden="true">
         <BookCover title={hero.title} coverKey={hero.cover_key} lazy={false} />
       </div>
+      {#if full}
+        <span class="lamp" aria-hidden="true"></span>
+        <span class="dust" aria-hidden="true">
+          {#each DUST as p, i (i)}<i style:left="{p.x}%" style:top="{p.y}%" style:width="{p.s}px" style:height="{p.s}px" style:animation-duration="{p.d}s" style:animation-delay="{p.at}s"></i>{/each}
+        </span>
+      {/if}
       <div class="hero-cover" class:audio-holder={asObject(isAudio(hero.format))}>
         <BookCover title={hero.title} author={hero.authors[0]} coverKey={hero.cover_key} lazy={false} audio={asObject(isAudio(hero.format))} progress={hero.progress} />
       </div>
@@ -285,6 +307,59 @@
 
   .hero:hover .hero-cover {
     transform: translateY(-4px) rotate(-1.2deg) scale(1.02);
+  }
+
+  .hero.full:hover .hero-cover:not(.audio-holder) {
+    transform: perspective(800px) translateY(-6px) rotateY(-8deg) rotateX(2deg) scale(1.02);
+  }
+
+  .hero-cover,
+  .hero-text {
+    position: relative;
+  }
+
+  /* Warm light under the pointer. */
+  .lamp {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(420px circle at var(--lx, 30%) var(--ly, 40%), rgb(255 205 130 / 0.16), transparent 70%);
+    opacity: 0;
+    transition: opacity 500ms ease;
+  }
+
+  .hero:hover .lamp {
+    opacity: 1;
+  }
+
+  .dust {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .dust i {
+    position: absolute;
+    border-radius: 50%;
+    background: rgb(255 228 180);
+    box-shadow: 0 0 6px rgb(255 228 180 / 0.9);
+    opacity: 0;
+    animation: dust linear infinite;
+  }
+
+  @keyframes dust {
+    15% {
+      opacity: 0.8;
+    }
+    to {
+      transform: translate(40px, -150px);
+      opacity: 0;
+    }
+  }
+
+  .hero.full .cta {
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.35);
   }
 
   .hero-text {

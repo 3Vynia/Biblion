@@ -48,7 +48,7 @@
   import { onlineAuthors, onlineComics, onlineMetadata } from '../lib/onlineMetadata.svelte'
   import { rise } from '../lib/motion'
   import { scan } from '../lib/scan.svelte'
-  import { ACCENTS, ui, type AccentId, type CoverSize, type ThemeMode } from '../lib/uiSettings.svelte'
+  import { ACCENTS, ui, type AccentId, type CoverSize, type Effects, type ThemeMode } from '../lib/uiSettings.svelte'
   import { updates } from '../lib/updates.svelte'
 
   interface Props {
@@ -497,6 +497,11 @@
     { id: 'cassette', label: msg('Cassette') },
     { id: 'classic', label: msg('Classic') },
   ]
+  const EFFECTS: { id: Effects; label: string; note: string }[] = [
+    { id: 'none', label: msg('None'), note: msg('Everything still. The lightest.') },
+    { id: 'subtle', label: msg('Subtle'), note: msg('Soft entrances, covers that lift.') },
+    { id: 'full', label: msg('Full'), note: msg('Also light, glow and covers that tilt.') },
+  ]
   const SIZES: { id: CoverSize; label: string; w: number }[] = [
     { id: 'small', label: msg('Small'), w: 10 },
     { id: 'medium', label: msg('Medium'), w: 13 },
@@ -653,6 +658,29 @@
         </SettingRow>
       </div>
 
+      <h3>{tr('Effects')}</h3>
+      <div class="card">
+        <SettingRow label={tr('How much Biblion moves')} description={tr('Fewer effects run lighter on modest computers. The system “reduce motion” setting is always respected.')} wide>
+          <div class="effects" role="radiogroup" aria-label={tr('Effects')}>
+            {#each EFFECTS as e (e.id)}
+              <button
+                class="effect-card"
+                aria-label={tr(e.label)}
+                title={tr(e.note)}
+                class:active={ui.value.effects === e.id}
+                role="radio"
+                aria-checked={ui.value.effects === e.id}
+                onclick={() => ui.update({ effects: e.id })}
+              >
+                <span class="fx-mock {e.id}" aria-hidden="true"><i class="fx-book"></i><i class="fx-line"></i><i class="fx-line short"></i></span>
+                <span class="effect-name">{tr(e.label)}</span>
+                <span class="effect-note">{tr(e.note)}</span>
+              </button>
+            {/each}
+          </div>
+        </SettingRow>
+      </div>
+
       <h3>{tr('Covers')}</h3>
       <div class="card">
         <SettingRow label={tr('Cover size')} description={tr('How big books are in the grid.')}>
@@ -696,12 +724,6 @@
           description={tr('Off, the bar stays out of the way and opens with Ctrl+K. Each screen keeps its own search, with Ctrl+F.')}
           checked={ui.value.searchAlways}
           onchange={(v) => ui.update({ searchAlways: v })}
-        />
-        <Switch
-          label={tr('Animations')}
-          description={tr('Transitions, hover effects and counters. The system “reduce motion” setting is always respected.')}
-          checked={ui.value.animations}
-          onchange={(v) => ui.update({ animations: v })}
         />
       </div>
     </section>
@@ -1392,6 +1414,112 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 14px;
+  }
+
+  .effects {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+
+  .effect-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px 8px 10px;
+    border-radius: 14px;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    text-align: left;
+    transition:
+      border-color 200ms ease,
+      transform 220ms var(--ease);
+  }
+
+  .effect-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background: var(--surface);
+  }
+
+  .effect-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  .effect-name {
+    margin-top: 4px;
+    padding: 0 4px;
+    font-weight: 600;
+  }
+
+  .effect-note {
+    padding: 0 4px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  /* A tiny scene: a book and two lines, still, lifted, or lifted with light. */
+  .fx-mock {
+    position: relative;
+    width: 100%;
+    height: 64px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+
+  .fx-book {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    width: 26px;
+    height: 40px;
+    border-radius: 2px 5px 5px 2px;
+    background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 80%, white), color-mix(in srgb, var(--accent) 55%, black));
+  }
+
+  .fx-line {
+    position: absolute;
+    left: 52px;
+    top: 20px;
+    width: 55%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+  }
+
+  .fx-line.short {
+    top: 34px;
+    width: 35%;
+  }
+
+  .fx-mock.subtle .fx-book,
+  .fx-mock.full .fx-book {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 14px rgb(0 0 0 / 0.35);
+  }
+
+  .fx-mock.subtle .fx-line.short,
+  .fx-mock.full .fx-line.short {
+    background: var(--accent);
+  }
+
+  .fx-mock.full .fx-book {
+    transform: translateY(-5px) rotate(-5deg);
+  }
+
+  .fx-mock.full .fx-line.short {
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .fx-mock.full::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90px circle at 28% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
   }
 
   .theme-card {

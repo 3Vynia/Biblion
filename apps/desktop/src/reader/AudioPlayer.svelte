@@ -126,7 +126,7 @@
 
   /** In a low window the choices may open below the edge. */
   function reveal(node: HTMLElement) {
-    setTimeout(() => node.scrollIntoView({ block: 'nearest', behavior: ui.value.animations ? 'smooth' : 'auto' }), 330)
+    setTimeout(() => node.scrollIntoView({ block: 'nearest', behavior: ui.value.effects !== 'none' ? 'smooth' : 'auto' }), 330)
   }
 
   function stop() {

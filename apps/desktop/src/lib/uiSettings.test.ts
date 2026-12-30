@@ -4,7 +4,7 @@ import { DEFAULT_UI, normalizeUi } from './uiSettings.svelte'
 describe('normalizeUi', () => {
   it('falls back to defaults for missing or invalid values', () => {
     expect(normalizeUi(null)).toEqual(DEFAULT_UI)
-    expect(normalizeUi({ theme: 'neon', accent: 'gold', coverSize: 5, animations: 'yes' })).toEqual(DEFAULT_UI)
+    expect(normalizeUi({ theme: 'neon', accent: 'gold', coverSize: 5, effects: 'loud' })).toEqual(DEFAULT_UI)
   })
 
   it('keeps the listening speed in range and in steps', () => {
@@ -24,5 +24,13 @@ describe('normalizeUi', () => {
   it('keeps valid values', () => {
     const v = normalizeUi({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })
     expect(v).toMatchObject({ theme: 'dark', accent: 'teal', sidebarCollapsed: true, coverSize: 'large', scanOnStartup: false })
+  })
+})
+
+describe('effects', () => {
+  it('turns the old animations switch into a level', () => {
+    expect(normalizeUi({ animations: false }).effects).toBe('none')
+    expect(normalizeUi({ animations: true }).effects).toBe('full')
+    expect(normalizeUi({ effects: 'subtle', animations: false }).effects).toBe('subtle')
   })
 })

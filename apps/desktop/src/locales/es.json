@@ -92,7 +92,6 @@
     "one": "y {n} más",
     "other": "y {n} más"
   },
-  "Animations": "Animaciones",
   "Annotated by": "Notas de",
   "Another dictionary is being downloaded": "Ya se está descargando otro diccionario",
   "Another piece": "Otra pieza",
@@ -579,7 +578,7 @@
   "From AniList.": "Datos de AniList.",
   "From Open Library and AniList, all at once. Only what you type below is sent.": "De Open Library y AniList a la vez. Solo se envía lo que escribas aquí.",
   "From Open Library, AniList and Grand Comics Database, all at once. Only what you type below is sent.": "De Open Library, AniList y Grand Comics Database a la vez. Solo se envía lo que escribas aquí.",
-  "Full": "Completo",
+  "Full": "Completos",
   "Full rescan": "Reescanear todo",
   "Full screen": "Pantalla completa",
   "Gale": "Vendaval",
@@ -1590,7 +1589,6 @@
   "Today": "Hoy",
   "Touchpad & mouse": "Touchpad y ratón",
   "touchpad trackpad mouse gestures swipe slide two fingers pinch zoom wheel scroll side buttons back forward turn page click edges": "touchpad panel táctil ratón mouse gestos deslizar dos dedos pellizcar zoom rueda desplazar botones laterales atrás adelante pasar página clic bordes",
-  "Transitions, hover effects and counters. The system “reduce motion” setting is always respected.": "Transiciones, efectos al pasar el ratón y contadores. Siempre se respeta el ajuste «reducir movimiento» del sistema.",
   "Translated by": "Traducción de",
   "Trash {n} copies": {
     "one": "Mover {n} copia a la papelera",
@@ -2088,5 +2086,13 @@
     "one": "{n} más",
     "many": "{n} más",
     "other": "{n} más"
-  }
+  },
+  "Effects": "Efectos",
+  "How much Biblion moves": "Cuánto se mueve Biblion",
+  "Fewer effects run lighter on modest computers. The system “reduce motion” setting is always respected.": "Con menos efectos va más ligero en equipos modestos. Biblion respeta siempre la opción del sistema de reducir el movimiento.",
+  "None": "Ninguno",
+  "Subtle": "Sutiles",
+  "Everything still. The lightest.": "Todo quieto. Lo más ligero.",
+  "Soft entrances, covers that lift.": "Entradas suaves y portadas que se elevan.",
+  "Also light, glow and covers that tilt.": "Además, luz, brillos y portadas que se inclinan."
 }

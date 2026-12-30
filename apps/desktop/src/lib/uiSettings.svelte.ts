@@ -13,12 +13,15 @@ export type ThemeMode = 'system' | 'light' | 'dark'
 export type CoverSize = 'small' | 'medium' | 'large'
 export type AccentId = 'amber' | 'teal' | 'indigo' | 'rose' | 'forest' | 'plum'
 
+/** How much Biblion moves: still, gentle, or every touch of light. */
+export type Effects = 'none' | 'subtle' | 'full'
+
 export interface UiSettings {
   /** "system", or the code of a language Biblion speaks. */
   language: string
   theme: ThemeMode
   accent: AccentId
-  animations: boolean
+  effects: Effects
   sidebarCollapsed: boolean
   /** Sections kept in the menu besides their group, in the order pinned. */
   pinned: Section[]
@@ -59,7 +62,7 @@ export const DEFAULT_UI: UiSettings = {
   language: 'system',
   theme: 'system',
   accent: 'amber',
-  animations: true,
+  effects: 'full',
   sidebarCollapsed: false,
   pinned: [],
   searchAlways: true,
@@ -104,7 +107,8 @@ export function normalizeUi(raw: unknown): UiSettings {
     language: pick(r.language, LANGUAGES.map((l) => l.code), d.language),
     theme: pick(r.theme, ['system', 'light', 'dark'] as const, d.theme),
     accent: pick(r.accent, Object.keys(ACCENTS) as AccentId[], d.accent),
-    animations: bool(r.animations, d.animations),
+    // Before the levels there was one switch: off meant still.
+    effects: pick(r.effects, ['none', 'subtle', 'full'] as const, r.animations === false ? 'none' : d.effects),
     sidebarCollapsed: bool(r.sidebarCollapsed, d.sidebarCollapsed),
     pinned: Array.isArray(r.pinned) ? [...new Set(r.pinned as Section[])].filter((s) => PINNABLE.includes(s)) : [],
     searchAlways: bool(r.searchAlways, d.searchAlways),
@@ -185,7 +189,8 @@ class UiStore {
     }
     if (v.theme === 'system') root.removeAttribute('data-theme')
     else root.setAttribute('data-theme', v.theme)
-    root.classList.toggle('no-motion', !v.animations)
+    root.classList.toggle('no-motion', v.effects === 'none')
+    root.dataset.effects = v.effects
     const accent = ACCENTS[v.accent][this.dark ? 'dark' : 'light']
     root.style.setProperty('--audio-ratio', String(AUDIO_RATIO[v.audioLook]))
     root.style.setProperty('--accent', accent)

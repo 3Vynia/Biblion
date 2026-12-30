@@ -324,6 +324,7 @@
             {/if}
             <div class="cover" class:audio-holder={asObject(isAudio(book.format))} style:height="{metrics.coverHeight}px">
               <BookCover title={book.title} author={book.authors[0]} coverKey={book.cover_key} audio={asObject(isAudio(book.format))} progress={book.progress} />
+              {#if !asObject(isAudio(book.format))}<span class="sheen" aria-hidden="true"></span>{/if}
               {#if isPicked}<span class="veil" aria-hidden="true"></span>{/if}
               {#if book.favorite}<span class="fav" aria-label={tr('Favourite')}>♥</span>{/if}
               {#if book.progress !== null && book.progress > 0}
@@ -404,6 +405,43 @@
   .card:hover .cover {
     transform: translateY(-5px) rotate(-0.5deg);
     box-shadow: var(--shadow-lift);
+  }
+
+  /* Full effects: the book turns a little towards you and light runs over it. */
+  :global(html[data-effects='full']) .card:not(.selecting):hover .cover:not(.audio-holder) {
+    transform: perspective(700px) translateY(-7px) rotateY(-7deg) rotateX(2deg);
+  }
+
+  .sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    display: none;
+  }
+
+  :global(html[data-effects='full']) .sheen {
+    display: block;
+  }
+
+  .sheen::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.2), transparent);
+    transform: translateX(-130%) skewX(-18deg);
+  }
+
+  .card:not(.selecting):hover .sheen::after {
+    animation: sheen 900ms var(--ease);
+  }
+
+  @keyframes sheen {
+    to {
+      transform: translateX(260%) skewX(-18deg);
+    }
   }
 
   .card.selected .cover {
@@ -567,6 +605,11 @@
     bottom: 0;
     height: 4px;
     background: var(--accent);
+  }
+
+  :global(html[data-effects='full']) .progress {
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, white));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
   }
 
   /* On an audiobook, the marks go with the drawing and not with the cell. */
