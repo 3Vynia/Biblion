@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.5 (unreleased)
+## 0.3.5 (31 December 2026)
 
 Biblion is free software now, under the GNU GPL 3.0 or later.
 
