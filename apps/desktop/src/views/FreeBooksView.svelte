@@ -176,7 +176,9 @@
             <button onclick={() => search()}>{tr('Try again')}</button>
           </div>
         {:else if !find.items.length && (find.searching || !find.shown)}
-          <div class="empty"><span class="spinner" aria-label={tr('Searching')}></span></div>
+          <div class="grid" class:audio={drawn} role="status" aria-label={tr('Searching')}>
+            {#each Array(12) as _, i (i)}<div class="ghost-book"><span class="sk ghost-cover" class:cd={drawn} style:animation-delay="{i * 70}ms"></span><span class="sk" style:width="80%" style:height="12px"></span><span class="sk" style:width="55%" style:height="10px"></span></div>{/each}
+          </div>
         {:else if !find.items.length}
           <div class="empty">
             <Icon name="search" size={30} />
@@ -399,6 +401,10 @@
     animation: breathe 4s ease-in-out infinite alternate;
   }
 
+  :global(html.idle) .glow {
+    animation-play-state: paused;
+  }
+
   @keyframes breathe {
     to {
       scale: 1.12;
@@ -462,6 +468,24 @@
   .results {
     overflow-y: auto;
     padding: 14px 28px 28px;
+  }
+
+  .ghost-book {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .ghost-cover {
+    aspect-ratio: 2 / 3;
+    width: 100%;
+    border-radius: 6px;
+  }
+
+  .ghost-cover.cd {
+    aspect-ratio: 1;
+    border-radius: 50%;
   }
 
   .grid {

@@ -144,6 +144,10 @@
   <div class="scroller">
     {#if error}
       <p class="empty error">{tr('Could not load notes: {error}', { error })}</p>
+    {:else if total === null && loading}
+      <div class="masonry" role="status" aria-label={tr('Loading')}>
+        {#each Array(6) as _, i (i)}<span class="sk ghost-note" style:height="{110 + ((i * 41) % 90)}px"></span>{/each}
+      </div>
     {:else if total === 0}
       <div class="empty" in:rise>
         <Icon name="quote" size={40} strokeWidth={1.3} />
@@ -293,6 +297,12 @@
     min-height: 0;
     overflow-y: auto;
     padding: 4px 28px 40px;
+  }
+
+  .ghost-note {
+    break-inside: avoid;
+    margin-bottom: 16px;
+    border-radius: 14px;
   }
 
   .masonry {

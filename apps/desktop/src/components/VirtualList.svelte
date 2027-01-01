@@ -21,7 +21,8 @@
   let height = $state(0)
   let scrollTop = $state(0)
 
-  const total = $derived.by(() => (void version, cache.total ?? 0))
+  // Until the first page arrives, a screenful of placeholders, if the list has them.
+  const total = $derived.by(() => (void version, cache.total ?? (placeholder ? Math.max(Math.ceil(height / rowHeight), 8) : 0)))
   const first = $derived(Math.max(0, Math.floor((scrollTop - PADDING) / rowHeight) - OVERSCAN))
   const last = $derived(Math.min(total - 1, Math.ceil((scrollTop + height) / rowHeight) + OVERSCAN))
 

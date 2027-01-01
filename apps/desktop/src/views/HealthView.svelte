@@ -354,7 +354,9 @@
       </div>
 
       {#if loading && problems.length === 0}
-        <div class="loading" role="status"><span class="spinner"></span>{tr('Loading…')}</div>
+        <div class="ghosts" role="status" aria-label={tr('Loading…')}>
+          {#each Array(6) as _, i (i)}<div class="ghost"><span class="sk" style:width="44px" style:height="60px"></span><span class="ghost-lines"><span class="sk" style:width="{40 + ((i * 23) % 30)}%" style:height="13px"></span><span class="sk" style:width="25%" style:height="11px"></span></span></div>{/each}
+        </div>
       {:else if problems.length === 0}
         <div class="empty" in:rise>
           <span class="empty-icon"><Icon name="check" size={26} /></span>
@@ -400,6 +402,26 @@
 </div>
 
 <style>
+  /* While it loads: its shape, softly pulsing. */
+  .ghosts {
+    display: grid;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .ghost {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .ghost-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
+
   .screen {
     height: 100%;
     overflow-y: auto;

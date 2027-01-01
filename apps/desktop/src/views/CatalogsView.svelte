@@ -232,7 +232,9 @@
               <button onclick={() => catalogs.current && (catalogs.trail.length ? catalogs.back(catalogs.trail.length - 1) : catalogs.open(catalogs.current))}>{tr('Try again')}</button>
             </div>
           {:else if catalogs.loading && !feed}
-            <div class="empty"><span class="spinner" aria-label={tr('Loading')}></span></div>
+            <div class="shelves" role="status" aria-label={tr('Loading')}>
+              {#each Array(9) as _, i (i)}<span class="sk" style:height="64px" style:border-radius="12px" style:animation-delay="{i * 60}ms"></span>{/each}
+            </div>
           {:else if feed}
             <div class="page" class:dim={catalogs.loading}>
               {#if shelves.length}
@@ -787,21 +789,6 @@
     font-size: 12px;
     color: var(--muted);
     text-align: center;
-  }
-
-  .spinner {
-    width: 26px;
-    height: 26px;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      rotate: 1turn;
-    }
   }
 
   /* By the room the screen has, not the window: the sidebar and the book

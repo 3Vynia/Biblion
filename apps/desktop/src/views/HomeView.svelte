@@ -30,9 +30,7 @@
   import { oneEntries } from '../lib/bookActions.svelte'
   import { contextMenu } from '../lib/contextMenu.svelte'
   import { allBooks, audiobooks, favorites, formatRoute, nav, readingNow } from '../lib/nav.svelte'
-  import type { BookQuery, BookSummary, DayReading } from '../lib/types'
-  import { addDays, formatReadingTime, formatShortTime, periodBounds, streaks, weekOf } from '../lib/readingStats'
-  import { localDay } from '../lib/readingLog'
+  import type { BookQuery, BookSummary } from '../lib/types'
 
   interface Props {
     onselect: (book: BookSummary) => void
@@ -50,22 +48,6 @@
   let toHear = $state<BookSummary[]>([])
   let loaded = $state(false)
 
-  // This week's reading and the streak, for the side of the big card.
-  const today = localDay()
-  let days = $state<DayReading[]>([])
-  $effect(() => {
-    void library.revision
-    api
-      .readingStats(addDays(today, -400), today, 0, 0)
-      .then((s) => (days = s.days))
-      .catch(() => (days = []))
-  })
-  const byDay = $derived(new Map(days.map((d) => [d.day, d.seconds])))
-  const week = $derived(weekOf(periodBounds('week', today).from).map((day) => ({ day, seconds: byDay.get(day) ?? 0 })))
-  const weekTotal = $derived(week.reduce((n, d) => n + d.seconds, 0))
-  const weekMax = $derived(Math.max(60 * 20, ...week.map((d) => d.seconds)))
-  const streak = $derived(streaks(days.filter((d) => d.seconds > 0).map((d) => d.day), today).current)
-  const dayLetter = (day: string) => new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday: 'narrow' })
   const dateLine = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
   /** Stars for the sky of the big card: fixed, so they never jump. */
   const STARS = Array.from({ length: 34 }, (_, i) => ({ x: (i * 53) % 100, y: (i * 37) % 100, s: i % 7 === 0 ? 2.2 : i % 3 === 0 ? 1.6 : 1, d: 3 + (i % 5), at: -(i % 9) * 0.7 }))
@@ -132,6 +114,14 @@
     </div>
   {/if}
 
+  {#if !loaded}
+    <div class="ghost-home" aria-hidden="true">
+      <div class="ghost-hero"><span class="sk g-cover"></span><span class="g-lines"><span class="sk g-l1"></span><span class="sk g-l2"></span><span class="sk g-l3"></span><span class="sk g-btn"></span></span></div>
+      <span class="sk g-head"></span>
+      <div class="g-row">{#each Array(7) as _, i (i)}<span class="sk g-book" style:animation-delay="{i * 90}ms"></span>{/each}</div>
+    </div>
+  {/if}
+
   {#if hero}
     <div class="hero" class:full in:rise={{ delay: 60, y: 16 }} onpointermove={lamp} role="presentation">
       <div class="hero-bg" aria-hidden="true">
@@ -162,25 +152,6 @@
           <span class="cta"><Icon name="play" size={14} filled /> {tr('Continue')}</span>
         </div>
       </div>
-      </button>
-      <button class="week" onclick={() => nav.go({ name: 'stats' })} aria-label={tr('Your reading this week: {time}. See your stats', { time: formatReadingTime(weekTotal) })}>
-        <span class="week-head">
-          <span class="week-title">{tr('This week')}</span>
-          <span class="week-total">{weekTotal ? formatReadingTime(weekTotal) : tr('Nothing yet')}</span>
-        </span>
-        <span class="bars" aria-hidden="true">
-          {#each week as d, i (d.day)}
-            <span class="day" class:today={d.day === today} class:future={d.day > today}>
-              <span class="col"><span class="level" style:height="{Math.max(d.seconds ? 8 : 0, (d.seconds / weekMax) * 100)}%" style:animation-delay="{200 + i * 60}ms"></span></span>
-              <span class="when">{dayLetter(d.day)}</span>
-              {#if d.seconds}<span class="tip">{formatShortTime(d.seconds)}</span>{/if}
-            </span>
-          {/each}
-        </span>
-        <span class="streak" class:lit={streak > 0}>
-          <Icon name="fire" size={15} />
-          {streak > 0 ? trn(streak, '{n} day in a row', '{n} days in a row') : tr('Read today to start a streak')}
-        </span>
       </button>
     </div>
   {/if}
@@ -305,6 +276,76 @@
   }
 
   /* Hero "continue reading" card with a blurred cover backdrop. */
+  /* While the home loads: its shape, softly pulsing. */
+  .ghost-home {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 22px;
+  }
+
+  .ghost-hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 28px;
+    align-items: center;
+    padding: 24px;
+    border-radius: 18px;
+    background: var(--surface);
+  }
+
+  .g-cover {
+    width: 128px;
+    height: 190px;
+  }
+
+  .g-lines {
+    display: flex;
+    flex: 1 1 260px;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .g-l1 {
+    width: 30%;
+    height: 12px;
+  }
+
+  .g-l2 {
+    width: 65%;
+    height: 26px;
+  }
+
+  .g-l3 {
+    width: 40%;
+    height: 14px;
+  }
+
+  .g-btn {
+    width: 150px;
+    height: 44px;
+    margin-top: 10px;
+    border-radius: 999px;
+  }
+
+  .g-head {
+    width: 200px;
+    height: 22px;
+    margin-top: 14px;
+  }
+
+  .g-row {
+    display: flex;
+    gap: 18px;
+    overflow: hidden;
+  }
+
+  .g-book {
+    flex: none;
+    width: 128px;
+    height: 190px;
+  }
+
   .date {
     margin-left: 8px;
     color: var(--muted);
@@ -345,8 +386,7 @@
     pointer-events: none;
   }
 
-  .hero-main,
-  .week {
+  .hero-main {
     z-index: 1;
   }
 
@@ -383,6 +423,20 @@
     animation: twinkle ease-in-out infinite;
   }
 
+  /* After a while without the mouse, the sky and the specks rest. */
+  :global(html.idle) .sky i {
+    animation-play-state: paused;
+  }
+
+  :global(html.idle) .dust {
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+
+  :global(html.idle) .dust i {
+    animation-play-state: paused;
+  }
+
   @keyframes twinkle {
     50% {
       opacity: 0.15;
@@ -397,172 +451,6 @@
     font-size: 13px;
     opacity: 0.75;
     font-style: italic;
-  }
-
-  /* This week, at the side of the card: a column a day, today lit. */
-  .week {
-    position: relative;
-    flex: 0 1 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 240px;
-    margin-left: auto;
-    padding: 16px 18px;
-    border-radius: 14px;
-    border: 1px solid rgb(255 255 255 / 0.1);
-    background: rgb(10 10 14 / 0.32);
-    backdrop-filter: blur(10px);
-    color: #fff;
-    text-align: left;
-    transition:
-      transform 260ms var(--ease),
-      border-color 200ms ease;
-  }
-
-  .week:hover:not(:disabled) {
-    background: rgb(10 10 14 / 0.42);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    transform: translateY(-2px);
-  }
-
-  /* When the week goes under the book, it takes the whole width. */
-  .hero {
-    container-type: inline-size;
-  }
-
-  @container (max-width: 800px) {
-    .week {
-      flex-basis: 100%;
-      margin-left: 0;
-    }
-  }
-
-  .week-head {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-
-  .week-title {
-    flex: 1;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    opacity: 0.7;
-  }
-
-  .week-total {
-    font-family: var(--serif);
-    font-size: 18px;
-    font-weight: 600;
-  }
-
-  .bars {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 8px;
-    flex: 1;
-    min-height: 92px;
-  }
-
-  .day {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .col {
-    position: relative;
-    flex: 1;
-    width: 100%;
-    max-width: 22px;
-    border-radius: 6px;
-    background: rgb(255 255 255 / 0.08);
-    overflow: hidden;
-  }
-
-  .level {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--accent) 70%, transparent);
-    transform-origin: bottom;
-    animation: rise-up 700ms var(--ease) both;
-  }
-
-  @keyframes rise-up {
-    from {
-      transform: scaleY(0);
-    }
-  }
-
-  .today .level {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent));
-  }
-
-  .hero.full .today .level {
-    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent);
-  }
-
-  .today .col {
-    outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-
-  .future .col {
-    background: rgb(255 255 255 / 0.04);
-  }
-
-  .when {
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.6;
-    text-transform: uppercase;
-  }
-
-  .today .when {
-    opacity: 1;
-    color: var(--accent);
-  }
-
-  .tip {
-    position: absolute;
-    bottom: calc(100% + 2px);
-    padding: 2px 6px;
-    border-radius: 6px;
-    background: rgb(0 0 0 / 0.75);
-    font-size: 11px;
-    white-space: nowrap;
-    opacity: 0;
-    transform: translateY(4px);
-    transition:
-      opacity 150ms ease,
-      transform 150ms ease;
-    pointer-events: none;
-  }
-
-  .day:hover .tip {
-    opacity: 1;
-    transform: none;
-  }
-
-  .streak {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    font-weight: 600;
-    opacity: 0.75;
-  }
-
-  .streak.lit {
-    opacity: 1;
-    color: color-mix(in srgb, var(--accent) 70%, white);
   }
 
   .hero-bg {

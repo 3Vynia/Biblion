@@ -60,6 +60,9 @@
       <p class="empty">{filter.trim() ? tr('No series match “{text}”.', { text: filter.trim() }) : tr('No series yet. Books with series information (EPUB, comics) appear here.')}</p>
     {:else}
       <VirtualList bind:this={list} {cache} {version} rowHeight={64}>
+        {#snippet placeholder(i: number)}
+          <div class="entry ghost-row" aria-hidden="true"><span class="sk ghost-icon"></span><span class="sk ghost-name" style:width="{30 + ((i * 37) % 35)}%"></span></div>
+        {/snippet}
         {#snippet row([name, count]: Entry)}
           <button class="entry" onclick={() => nav.go(seriesRoute(name))}>
             <span class="stack" style:--hue={placeholderHue(name)} aria-hidden="true">
@@ -76,6 +79,22 @@
 </div>
 
 <style>
+  .ghost-row {
+    pointer-events: none;
+  }
+
+  .ghost-icon {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .ghost-name {
+    height: 12px;
+    border-radius: 6px;
+  }
+
   .screen {
     display: flex;
     flex-direction: column;

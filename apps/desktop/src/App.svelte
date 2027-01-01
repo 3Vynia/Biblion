@@ -2,6 +2,7 @@
   import { layout } from './lib/layout.svelte'
   import { tr, trn } from './lib/i18n.svelte'
   import { onMount, tick, untrack } from 'svelte'
+  import { watchAttention } from './lib/attention'
   import Sidebar from './components/Sidebar.svelte'
   import BookDetail from './components/BookDetail.svelte'
   import ScanPanel from './components/ScanPanel.svelte'
@@ -157,6 +158,8 @@
     pendingAdded = 0
     lastNotice = Date.now()
   }
+  onMount(() => watchAttention())
+
   onMount(() => {
     const unlisten = api.onLibraryChanged((report) => {
       library.changed()

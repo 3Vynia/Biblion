@@ -173,6 +173,27 @@ select:hover:not(:disabled) {
   color: var(--danger);
 }
 
+/* Nothing moves while the window is hidden or in the background (lib/attention.ts). */
+html.away *,
+html.away *::before,
+html.away *::after {
+  animation-play-state: paused !important;
+}
+
+/* Something is loading: a soft block where it will be. */
+.sk {
+  display: block;
+  border-radius: 8px;
+  background: var(--surface-2);
+  animation: sk-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes sk-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
 html.no-motion *,
 html.no-motion *::before,
 html.no-motion *::after {
