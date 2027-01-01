@@ -188,7 +188,15 @@ const SCHEMA_V7: &str = "";
 /// `name_chapters`).
 const SCHEMA_V8: &str = "";
 
-const MIGRATIONS: &[&str] = &[SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8];
+/// v9: small indexes so that lists over many books (search results, subjects,
+/// languages) need not read whole rows, which carry the description.
+const SCHEMA_V9: &str = r#"
+CREATE INDEX IF NOT EXISTS books_live ON books(id, missing);
+CREATE INDEX IF NOT EXISTS books_by_language ON books(missing, language);
+ANALYZE;
+"#;
+
+const MIGRATIONS: &[&str] = &[SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9];
 
 /// "Leviatán - 01-10.pdf" used to be "01-10" by "Leviatán". Only books whose
 /// title and author are still those are named again.
@@ -338,7 +346,8 @@ pub fn configure(conn: &Connection) -> Result<()> {
          PRAGMA foreign_keys = ON;
          PRAGMA temp_store = MEMORY;
          PRAGMA cache_size = -32768;
-         PRAGMA mmap_size = 134217728;",
+         PRAGMA mmap_size = 134217728;
+         PRAGMA journal_size_limit = 67108864;",
     )?;
     // fold('Cortázar') = 'cortazar': names are found however they are typed.
     conn.create_scalar_function("fold", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx| {
@@ -700,7 +709,14 @@ pub fn fts_query(text: &str) -> Option<String> {
         .take(16)
         .map(|t| format!("\"{}\"*", t.replace('"', "")))
         .collect();
-    (!terms.is_empty()).then(|| terms.join(" AND "))
+    if terms.is_empty() {
+        return None;
+    }
+    // A single letter matches nearly every description: look only at
+    // titles, authors and series until there is more to go on.
+    let short = text.split(|c: char| !c.is_alphanumeric()).all(|t| t.chars().count() <= 1);
+    let joined = terms.join(" AND ");
+    Some(if short { format!("{{title authors series}} : ({joined})") } else { joined })
 }
 
 pub fn list_books(conn: &Connection, q: &BookQuery) -> Result<Page<BookSummary>> {
@@ -1265,6 +1281,14 @@ pub fn stats(conn: &Connection) -> Result<LibraryStats> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_single_letter_searches_titles_authors_and_series_only() {
+        assert_eq!(fts_query("a").unwrap(), "{title authors series} : (\"a\"*)");
+        assert_eq!(fts_query("el").unwrap(), "\"el\"*");
+        assert_eq!(fts_query("rueda del t").unwrap(), "\"rueda\"* AND \"del\"* AND \"t\"*");
+        assert!(fts_query(" - ").is_none());
+    }
 
     #[test]
     fn names_are_found_however_they_are_typed() {
