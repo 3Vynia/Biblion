@@ -228,7 +228,11 @@
               <p class="error">{detailsError}</p>
               <button onclick={() => picked && pick(picked)}>{tr('Try again')}</button>
             {:else if !details}
-              <span class="spinner" aria-label={tr('Loading')}></span>
+              <div class="ghost-details" role="status" aria-label={tr('Loading')}>
+                <span class="sk" style:width="60%" style:height="12px"></span>
+                <span class="sk" style:width="140px" style:height="40px" style:border-radius="999px"></span>
+                {#each { length: 4 } as _, i (i)}<span class="sk" style:width="{92 - i * 9}%" style:height="11px"></span>{/each}
+              </div>
             {:else}
               <p class="facts">
                 {[
@@ -470,6 +474,13 @@
     padding: 14px 28px 28px;
   }
 
+  .ghost-details {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
   .ghost-book {
     display: flex;
     flex-direction: column;
@@ -682,16 +693,6 @@
     color: var(--danger);
   }
 
-  .spinner {
-    display: block;
-    width: 22px;
-    height: 22px;
-    margin: 12px auto;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 800ms linear infinite;
-  }
 
   @keyframes spin {
     to {

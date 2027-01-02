@@ -2094,5 +2094,7 @@
   "Subtle": "Sutiles",
   "Everything still. The lightest.": "Todo quieto. Lo más ligero.",
   "Soft entrances, covers that lift.": "Entradas suaves y portadas que se elevan.",
-  "Also light, glow and covers that tilt.": "Además, luz, brillos y portadas que se inclinan."
+  "Also light, glow and covers that tilt.": "Además, luz, brillos y portadas que se inclinan.",
+  "Open the engine log folder": "Abrir la carpeta del registro del motor",
+  "The file engine.log tells what went wrong. Send it along when you ask for help.": "El archivo engine.log dice qué falló. Mándalo cuando pidas ayuda."
 }

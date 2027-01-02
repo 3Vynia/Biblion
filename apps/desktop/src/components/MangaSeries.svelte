@@ -96,7 +96,9 @@
   {#if opened.error}
     <p class="trouble" role="alert"><Icon name="info" size={15} /> {opened.error}</p>
   {:else if !opened.chapters}
-    <div class="center"><span class="spinner"></span><p class="hint">{tr('Asking for its chapters…')}</p></div>
+    <div class="ghost-chapters" role="status" aria-label={tr('Asking for its chapters…')}>
+      {#each { length: 8 } as _, i (i)}<div class="ghost-chapter"><span class="sk" style:width="{35 + ((i * 29) % 30)}%" style:height="13px" style:animation-delay="{i * 60}ms"></span><span class="sk" style:width="70px" style:height="11px"></span></div>{/each}
+    </div>
   {:else}
     <section class="chapters" aria-label={tr('Chapters')}>
       <header>
@@ -149,6 +151,24 @@
 </div>
 
 <style>
+  .ghost-chapters {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .ghost-chapter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
   .series {
     display: flex;
     flex-direction: column;
@@ -389,22 +409,7 @@
     justify-content: center;
   }
 
-  .center {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 30px;
-  }
 
-  .spinner {
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
 
   @keyframes spin {
     to {
@@ -442,8 +447,5 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation: none;
-    }
   }
 </style>

@@ -247,3 +247,31 @@ test('the last spread and the bottom of the strip finish the comic', async ({ pa
   await expect(reader.locator('header')).toContainText('Page 7 of 7')
   await expect.poll(() => lastProgress(page)).toEqual({ percent: 1, finished: true })
 })
+
+test('a scanned book has a reading guide that follows the pointer and the arrows', async ({ page }) => {
+  await page.goto('/dev/mock.html?more')
+  await visit(page, 'Library', 'Formats')
+  await page.locator('.tile', { hasText: 'DjVu' }).click()
+  await page.locator('.cell .card').first().dblclick()
+  const reader = page.getByRole('dialog', { name: /^Reading/ })
+  await expect(reader.locator('header')).toContainText('Page 1')
+  await expect(reader.locator('.guide')).toHaveCount(0)
+
+  await page.keyboard.press('a')
+  await reader.getByRole('switch', { name: 'Reading guide' }).click()
+  await reader.locator('header').getByRole('button', { name: 'Comic settings' }).click()
+  await expect(reader.getByRole('complementary', { name: 'Comic settings' })).toHaveCount(0)
+
+  const img = reader.locator('.spread img').first()
+  await expect(img).toBeVisible()
+  const box = (await img.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+  const band = reader.locator('.guide')
+  await expect(band).toBeVisible()
+  const before = (await band.boundingBox())!
+  expect(before.width).toBeGreaterThan(box.width * 0.9)
+
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(async () => (await band.boundingBox())!.y).toBeGreaterThan(before.y + 5)
+  await expect(reader.locator('header')).toContainText('Page 1') // ↓ moves the band, not the page
+})

@@ -7,7 +7,7 @@
   import MangaSeries from '../components/MangaSeries.svelte'
   import MangaSource from '../components/MangaSource.svelte'
   import Select from '../components/Select.svelte'
-  import { errorMessage } from '../lib/api'
+  import { api, errorMessage } from '../lib/api'
   import { confirm } from '../lib/dialog.svelte'
   import { downloads } from '../lib/downloads.svelte'
   import { formatBytes, languageName } from '../lib/format'
@@ -170,6 +170,19 @@
       return url
     }
   }
+
+  // When the engine fails, its engine.log says why: one click to find it.
+  let logError = $state<string | null>(null)
+  async function openLog() {
+    logError = null
+    try {
+      const dir = await api.dataDir()
+      const sep = dir.includes('\\') ? '\\' : '/'
+      await api.openFolder(dir.replace(/[\\/]+$/, '') + sep + 'suwayomi')
+    } catch (e) {
+      logError = errorMessage(e)
+    }
+  }
 </script>
 
 <div class="screen">
@@ -190,7 +203,11 @@
   </header>
 
   {#if !engine}
-    <div class="center"><span class="spinner"></span></div>
+    <div class="shelves" aria-hidden="true">
+      {#each { length: 2 } as _, k (k)}
+        <section class="shelf"><div class="ghost-head"><span class="sk ghost-mark"></span><span class="sk ghost-title"></span></div><div class="row">{#each { length: 7 } as _, i (i)}<div class="manga ghost"><span class="cover"></span><span class="line"></span></div>{/each}</div></section>
+      {/each}
+    </div>
   {:else if !manga.enabled}
     <div class="intro" in:rise={{ y: 10 }}>
       <div class="glow"><Icon name="panels" size={40} strokeWidth={1.4} /></div>
@@ -200,7 +217,7 @@
         {tr('Turning it on downloads the manga engine ({size}) once; after that it starts and rests by itself. Biblion brings no sources: you add the ones you want. You can turn it off in Settings.', { size: formatBytes(engine.size) })}
       </p>
       <button class="primary" onclick={turnOn}>{tr('Turn on manga')}</button>
-      {#if turnError}<p class="error">{turnError}</p>{/if}
+      {#if turnError}<p class="error">{turnError}</p><button class="ghost log-btn" onclick={openLog}><Icon name="folder" size={15} /> {tr('Open the engine log folder')}</button>{#if logError}<p class="hint">{logError}</p>{/if}{/if}
     </div>
   {:else if !engine.offered}
     <div class="intro" in:rise={{ y: 10 }}>
@@ -244,9 +261,17 @@
     {/if}
 
     {#if manga.loading && !manga.known}
-      <div class="center"><span class="spinner"></span><p class="hint">{tr('Waking up the manga engine…')}</p></div>
+      <div class="shelves" role="status" aria-label={tr('Waking up the manga engine…')}>
+        <p class="lead">{tr('Waking up the manga engine…')}</p>
+        {#each { length: 3 } as _, k (k)}
+          <section class="shelf" aria-hidden="true">
+            <div class="ghost-head"><span class="sk ghost-mark"></span><span class="sk ghost-title"></span></div>
+            <div class="row">{#each { length: 7 } as _, i (i)}<div class="manga ghost"><span class="cover" style:animation-delay="{i * 80}ms"></span><span class="line"></span></div>{/each}</div>
+          </section>
+        {/each}
+      </div>
     {:else if manga.error}
-      <div class="center"><p class="error">{manga.error}</p><button onclick={() => manga.know()}>{tr('Try again')}</button></div>
+      <div class="center"><p class="error">{manga.error}</p><div class="fail-actions"><button onclick={() => manga.know()}>{tr('Try again')}</button><button class="ghost" onclick={openLog} title={tr('The file engine.log tells what went wrong. Send it along when you ask for help.')}><Icon name="folder" size={15} /> {tr('Open the engine log folder')}</button></div>{#if logError}<p class="hint">{logError}</p>{/if}</div>
     {:else if !manga.shownSources.length}
       <div class="intro">
         <div class="glow"><Icon name="search" size={36} strokeWidth={1.4} /></div>
@@ -343,9 +368,17 @@
       </section>
 
       {#if manga.loading && !manga.known}
-        <div class="center"><span class="spinner"></span><p class="hint">{tr('Waking up the manga engine…')}</p></div>
+        <div class="shelves" role="status" aria-label={tr('Waking up the manga engine…')}>
+        <p class="lead">{tr('Waking up the manga engine…')}</p>
+        {#each { length: 3 } as _, k (k)}
+          <section class="shelf" aria-hidden="true">
+            <div class="ghost-head"><span class="sk ghost-mark"></span><span class="sk ghost-title"></span></div>
+            <div class="row">{#each { length: 7 } as _, i (i)}<div class="manga ghost"><span class="cover" style:animation-delay="{i * 80}ms"></span><span class="line"></span></div>{/each}</div>
+          </section>
+        {/each}
+      </div>
       {:else if manga.error}
-        <div class="center"><p class="error">{manga.error}</p><button onclick={() => manga.know()}>{tr('Try again')}</button></div>
+        <div class="center"><p class="error">{manga.error}</p><div class="fail-actions"><button onclick={() => manga.know()}>{tr('Try again')}</button><button class="ghost" onclick={openLog} title={tr('The file engine.log tells what went wrong. Send it along when you ask for help.')}><Icon name="folder" size={15} /> {tr('Open the engine log folder')}</button></div>{#if logError}<p class="hint">{logError}</p>{/if}</div>
       {:else if manga.lists.length}
         <div class="tools">
           <label class="field">
@@ -398,6 +431,20 @@
 </div>
 
 <style>
+  .fail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .log-btn,
+  .fail-actions .ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
   .screen {
     display: flex;
     flex-direction: column;
@@ -586,6 +633,24 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .ghost-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ghost-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .ghost-title {
+    width: 160px;
+    height: 14px;
   }
 
   .row {

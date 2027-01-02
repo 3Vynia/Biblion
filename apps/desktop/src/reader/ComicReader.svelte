@@ -202,6 +202,60 @@
   const goLeft = () => (rtl ? next() : prev())
   const goRight = () => (rtl ? prev() : next())
 
+  // ── Reading guide, for scanned books ─────────────────────────────────────
+  // A DjVu page is a picture, with no lines to find: the band is about one
+  // line of the page, follows the pointer, and ↑ ↓ move it a line at a time.
+  let stageEl = $state<HTMLDivElement>()
+  let guide = $state<{ y: number; height: number; left: number; width: number } | null>(null)
+  let guideX: number | null = null
+  const guideOn = $derived(kind === 'scan' && readerSettings.value.guide)
+
+  function guidePage(x: number, y: number): DOMRect | null {
+    const el = document.elementsFromPoint(x, y).find((e) => e.matches('[data-page]')) as HTMLElement | undefined
+    return el?.getBoundingClientRect() ?? null
+  }
+
+  /** A book page holds some 38 lines: that is the band's height, at any zoom. */
+  const guideHeight = (page: DOMRect) => Math.round(Math.max(20, Math.min(72, page.height / 38 + 10)))
+
+  function placeGuide(y: number, page: DOMRect) {
+    if (!stageEl) return
+    const st = stageEl.getBoundingClientRect()
+    const height = guideHeight(page)
+    const left = Math.max(page.left, st.left) - st.left
+    const right = Math.min(page.right, st.right) - st.left
+    guide = { y: y - st.top, height, left, width: right - left }
+  }
+
+  function onGuideMove(e: PointerEvent) {
+    if (!guideOn) return
+    guideX = e.clientX
+    const page = guidePage(e.clientX, e.clientY)
+    if (page) placeGuide(e.clientY, page)
+  }
+
+  function guideStep(dir: 1 | -1) {
+    if (!stageEl) return
+    const st = stageEl.getBoundingClientRect()
+    const x = guideX ?? st.left + st.width / 2
+    const from = guide ? guide.y + st.top : st.top + st.height / 3
+    const page = guidePage(x, from) ?? guidePage(st.left + st.width / 2, st.top + st.height / 2)
+    if (!page) return
+    const step = guideHeight(page) - 8
+    const y = from + dir * step
+    const half = guideHeight(page) / 2
+    if (y - half > Math.max(st.top, page.top) && y + half < Math.min(st.bottom, page.bottom)) return placeGuide(y, page)
+    // Past the screen: the strip scrolls under the band.
+    if (s.mode === 'strip' && strip) {
+      strip.scrollBy({ top: dir * step })
+      placeGuide(from, page)
+    }
+  }
+
+  $effect(() => {
+    if (!guideOn) guide = null
+  })
+
   function onKey(e: KeyboardEvent) {
     if (handleGlobalKey(e)) return
     if (status !== 'ready' && e.key === 'Escape') return onclose()
@@ -226,6 +280,11 @@
       return
     }
     if (!plain(e) && e.key !== 'Escape') return
+    if (guideOn && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      guideStep(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
     switch (e.key) {
       case 'ArrowLeft':
         if (!pages) return
@@ -489,7 +548,12 @@
     >
   </header>
 
-  <div class="stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+  <div class="stage" bind:this={stageEl} bind:clientWidth={stageWidth} bind:clientHeight={stageHeight} onpointermove={onGuideMove} role="presentation">
+    {#if guideOn && guide && status === 'ready' && !panel}
+      <div class="guide-wrap" aria-hidden="true">
+        <div class="guide" style:top="{guide.y - guide.height / 2}px" style:height="{guide.height}px" style:left="{guide.left}px" style:width="{guide.width}px"></div>
+      </div>
+    {/if}
     {#if status === 'loading'}
       <p class="message">{tr('Opening comic…')}</p>
     {:else if status === 'error'}
@@ -680,6 +744,28 @@
     font-size: 12px;
     color: var(--r-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .guide-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .guide {
+    position: absolute;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.38);
+    transition: top 90ms linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guide {
+      transition: none;
+    }
   }
 
   .stage {
